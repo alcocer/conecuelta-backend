@@ -1,0 +1,142 @@
+<?php
+
+namespace App\Http\Controllers\Web;
+
+use App\Http\Controllers\Controller;
+use App\Models\CasaCultura;
+use App\Models\Curso;
+use App\Models\Maestro;
+use App\Services\AccesoService;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\Request;
+
+class CursoController extends Controller
+{
+    public function __construct(private AccesoService $acceso) {}
+
+    public function index(Request $request)
+    {
+        $usuario = $request->user();
+        $query = Curso::with(['casaCultura', 'maestro.usuario']);
+        $query = $this->acceso->filtrarCursosPorRol($query, $usuario);
+
+        if ($request->filled('estado')) {
+            $query->where('estado', $request->estado);
+        }
+
+        $cursos = $query->orderBy('nombre_curso')->get();
+
+        return view('cursos.index', compact('cursos'));
+    }
+
+    public function show(Request $request, Curso $curso)
+    {
+        if (! $this->acceso->puedeAccederCurso($request->user(), $curso)) {
+            abort(403, 'No tiene permisos sobre este curso.');
+        }
+
+        $curso->load(['casaCultura', 'maestro.usuario', 'inscripciones.alumno.usuario']);
+
+        return view('cursos.show', compact('curso'));
+    }
+
+    public function create(Request $request)
+    {
+        [$casas, $maestros] = $this->opcionesFormulario($request->user());
+
+        return view('cursos.form', ['curso' => new Curso, 'casas' => $casas, 'maestros' => $maestros]);
+    }
+
+    public function store(Request $request)
+    {
+        $data = $this->validarDatos($request);
+
+        if (! $this->acceso->puedeAccederCasa($request->user(), $data['id_casa_cultura'])) {
+            abort(403, 'No puede crear cursos para una casa de cultura que no dirige.');
+        }
+
+        if (Maestro::where('id_maestro', $data['id_maestro'])->where('id_casa_cultura', $data['id_casa_cultura'])->doesntExist()) {
+            return back()->withErrors(['id_maestro' => 'Ese maestro no pertenece a la casa de cultura seleccionada.'])->withInput();
+        }
+
+        Curso::create($data);
+
+        return redirect()->route('cursos.index')->with('exito', 'Curso creado correctamente.');
+    }
+
+    public function edit(Request $request, Curso $curso)
+    {
+        if (! $this->acceso->puedeAccederCurso($request->user(), $curso)) {
+            abort(403, 'No tiene permisos sobre este curso.');
+        }
+
+        [$casas, $maestros] = $this->opcionesFormulario($request->user());
+
+        return view('cursos.form', ['curso' => $curso, 'casas' => $casas, 'maestros' => $maestros]);
+    }
+
+    public function update(Request $request, Curso $curso)
+    {
+        if (! $this->acceso->puedeAccederCurso($request->user(), $curso)) {
+            abort(403, 'No tiene permisos sobre este curso.');
+        }
+
+        $data = $this->validarDatos($request);
+
+        if (! $this->acceso->puedeAccederCasa($request->user(), $data['id_casa_cultura'])) {
+            abort(403, 'No puede mover el curso a una casa de cultura que no dirige.');
+        }
+
+        $curso->update($data);
+
+        return redirect()->route('cursos.index')->with('exito', 'Curso actualizado.');
+    }
+
+    public function destroy(Request $request, Curso $curso)
+    {
+        if (! $this->acceso->puedeAccederCurso($request->user(), $curso)) {
+            abort(403, 'No tiene permisos sobre este curso.');
+        }
+
+        try {
+            $curso->delete();
+        } catch (QueryException $e) {
+            return back()->with('error', 'No se puede eliminar: el curso tiene inscripciones asociadas.');
+        }
+
+        return redirect()->route('cursos.index')->with('exito', 'Curso eliminado.');
+    }
+
+    private function validarDatos(Request $request): array
+    {
+        return $request->validate([
+            'nombre_curso' => 'required|string|max:150',
+            'disciplina_artistica' => 'nullable|string|max:100',
+            'id_casa_cultura' => 'required|exists:casa_cultura,id_casa_cultura',
+            'id_maestro' => 'required|exists:maestro,id_maestro',
+            'fecha_inicio' => 'nullable|date',
+            'fecha_fin' => 'nullable|date|after_or_equal:fecha_inicio',
+            'dias_clase' => 'nullable|string|max:100',
+            'hora_inicio' => 'nullable',
+            'hora_fin' => 'nullable',
+            'periodo' => 'required|in:ENERO-JULIO,JULIO-AGOSTO,AGOSTO-DICIEMBRE',
+            'cupo_maximo' => 'nullable|integer|min:1',
+            'costo_inscripcion' => 'nullable|numeric|min:0',
+            'estado' => 'nullable|in:ACTIVO,FINALIZADO,CANCELADO',
+        ]);
+    }
+
+    private function opcionesFormulario($usuario): array
+    {
+        if ($usuario->rol === 'DIRECTOR') {
+            $idCasa = $this->acceso->casaDelDirector($usuario);
+            $casas = CasaCultura::where('id_casa_cultura', $idCasa)->get();
+            $maestros = Maestro::with('usuario')->where('id_casa_cultura', $idCasa)->get();
+        } else {
+            $casas = CasaCultura::orderBy('nombre')->get();
+            $maestros = Maestro::with('usuario')->get();
+        }
+
+        return [$casas, $maestros];
+    }
+}

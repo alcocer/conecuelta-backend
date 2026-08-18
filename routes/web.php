@@ -1,0 +1,153 @@
+<?php
+
+use App\Http\Controllers\Web\AdministradorController;
+use App\Http\Controllers\Web\AlumnoController;
+use App\Http\Controllers\Web\AsistenciaController;
+use App\Http\Controllers\Web\CasaCulturaController;
+use App\Http\Controllers\Web\ConstanciaController;
+use App\Http\Controllers\Web\CursoController;
+use App\Http\Controllers\Web\DashboardController;
+use App\Http\Controllers\Web\DirectorController;
+use App\Http\Controllers\Web\EstadisticaController;
+use App\Http\Controllers\Web\InscripcionController;
+use App\Http\Controllers\Web\LoginController;
+use App\Http\Controllers\Web\MaestroController;
+use App\Http\Controllers\Web\PagoController;
+use Illuminate\Support\Facades\Route;
+
+Route::redirect('/', '/login');
+
+Route::get('/login', [LoginController::class, 'mostrar'])->name('login')->middleware('guest');
+Route::post('/login', [LoginController::class, 'login'])->name('login.intentar')->middleware('guest');
+Route::post('/logout', [LoginController::class, 'logout'])->name('logout')->middleware('auth');
+
+Route::middleware('auth')->group(function () {
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    // -------------------------------------------------------------
+    // Casas de cultura
+    // -------------------------------------------------------------
+    Route::get('/casas-cultura', [CasaCulturaController::class, 'index'])->name('casas.index');
+    Route::get('/casas-cultura/{casaCultura}', [CasaCulturaController::class, 'show'])->name('casas.show');
+    Route::middleware('role:ADMINISTRADOR')->group(function () {
+        Route::get('/casas-cultura-nueva', [CasaCulturaController::class, 'create'])->name('casas.create');
+        Route::post('/casas-cultura', [CasaCulturaController::class, 'store'])->name('casas.store');
+        Route::delete('/casas-cultura/{casaCultura}', [CasaCulturaController::class, 'destroy'])->name('casas.destroy');
+    });
+    Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
+        Route::get('/casas-cultura/{casaCultura}/editar', [CasaCulturaController::class, 'edit'])->name('casas.edit');
+        Route::put('/casas-cultura/{casaCultura}', [CasaCulturaController::class, 'update'])->name('casas.update');
+    });
+
+    // -------------------------------------------------------------
+    // Cursos
+    // -------------------------------------------------------------
+    Route::get('/cursos', [CursoController::class, 'index'])->name('cursos.index');
+    Route::get('/cursos/{curso}', [CursoController::class, 'show'])->name('cursos.show');
+    Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
+        Route::get('/cursos-nuevo', [CursoController::class, 'create'])->name('cursos.create');
+        Route::post('/cursos', [CursoController::class, 'store'])->name('cursos.store');
+        Route::get('/cursos/{curso}/editar', [CursoController::class, 'edit'])->name('cursos.edit');
+        Route::put('/cursos/{curso}', [CursoController::class, 'update'])->name('cursos.update');
+        Route::delete('/cursos/{curso}', [CursoController::class, 'destroy'])->name('cursos.destroy');
+    });
+
+    // -------------------------------------------------------------
+    // Alumnos
+    // -------------------------------------------------------------
+    Route::middleware('role:ADMINISTRADOR,DIRECTOR,MAESTRO')->group(function () {
+        Route::get('/alumnos', [AlumnoController::class, 'index'])->name('alumnos.index');
+        Route::get('/alumnos/{alumno}', [AlumnoController::class, 'show'])->name('alumnos.show');
+    });
+    Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
+        Route::get('/alumnos-nuevo', [AlumnoController::class, 'create'])->name('alumnos.create');
+        Route::post('/alumnos', [AlumnoController::class, 'store'])->name('alumnos.store');
+        Route::get('/alumnos/{alumno}/editar', [AlumnoController::class, 'edit'])->name('alumnos.edit');
+        Route::put('/alumnos/{alumno}', [AlumnoController::class, 'update'])->name('alumnos.update');
+        Route::delete('/alumnos/{alumno}', [AlumnoController::class, 'destroy'])->name('alumnos.destroy');
+    });
+
+    // -------------------------------------------------------------
+    // Maestros
+    // -------------------------------------------------------------
+    Route::get('/maestros', [MaestroController::class, 'index'])->name('maestros.index');
+    Route::get('/maestros/{maestro}', [MaestroController::class, 'show'])->name('maestros.show');
+    Route::middleware('role:ADMINISTRADOR,DIRECTOR,MAESTRO')
+        ->get('/maestros/{maestro}/documentos/{campo}', [MaestroController::class, 'documento'])->name('maestros.documento');
+    Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
+        Route::get('/maestros-nuevo', [MaestroController::class, 'create'])->name('maestros.create');
+        Route::post('/maestros', [MaestroController::class, 'store'])->name('maestros.store');
+        Route::get('/maestros/{maestro}/editar', [MaestroController::class, 'edit'])->name('maestros.edit');
+        Route::post('/maestros/{maestro}', [MaestroController::class, 'update'])->name('maestros.update');
+        Route::delete('/maestros/{maestro}', [MaestroController::class, 'destroy'])->name('maestros.destroy');
+    });
+    Route::middleware('role:ADMINISTRADOR')
+        ->post('/maestros/{maestro}/restablecer-contrasena', [MaestroController::class, 'restablecerContrasena'])
+        ->name('maestros.restablecer');
+
+    // -------------------------------------------------------------
+    // Directores y administradores (solo ADMINISTRADOR)
+    // -------------------------------------------------------------
+    Route::middleware('role:ADMINISTRADOR')->group(function () {
+        Route::resource('directores', DirectorController::class)
+            ->except(['show'])
+            ->parameters(['directores' => 'director']);
+        Route::post('/directores/{director}/restablecer-contrasena', [DirectorController::class, 'restablecerContrasena'])
+            ->name('directores.restablecer');
+
+        Route::resource('administradores', AdministradorController::class)
+            ->except(['show'])
+            ->parameters(['administradores' => 'administrador']);
+        Route::post('/administradores/{administrador}/restablecer-contrasena', [AdministradorController::class, 'restablecerContrasena'])
+            ->name('administradores.restablecer');
+    });
+
+    // -------------------------------------------------------------
+    // Inscripciones
+    // -------------------------------------------------------------
+    Route::get('/inscripciones', [InscripcionController::class, 'index'])->name('inscripciones.index');
+    Route::get('/inscripciones/{inscripcion}', [InscripcionController::class, 'show'])->name('inscripciones.show');
+    Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
+        Route::get('/inscripciones-nueva', [InscripcionController::class, 'create'])->name('inscripciones.create');
+        Route::post('/inscripciones', [InscripcionController::class, 'store'])->name('inscripciones.store');
+        Route::put('/inscripciones/{inscripcion}', [InscripcionController::class, 'update'])->name('inscripciones.update');
+        Route::delete('/inscripciones/{inscripcion}', [InscripcionController::class, 'destroy'])->name('inscripciones.destroy');
+    });
+
+    // -------------------------------------------------------------
+    // Pagos
+    // -------------------------------------------------------------
+    Route::get('/pagos', [PagoController::class, 'index'])->name('pagos.index');
+    Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
+        Route::get('/pagos-nuevo', [PagoController::class, 'create'])->name('pagos.create');
+        Route::post('/pagos', [PagoController::class, 'store'])->name('pagos.store');
+        Route::delete('/pagos/{pago}', [PagoController::class, 'destroy'])->name('pagos.destroy');
+    });
+
+    // -------------------------------------------------------------
+    // Asistencia
+    // -------------------------------------------------------------
+    Route::middleware('role:ADMINISTRADOR,DIRECTOR,MAESTRO')->group(function () {
+        Route::get('/asistencia', [AsistenciaController::class, 'index'])->name('asistencia.index');
+        Route::get('/asistencia/tomar', [AsistenciaController::class, 'tomar'])->name('asistencia.tomar');
+        Route::post('/asistencia', [AsistenciaController::class, 'guardar'])->name('asistencia.guardar');
+        Route::get('/asistencia/pdf', [AsistenciaController::class, 'pdf'])->name('asistencia.pdf');
+    });
+
+    // -------------------------------------------------------------
+    // Constancias
+    // -------------------------------------------------------------
+    Route::get('/constancias', [ConstanciaController::class, 'index'])->name('constancias.index');
+    Route::get('/constancias/{constancia}', [ConstanciaController::class, 'show'])->name('constancias.show');
+    Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
+        Route::get('/constancias-nueva', [ConstanciaController::class, 'create'])->name('constancias.create');
+        Route::post('/constancias', [ConstanciaController::class, 'store'])->name('constancias.store');
+        Route::delete('/constancias/{constancia}', [ConstanciaController::class, 'destroy'])->name('constancias.destroy');
+    });
+
+    // -------------------------------------------------------------
+    // Estadísticas
+    // -------------------------------------------------------------
+    Route::middleware('role:ADMINISTRADOR,DIRECTOR')
+        ->get('/estadisticas', [EstadisticaController::class, 'index'])->name('estadisticas.index');
+});

@@ -1,0 +1,115 @@
+@extends('layouts.app')
+
+@section('titulo', $director->exists ? 'Editar director' : 'Nuevo director')
+
+@section('contenido')
+    <div class="card">
+        <form class="form" method="POST" action="{{ $director->exists ? route('directores.update', $director) : route('directores.store') }}">
+            @csrf
+            @if ($director->exists) @method('PUT') @endif
+
+            <div class="form-fila">
+                <div class="form-grupo">
+                    <label for="nombre">Nombre</label>
+                    <input type="text" id="nombre" name="nombre" value="{{ old('nombre', $director->usuario->nombre ?? '') }}" required>
+                </div>
+                <div class="form-grupo">
+                    <label for="apellido">Apellido</label>
+                    <input type="text" id="apellido" name="apellido" value="{{ old('apellido', $director->usuario->apellido ?? '') }}" required>
+                </div>
+            </div>
+
+            @unless ($director->exists)
+                <div class="form-grupo">
+                    <label for="documento_identidad">Documento de identidad</label>
+                    <input type="text" id="documento_identidad" name="documento_identidad" value="{{ old('documento_identidad') }}">
+                </div>
+            @endunless
+
+            <div class="form-fila">
+                <div class="form-grupo">
+                    <label for="correo_electronico">Correo electrónico</label>
+                    <input type="email" id="correo_electronico" name="correo_electronico" value="{{ old('correo_electronico', $director->usuario->correo_electronico ?? '') }}">
+                </div>
+                <div class="form-grupo">
+                    <label for="telefono">Teléfono</label>
+                    <input type="text" id="telefono" name="telefono" value="{{ old('telefono', $director->usuario->telefono ?? '') }}">
+                </div>
+            </div>
+
+            @unless ($director->exists)
+                <div class="form-fila">
+                    <div class="form-grupo">
+                        <label for="usuario_login">Usuario de acceso</label>
+                        <input type="text" id="usuario_login" name="usuario_login" value="{{ old('usuario_login') }}" required>
+                    </div>
+                    <div class="form-grupo">
+                        <label for="contrasena">Contraseña</label>
+                        <input type="password" id="contrasena" name="contrasena" required>
+                    </div>
+                </div>
+            @else
+                <div class="form-fila">
+                    <div class="form-grupo">
+                        <label for="usuario_login">Usuario de acceso</label>
+                        <input type="text" id="usuario_login" name="usuario_login" value="{{ old('usuario_login', $director->usuario->usuario_login) }}" required>
+                    </div>
+                    <div class="form-grupo">
+                        <label for="estado">Estado</label>
+                        <select id="estado" name="estado">
+                            <option value="ACTIVO" @selected(old('estado', $director->usuario->estado) === 'ACTIVO')>Activo</option>
+                            <option value="INACTIVO" @selected(old('estado', $director->usuario->estado) === 'INACTIVO')>Inactivo</option>
+                        </select>
+                    </div>
+                </div>
+            @endunless
+
+            <div class="form-fila">
+                <div class="form-grupo">
+                    <label for="id_casa_cultura">Casa de cultura que dirige</label>
+                    <select id="id_casa_cultura" name="id_casa_cultura" required>
+                        @foreach ($casas as $casa)
+                            <option value="{{ $casa->id_casa_cultura }}" @selected(old('id_casa_cultura', $director->id_casa_cultura ?? null) == $casa->id_casa_cultura)>{{ $casa->nombre }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="form-grupo">
+                    <label for="numero_nombramiento">Número de nombramiento</label>
+                    <input type="text" id="numero_nombramiento" name="numero_nombramiento" value="{{ old('numero_nombramiento', $director->numero_nombramiento) }}">
+                </div>
+            </div>
+
+            @unless ($director->exists)
+                <div class="form-grupo">
+                    <label for="fecha_inicio_cargo">Fecha de inicio de cargo</label>
+                    <input type="date" id="fecha_inicio_cargo" name="fecha_inicio_cargo" value="{{ old('fecha_inicio_cargo') }}">
+                </div>
+            @endunless
+
+            <button type="submit" class="btn">Guardar</button>
+            <a href="{{ route('directores.index') }}" class="btn btn--secundario">Cancelar</a>
+        </form>
+    </div>
+
+    @if ($director->exists && auth()->user()->rol === 'ADMINISTRADOR')
+        <div class="card">
+            <h2 class="card__titulo">Restablecer contraseña</h2>
+            <p class="texto-suave">Define una contraseña nueva para este usuario. No podrá ver la contraseña actual, solo reemplazarla.</p>
+            <form class="form" method="POST" action="{{ route('directores.restablecer', $director) }}"
+                  onsubmit="return confirm('¿Restablecer la contraseña de {{ $director->usuario->nombre }}?');">
+                @csrf
+                <div class="form-fila">
+                    <div class="form-grupo">
+                        <label for="contrasena">Nueva contraseña</label>
+                        <input type="password" id="contrasena" name="contrasena" minlength="6" required>
+                    </div>
+                    <div class="form-grupo">
+                        <label for="contrasena_confirmation">Confirmar contraseña</label>
+                        <input type="password" id="contrasena_confirmation" name="contrasena_confirmation" minlength="6" required>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn--secundario">Restablecer contraseña</button>
+            </form>
+        </div>
+    @endif
+@endsection

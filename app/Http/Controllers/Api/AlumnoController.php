@@ -1,0 +1,202 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Alumno;
+use App\Models\Usuario;
+use App\Services\AccesoService;
+use App\Services\CredencialesService;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class AlumnoController extends Controller
+{
+    public function __construct(
+        private AccesoService $acceso,
+        private CredencialesService $credenciales,
+    ) {}
+
+    public function index(Request $request)
+    {
+        $usuario = $request->user();
+        $query = Alumno::with('usuario');
+
+        if ($usuario->rol === 'DIRECTOR') {
+            $idCasa = $this->acceso->casaDelDirector($usuario);
+            // Incluye también a los alumnos recién registrados que aún no
+            // tienen ninguna inscripción (si no, desaparecen de la lista
+            // justo después de crearlos, antes de poder inscribirlos).
+            $query->where(function ($q) use ($idCasa) {
+                $q->whereHas('inscripciones.curso', fn ($qq) => $qq->where('id_casa_cultura', $idCasa))
+                    ->orWhereDoesntHave('inscripciones');
+            });
+        } elseif ($usuario->rol === 'MAESTRO') {
+            $query->whereHas('inscripciones.curso', fn ($q) => $q->where('id_maestro', $usuario->id_usuario));
+        }
+
+        return $query->get();
+    }
+
+    public function show(Request $request, Alumno $alumno)
+    {
+        if (! $this->puedeVerAlumno($request->user(), $alumno)) {
+            return response()->json(['message' => 'No tiene permisos sobre este alumno.'], 403);
+        }
+
+        return $alumno->load('usuario');
+    }
+
+    private function puedeVerAlumno(Usuario $usuario, Alumno $alumno): bool
+    {
+        if (in_array($usuario->rol, ['ADMINISTRADOR'], true)) {
+            return true;
+        }
+
+        if ($usuario->rol === 'DIRECTOR') {
+            $idCasa = $this->acceso->casaDelDirector($usuario);
+
+            return $alumno->inscripciones()->whereHas('curso', fn ($q) => $q->where('id_casa_cultura', $idCasa))->exists();
+        }
+
+        if ($usuario->rol === 'MAESTRO') {
+            return $alumno->inscripciones()->whereHas('curso', fn ($q) => $q->where('id_maestro', $usuario->id_usuario))->exists();
+        }
+
+        return false;
+    }
+
+    /**
+     * Para editar/eliminar, un DIRECTOR puede además gestionar alumnos que
+     * todavía no tienen ninguna inscripción (recién registrados en su casa).
+     */
+    private function puedeGestionarAlumno(Usuario $usuario, Alumno $alumno): bool
+    {
+        if ($usuario->rol === 'ADMINISTRADOR') {
+            return true;
+        }
+
+        if ($usuario->rol === 'DIRECTOR') {
+            return ! $alumno->inscripciones()->exists() || $this->puedeVerAlumno($usuario, $alumno);
+        }
+
+        return false;
+    }
+
+    public function store(Request $request)
+    {
+        $data = $request->validate([
+            // datos de usuario
+            'nombre' => 'required|string|max:100',
+            'apellido' => 'required|string|max:100',
+            'documento_identidad' => 'nullable|string|max:20|unique:usuario,documento_identidad',
+            'fecha_nacimiento' => 'nullable|date',
+            'genero' => 'nullable|in:MASCULINO,FEMENINO,OTRO',
+            'direccion' => 'nullable|string|max:255',
+            'telefono' => 'nullable|string|max:20',
+            'correo_electronico' => 'nullable|email|max:150|unique:usuario,correo_electronico',
+            // datos específicos de alumno
+            'escolaridad' => 'nullable|string|max:100',
+            'ocupacion' => 'nullable|string|max:100',
+            'telefono_1' => 'nullable|string|max:20',
+            'telefono_2' => 'nullable|string|max:20',
+            'padece_enfermedad' => 'nullable|boolean',
+            'descripcion_enfermedad_alergia' => 'nullable|string|max:255',
+            'grupo_indigena' => 'nullable|string|max:100',
+            'nombre_padre_madre_tutor' => 'nullable|string|max:150',
+            'parentesco_tutor' => 'nullable|string|max:50',
+            'telefono_emergencia' => 'nullable|string|max:20',
+        ]);
+
+        $alumno = DB::transaction(function () use ($data) {
+            $usuario = Usuario::create([
+                'nombre' => $data['nombre'],
+                'apellido' => $data['apellido'],
+                'documento_identidad' => $data['documento_identidad'] ?? null,
+                'fecha_nacimiento' => $data['fecha_nacimiento'] ?? null,
+                'genero' => $data['genero'] ?? null,
+                'direccion' => $data['direccion'] ?? null,
+                'telefono' => $data['telefono'] ?? null,
+                'correo_electronico' => $data['correo_electronico'] ?? null,
+                'usuario_login' => $this->credenciales->generarLoginUnico($data['nombre'], $data['apellido']),
+                'contrasena' => $this->credenciales->generarContrasenaAleatoria(),
+                'rol' => 'ALUMNO',
+                'estado' => 'ACTIVO',
+            ]);
+
+            return Alumno::create([
+                'id_alumno' => $usuario->id_usuario,
+                'escolaridad' => $data['escolaridad'] ?? null,
+                'ocupacion' => $data['ocupacion'] ?? null,
+                'telefono_1' => $data['telefono_1'] ?? null,
+                'telefono_2' => $data['telefono_2'] ?? null,
+                'padece_enfermedad' => $data['padece_enfermedad'] ?? false,
+                'descripcion_enfermedad_alergia' => $data['descripcion_enfermedad_alergia'] ?? null,
+                'grupo_indigena' => $data['grupo_indigena'] ?? 'NINGUNO',
+                'nombre_padre_madre_tutor' => $data['nombre_padre_madre_tutor'] ?? null,
+                'parentesco_tutor' => $data['parentesco_tutor'] ?? null,
+                'telefono_emergencia' => $data['telefono_emergencia'] ?? null,
+            ]);
+        });
+
+        return response()->json($alumno->load('usuario'), 201);
+    }
+
+    public function update(Request $request, Alumno $alumno)
+    {
+        if (! $this->puedeGestionarAlumno($request->user(), $alumno)) {
+            return response()->json(['message' => 'No tiene permisos sobre este alumno.'], 403);
+        }
+
+        $data = $request->validate([
+            'nombre' => 'sometimes|string|max:100',
+            'apellido' => 'sometimes|string|max:100',
+            'direccion' => 'nullable|string|max:255',
+            'telefono' => 'nullable|string|max:20',
+            'correo_electronico' => 'nullable|email|max:150|unique:usuario,correo_electronico,'.$alumno->id_alumno.',id_usuario',
+            'estado' => 'nullable|in:ACTIVO,INACTIVO',
+            'escolaridad' => 'nullable|string|max:100',
+            'ocupacion' => 'nullable|string|max:100',
+            'telefono_1' => 'nullable|string|max:20',
+            'telefono_2' => 'nullable|string|max:20',
+            'padece_enfermedad' => 'nullable|boolean',
+            'descripcion_enfermedad_alergia' => 'nullable|string|max:255',
+            'grupo_indigena' => 'nullable|string|max:100',
+            'nombre_padre_madre_tutor' => 'nullable|string|max:150',
+            'parentesco_tutor' => 'nullable|string|max:50',
+            'telefono_emergencia' => 'nullable|string|max:20',
+        ]);
+
+        DB::transaction(function () use ($data, $alumno) {
+            $alumno->usuario->update(array_intersect_key($data, array_flip([
+                'nombre', 'apellido', 'direccion', 'telefono', 'correo_electronico', 'estado',
+            ])));
+
+            $alumno->update(array_intersect_key($data, array_flip([
+                'escolaridad', 'ocupacion', 'telefono_1', 'telefono_2', 'padece_enfermedad',
+                'descripcion_enfermedad_alergia', 'grupo_indigena', 'nombre_padre_madre_tutor',
+                'parentesco_tutor', 'telefono_emergencia',
+            ])));
+        });
+
+        return $alumno->load('usuario');
+    }
+
+    public function destroy(Request $request, Alumno $alumno)
+    {
+        if (! $this->puedeGestionarAlumno($request->user(), $alumno)) {
+            return response()->json(['message' => 'No tiene permisos sobre este alumno.'], 403);
+        }
+
+        try {
+            $alumno->usuario()->delete();
+        } catch (QueryException $e) {
+            return response()->json([
+                'message' => 'No se puede eliminar: el alumno tiene inscripciones asociadas.',
+            ], 409);
+        }
+
+        return response()->json(['message' => 'Alumno eliminado']);
+    }
+}

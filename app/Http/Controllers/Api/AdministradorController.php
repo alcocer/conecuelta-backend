@@ -1,0 +1,119 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Administrador;
+use App\Models\Usuario;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class AdministradorController extends Controller
+{
+    public function index()
+    {
+        return Administrador::with('usuario')->get();
+    }
+
+    public function show(Administrador $administrador)
+    {
+        return $administrador->load('usuario');
+    }
+
+    public function store(Request $request)
+    {
+        $data = $request->validate([
+            'nombre' => 'required|string|max:100',
+            'apellido' => 'required|string|max:100',
+            'documento_identidad' => 'nullable|string|max:20|unique:usuario,documento_identidad',
+            'fecha_nacimiento' => 'nullable|date',
+            'genero' => 'nullable|in:MASCULINO,FEMENINO,OTRO',
+            'direccion' => 'nullable|string|max:255',
+            'telefono' => 'nullable|string|max:20',
+            'correo_electronico' => 'nullable|email|max:150|unique:usuario,correo_electronico',
+            'usuario_login' => 'required|string|max:50|unique:usuario,usuario_login',
+            'contrasena' => 'required|string|min:6',
+            'nivel_acceso' => 'nullable|string|max:50',
+        ]);
+
+        $administrador = DB::transaction(function () use ($data) {
+            $usuario = Usuario::create([
+                'nombre' => $data['nombre'],
+                'apellido' => $data['apellido'],
+                'documento_identidad' => $data['documento_identidad'] ?? null,
+                'fecha_nacimiento' => $data['fecha_nacimiento'] ?? null,
+                'genero' => $data['genero'] ?? null,
+                'direccion' => $data['direccion'] ?? null,
+                'telefono' => $data['telefono'] ?? null,
+                'correo_electronico' => $data['correo_electronico'] ?? null,
+                'usuario_login' => $data['usuario_login'],
+                'contrasena' => $data['contrasena'],
+                'rol' => 'ADMINISTRADOR',
+                'estado' => 'ACTIVO',
+            ]);
+
+            return Administrador::create([
+                'id_administrador' => $usuario->id_usuario,
+                'nivel_acceso' => $data['nivel_acceso'] ?? 'TOTAL',
+                'fecha_asignacion' => now()->toDateString(),
+            ]);
+        });
+
+        return response()->json($administrador->load('usuario'), 201);
+    }
+
+    public function update(Request $request, Administrador $administrador)
+    {
+        $data = $request->validate([
+            'nombre' => 'sometimes|string|max:100',
+            'apellido' => 'sometimes|string|max:100',
+            'direccion' => 'nullable|string|max:255',
+            'telefono' => 'nullable|string|max:20',
+            'correo_electronico' => 'nullable|email|max:150|unique:usuario,correo_electronico,'.$administrador->id_administrador.',id_usuario',
+            'usuario_login' => 'sometimes|required|string|max:50|unique:usuario,usuario_login,'.$administrador->id_administrador.',id_usuario',
+            'estado' => 'nullable|in:ACTIVO,INACTIVO',
+            'nivel_acceso' => 'nullable|string|max:50',
+        ]);
+
+        DB::transaction(function () use ($data, $administrador) {
+            $administrador->usuario->update(array_intersect_key($data, array_flip([
+                'nombre', 'apellido', 'direccion', 'telefono', 'correo_electronico', 'usuario_login', 'estado',
+            ])));
+
+            $administrador->update(array_intersect_key($data, array_flip([
+                'nivel_acceso',
+            ])));
+        });
+
+        return $administrador->load('usuario');
+    }
+
+    public function destroy(Request $request, Administrador $administrador)
+    {
+        if ($administrador->id_administrador === $request->user()->id_usuario) {
+            return response()->json(['message' => 'No puede eliminar su propio usuario.'], 422);
+        }
+
+        try {
+            $administrador->usuario()->delete();
+        } catch (QueryException $e) {
+            return response()->json([
+                'message' => 'No se puede eliminar: el administrador tiene registros asociados.',
+            ], 409);
+        }
+
+        return response()->json(['message' => 'Administrador eliminado']);
+    }
+
+    public function restablecerContrasena(Request $request, Administrador $administrador)
+    {
+        $data = $request->validate([
+            'contrasena' => 'required|string|min:6|confirmed',
+        ]);
+
+        $administrador->usuario->update(['contrasena' => $data['contrasena']]);
+
+        return response()->json(['message' => 'Contraseña restablecida correctamente.']);
+    }
+}
