@@ -4,12 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('titulo', 'Panel') - CONECULTA</title>
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+    @include('layouts.tailwind')
 </head>
 <body>
     @php $rol = auth()->user()->rol; @endphp
     <div class="app">
-        <aside class="sidebar">
+        <div id="sidebar-backdrop" class="sidebar-backdrop hidden" onclick="cerrarMenu()"></div>
+        <aside class="sidebar" id="sidebar">
             <div class="sidebar__marca">
                 <strong>CONECULTA</strong>
                 <span>Cursos artísticos</span>
@@ -75,7 +76,14 @@
 
         <div class="main">
             <div class="topbar">
-                <h1>@yield('titulo', 'Panel')</h1>
+                <div class="flex items-center gap-3">
+                    <button type="button" class="topbar__menu-btn" onclick="abrirMenu()" aria-label="Abrir menú">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                        </svg>
+                    </button>
+                    <h1>@yield('titulo', 'Panel')</h1>
+                </div>
                 <img src="{{ asset('images/logo-coneculta.png') }}" alt="Consejo Estatal para las Culturas y las Artes de Chiapas" class="topbar__logo">
             </div>
             <div class="contenido">
@@ -99,5 +107,19 @@
             </div>
         </div>
     </div>
+
+    <script>
+        function abrirMenu() {
+            document.getElementById('sidebar').style.transform = 'translateX(0px)';
+            document.getElementById('sidebar-backdrop').classList.remove('hidden');
+        }
+        function cerrarMenu() {
+            document.getElementById('sidebar').style.transform = '';
+            document.getElementById('sidebar-backdrop').classList.add('hidden');
+        }
+        document.querySelectorAll('#sidebar nav a').forEach(function (enlace) {
+            enlace.addEventListener('click', cerrarMenu);
+        });
+    </script>
 </body>
 </html>
