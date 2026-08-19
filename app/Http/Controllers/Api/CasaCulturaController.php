@@ -58,14 +58,48 @@ class CasaCulturaController extends Controller
 
     public function destroy(CasaCultura $casaCultura)
     {
+        if ($motivo = $this->motivoNoEliminable($casaCultura)) {
+            return response()->json(['message' => 'No se puede eliminar: '.$motivo], 409);
+        }
+
         try {
             $casaCultura->delete();
         } catch (QueryException $e) {
-            return response()->json([
-                'message' => 'No se puede eliminar: la casa de cultura tiene cursos o maestros asociados.',
-            ], 409);
+            return response()->json(['message' => 'No se puede eliminar: tiene registros asociados.'], 409);
         }
 
         return response()->json(['message' => 'Casa de cultura eliminada']);
+    }
+
+    /**
+     * Revisa las 3 tablas que pueden bloquear el borrado (RESTRICT en la BD)
+     * y arma un mensaje preciso, en vez de adivinar cuál fue.
+     */
+    private function motivoNoEliminable(CasaCultura $casaCultura): ?string
+    {
+        $bloqueos = [];
+
+        $cursos = \App\Models\Curso::where('id_casa_cultura', $casaCultura->id_casa_cultura)->count();
+        if ($cursos > 0) {
+            $bloqueos[] = "tiene {$cursos} curso(s) asociado(s)";
+        }
+
+        $maestros = \App\Models\Maestro::where('id_casa_cultura', $casaCultura->id_casa_cultura)->count();
+        if ($maestros > 0) {
+            $bloqueos[] = "tiene {$maestros} maestro(s) asociado(s)";
+        }
+
+        $director = \App\Models\Director::where('id_casa_cultura', $casaCultura->id_casa_cultura)->first();
+        if ($director) {
+            $director->loadMissing('usuario');
+            $nombreDirector = $director->usuario ? $director->usuario->nombre.' '.$director->usuario->apellido : "id {$director->id_director}";
+            $bloqueos[] = "tiene al director {$nombreDirector} asignado";
+        }
+
+        if (empty($bloqueos)) {
+            return null;
+        }
+
+        return ucfirst(implode('; ', $bloqueos)).'. Reasigne o elimine esos registros primero.';
     }
 }

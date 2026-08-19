@@ -15,6 +15,12 @@
         <p><strong>Situación de pago:</strong> <span class="badge badge--{{ $inscripcion->situacion_pago === 'BECADO' ? 'advertencia' : ($inscripcion->situacion_pago === 'DESCUENTO' ? 'inactivo' : 'activo') }}">{{ str_replace('_', ' ', $inscripcion->situacion_pago) }}</span></p>
         <p><strong>Estado:</strong> <span class="badge badge--{{ $inscripcion->estado === 'COMPLETADA' ? 'activo' : ($inscripcion->estado === 'RETIRADA' ? 'error' : 'advertencia') }}">{{ $inscripcion->estado }}</span></p>
 
+        @if ($puedeVerComprobante)
+            <a href="{{ route('inscripciones.comprobante', $inscripcion) }}" target="_blank" class="btn btn--secundario" style="margin-top:8px;display:inline-block;">
+                Descargar comprobante de inscripción (PDF)
+            </a>
+        @endif
+
         @if (in_array(auth()->user()->rol, ['ADMINISTRADOR', 'DIRECTOR']))
             <form method="POST" action="{{ route('inscripciones.update', $inscripcion) }}" style="margin-top:12px;">
                 @csrf @method('PUT')

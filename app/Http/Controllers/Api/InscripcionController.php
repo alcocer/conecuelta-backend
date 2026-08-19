@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Alumno;
 use App\Models\Curso;
 use App\Models\Inscripcion;
+use App\Models\Usuario;
 use App\Services\AccesoService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +17,24 @@ use Illuminate\Support\Str;
 class InscripcionController extends Controller
 {
     public function __construct(private AccesoService $acceso) {}
+
+    /**
+     * El comprobante de inscripción es más restringido que el resto del
+     * recurso: solo ADMINISTRADOR y el DIRECTOR de la casa donde se
+     * inscribió (ni el MAESTRO del curso ni el propio alumno).
+     */
+    private function puedeVerComprobante(Usuario $usuario, Inscripcion $inscripcion): bool
+    {
+        if ($usuario->rol === 'ADMINISTRADOR') {
+            return true;
+        }
+
+        if ($usuario->rol === 'DIRECTOR') {
+            return $this->acceso->casaDelDirector($usuario) === $inscripcion->curso->id_casa_cultura;
+        }
+
+        return false;
+    }
 
     public function index(Request $request)
     {
@@ -124,5 +144,20 @@ class InscripcionController extends Controller
         }
 
         return response()->json(['message' => 'Inscripción eliminada']);
+    }
+
+    public function comprobante(Request $request, Inscripcion $inscripcion)
+    {
+        $inscripcion->load(['alumno.usuario', 'curso.casaCultura', 'curso.maestro.usuario']);
+
+        if (! $this->puedeVerComprobante($request->user(), $inscripcion)) {
+            return response()->json([
+                'message' => 'El comprobante de inscripción solo está disponible para administradores y el director de esa casa de cultura.',
+            ], 403);
+        }
+
+        $pdf = Pdf::loadView('inscripciones.comprobante', compact('inscripcion'))->setPaper('letter', 'portrait');
+
+        return $pdf->stream('comprobante-inscripcion-'.$inscripcion->numero_folio.'.pdf');
     }
 }

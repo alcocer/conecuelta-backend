@@ -57,6 +57,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/inscripciones', [InscripcionController::class, 'store']);
         Route::match(['put', 'patch'], '/inscripciones/{inscripcion}', [InscripcionController::class, 'update']);
         Route::delete('/inscripciones/{inscripcion}', [InscripcionController::class, 'destroy']);
+        Route::get('/inscripciones/{inscripcion}/comprobante', [InscripcionController::class, 'comprobante']);
     });
 
     // ---------------------------------------------------------------

@@ -112,6 +112,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/inscripciones', [InscripcionController::class, 'store'])->name('inscripciones.store');
         Route::put('/inscripciones/{inscripcion}', [InscripcionController::class, 'update'])->name('inscripciones.update');
         Route::delete('/inscripciones/{inscripcion}', [InscripcionController::class, 'destroy'])->name('inscripciones.destroy');
+        Route::get('/inscripciones/{inscripcion}/comprobante', [InscripcionController::class, 'comprobante'])->name('inscripciones.comprobante');
     });
 
     // -------------------------------------------------------------
