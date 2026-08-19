@@ -9,7 +9,7 @@
 <body>
     <div class="pagina-login">
         <div class="login-caja">
-            <h1>CONECULTA</h1>
+            <img src="{{ asset('images/logo-coneculta.png') }}" alt="Consejo Estatal para las Culturas y las Artes de Chiapas" style="max-width:260px;width:100%;height:auto;margin:0 auto 10px;">
             <p class="subtitulo">Sistema de administración de cursos artísticos</p>
 
             @if ($errors->any())

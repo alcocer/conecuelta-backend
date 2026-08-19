@@ -72,13 +72,13 @@ VALUES
 -- 6. ALUMNOS
 -- =====================================================================
 INSERT INTO alumno
-(id_alumno, escolaridad, ocupacion, telefono_1, telefono_2, padece_enfermedad, descripcion_enfermedad_alergia, grupo_indigena, nombre_padre_madre_tutor, parentesco_tutor, telefono_emergencia)
+(id_alumno, curp, escolaridad, ocupacion, telefono_1, telefono_2, padece_enfermedad, descripcion_enfermedad_alergia, grupo_indigena, nombre_padre_madre_tutor, parentesco_tutor, telefono_emergencia)
 VALUES
-(7,  'Primaria',     'Estudiante', '9611234507', NULL,          FALSE, NULL,                    'NINGUNO', 'María Cruz Pérez',        'MADRE', '9611119911'),
-(8,  'Primaria',     'Estudiante', '9611234508', '9611234599',  TRUE,  'Alergia a la penicilina', 'NINGUNO', 'Juan Martínez López',     'PADRE', '9611119912'),
-(9,  'Preparatoria', 'Estudiante', '9611234509', NULL,          FALSE, NULL,                    'NINGUNO', 'Rosa Pinto Vidal',        'MADRE', '9611119913'),
-(10, 'Primaria',     'Estudiante', '9671234510', NULL,          FALSE, NULL,                    'TSOTSIL', 'Pedro Gutiérrez Chan',    'PADRE', '9671119914'),
-(11, 'Preescolar',   'Estudiante', '9671234511', '9671234599',  FALSE, NULL,                    'TSELTAL',  'Juana Luna Díaz',        'MADRE', '9671119915');
+(7,  'RACS120310MCSMRF01', 'Primaria',     'Estudiante', '9611234507', NULL,          FALSE, NULL,                    'NINGUNO', 'María Cruz Pérez',        'MADRE', '9611119911'),
+(8,  'MAOD100618HCSRVG02', 'Primaria',     'Estudiante', '9611234508', '9611234599',  TRUE,  'Alergia a la penicilina', 'NINGUNO', 'Juan Martínez López',     'PADRE', '9611119912'),
+(9,  'SAPV050125MCSNLL03', 'Preparatoria', 'Estudiante', '9611234509', NULL,          FALSE, NULL,                    'NINGUNO', 'Rosa Pinto Vidal',        'MADRE', '9611119913'),
+(10, 'GUNE110905HCSTHM04', 'Primaria',     'Estudiante', '9671234510', NULL,          FALSE, NULL,                    'TSOTSIL', 'Pedro Gutiérrez Chan',    'PADRE', '9671119914'),
+(11, 'DILX130530MCSZNM05', 'Preescolar',   'Estudiante', '9671234511', '9671234599',  FALSE, NULL,                    'TSELTAL',  'Juana Luna Díaz',        'MADRE', '9671119915');
 
 -- =====================================================================
 -- 7. CURSOS

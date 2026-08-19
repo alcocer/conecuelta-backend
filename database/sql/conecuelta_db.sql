@@ -101,6 +101,7 @@ CREATE TABLE maestro (
 -- =====================================================================
 CREATE TABLE alumno (
     id_alumno                       INT UNSIGNED PRIMARY KEY,
+    curp                             CHAR(18) NOT NULL UNIQUE,
     escolaridad                      VARCHAR(100),
     ocupacion                        VARCHAR(100),
     telefono_1                       VARCHAR(20),

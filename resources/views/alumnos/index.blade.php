@@ -15,6 +15,7 @@
             <thead>
                 <tr>
                     <th>Nombre</th>
+                    <th>CURP</th>
                     <th>Escolaridad</th>
                     <th>Tutor</th>
                     <th>Grupo indígena</th>
@@ -26,6 +27,7 @@
                 @forelse ($alumnos as $alumno)
                     <tr>
                         <td><a href="{{ route('alumnos.show', $alumno) }}">{{ $alumno->usuario->nombre }} {{ $alumno->usuario->apellido }}</a></td>
+                        <td>{{ $alumno->curp }}</td>
                         <td>{{ $alumno->escolaridad }}</td>
                         <td>{{ $alumno->nombre_padre_madre_tutor ?: '—' }}</td>
                         <td>{{ $alumno->grupo_indigena }}</td>
@@ -42,7 +44,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6" class="vacio">No hay alumnos para mostrar.</td></tr>
+                    <tr><td colspan="7" class="vacio">No hay alumnos para mostrar.</td></tr>
                 @endforelse
             </tbody>
         </table>

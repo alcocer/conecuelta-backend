@@ -20,12 +20,15 @@
                 </div>
             </div>
 
+            <div class="form-fila">
+                <div class="form-grupo">
+                    <label for="curp">CURP</label>
+                    <input type="text" id="curp" name="curp" value="{{ old('curp', $alumno->curp ?? '') }}" maxlength="18" minlength="18" pattern="[A-Za-z0-9]{18}" title="La CURP debe tener exactamente 18 caracteres" style="text-transform:uppercase;" required>
+                </div>
+            </div>
+
             @unless ($alumno->exists)
                 <div class="form-fila">
-                    <div class="form-grupo">
-                        <label for="documento_identidad">Documento de identidad</label>
-                        <input type="text" id="documento_identidad" name="documento_identidad" value="{{ old('documento_identidad') }}">
-                    </div>
                     <div class="form-grupo">
                         <label for="fecha_nacimiento">Fecha de nacimiento</label>
                         <input type="date" id="fecha_nacimiento" name="fecha_nacimiento" value="{{ old('fecha_nacimiento') }}">

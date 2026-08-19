@@ -5,6 +5,7 @@
 @section('contenido')
     <div class="card">
         <h2 class="card__titulo">Datos del alumno</h2>
+        <p><strong>CURP:</strong> {{ $alumno->curp ?: '—' }}</p>
         <p><strong>Escolaridad:</strong> {{ $alumno->escolaridad ?: '—' }}</p>
         <p><strong>Dirección:</strong> {{ $alumno->usuario->direccion ?: '—' }}</p>
         <p><strong>Teléfonos:</strong> {{ $alumno->telefono_1 ?: '—' }} {{ $alumno->telefono_2 ? ' / '.$alumno->telefono_2 : '' }}</p>

@@ -13,6 +13,7 @@ class Alumno extends Model
 
     protected $fillable = [
         'id_alumno',
+        'curp',
         'escolaridad',
         'ocupacion',
         'telefono_1',

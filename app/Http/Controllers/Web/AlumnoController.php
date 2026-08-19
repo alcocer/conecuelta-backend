@@ -62,7 +62,7 @@ class AlumnoController extends Controller
         $data = $request->validate([
             'nombre' => 'required|string|max:100',
             'apellido' => 'required|string|max:100',
-            'documento_identidad' => 'nullable|string|max:20|unique:usuario,documento_identidad',
+            'curp' => 'required|string|size:18|unique:alumno,curp',
             'fecha_nacimiento' => 'nullable|date',
             'genero' => 'nullable|in:MASCULINO,FEMENINO,OTRO',
             'direccion' => 'nullable|string|max:255',
@@ -84,7 +84,6 @@ class AlumnoController extends Controller
             $usuario = Usuario::create([
                 'nombre' => $data['nombre'],
                 'apellido' => $data['apellido'],
-                'documento_identidad' => $data['documento_identidad'] ?? null,
                 'fecha_nacimiento' => $data['fecha_nacimiento'] ?? null,
                 'genero' => $data['genero'] ?? null,
                 'direccion' => $data['direccion'] ?? null,
@@ -98,6 +97,7 @@ class AlumnoController extends Controller
 
             Alumno::create([
                 'id_alumno' => $usuario->id_usuario,
+                'curp' => $data['curp'],
                 'escolaridad' => $data['escolaridad'] ?? null,
                 'ocupacion' => $data['ocupacion'] ?? null,
                 'telefono_1' => $data['telefono_1'] ?? null,
@@ -137,6 +137,7 @@ class AlumnoController extends Controller
             'direccion' => 'nullable|string|max:255',
             'telefono' => 'nullable|string|max:20',
             'correo_electronico' => 'nullable|email|max:150|unique:usuario,correo_electronico,'.$alumno->id_alumno.',id_usuario',
+            'curp' => 'required|string|size:18|unique:alumno,curp,'.$alumno->id_alumno.',id_alumno',
             'estado' => 'nullable|in:ACTIVO,INACTIVO',
             'escolaridad' => 'nullable|string|max:100',
             'ocupacion' => 'nullable|string|max:100',
@@ -156,7 +157,7 @@ class AlumnoController extends Controller
             ])));
 
             $alumno->update(array_intersect_key($data, array_flip([
-                'escolaridad', 'ocupacion', 'telefono_1', 'telefono_2', 'padece_enfermedad',
+                'curp', 'escolaridad', 'ocupacion', 'telefono_1', 'telefono_2', 'padece_enfermedad',
                 'descripcion_enfermedad_alergia', 'grupo_indigena', 'nombre_padre_madre_tutor',
                 'parentesco_tutor', 'telefono_emergencia',
             ])));
