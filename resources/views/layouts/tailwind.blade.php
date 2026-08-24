@@ -145,5 +145,19 @@
         /* ---------- utilidades ---------- */
         .doc-links a { @apply inline-block mr-2.5 mb-1.5 text-[13px]; }
         .paginacion { @apply mt-4; }
+
+        .solo-imprimir { @apply hidden; }
+    }
+
+    @media print {
+        .sidebar, .sidebar-backdrop, .topbar, .no-imprimir { display: none !important; }
+        .main, .contenido { display: block !important; padding: 0 !important; margin: 0 !important; }
+        .app { display: block !important; }
+        .card { box-shadow: none !important; border: 1px solid #ccc !important; break-inside: avoid; }
+        .solo-imprimir { display: block !important; }
+        .encabezado-impresion { text-align: center; margin-bottom: 20px; }
+        .encabezado-impresion img { max-width: 220px; width: 100%; height: auto; margin: 0 auto 8px; }
+        .encabezado-impresion h1 { font-size: 18px; color: #6b1f2a; margin: 4px 0; }
+        .encabezado-impresion p { font-size: 12px; color: #555; margin: 2px 0; }
     }
 </style>
