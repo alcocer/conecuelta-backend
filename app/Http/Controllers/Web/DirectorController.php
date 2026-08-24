@@ -6,12 +6,15 @@ use App\Http\Controllers\Controller;
 use App\Models\CasaCultura;
 use App\Models\Director;
 use App\Models\Usuario;
+use App\Services\RegistroModificacionService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class DirectorController extends Controller
 {
+    public function __construct(private RegistroModificacionService $modificaciones) {}
+
     public function index()
     {
         $directores = Director::with(['usuario', 'casaCultura'])->get();
@@ -30,7 +33,8 @@ class DirectorController extends Controller
     {
         $data = $request->validate([
             'nombre' => 'required|string|max:100',
-            'apellido' => 'required|string|max:100',
+            'apellido_paterno' => 'required|string|max:100',
+            'apellido_materno' => 'nullable|string|max:100',
             'documento_identidad' => 'nullable|string|max:20|unique:usuario,documento_identidad',
             'correo_electronico' => 'nullable|email|max:150|unique:usuario,correo_electronico',
             'telefono' => 'nullable|string|max:20',
@@ -41,10 +45,11 @@ class DirectorController extends Controller
             'numero_nombramiento' => 'nullable|string|max:50',
         ]);
 
-        DB::transaction(function () use ($data) {
+        DB::transaction(function () use ($data, $request) {
             $usuario = Usuario::create([
                 'nombre' => $data['nombre'],
-                'apellido' => $data['apellido'],
+                'apellido_paterno' => $data['apellido_paterno'],
+                'apellido_materno' => ($data['apellido_materno'] ?? null) ?: 'SIN APELLIDO',
                 'documento_identidad' => $data['documento_identidad'] ?? null,
                 'correo_electronico' => $data['correo_electronico'] ?? null,
                 'telefono' => $data['telefono'] ?? null,
@@ -61,7 +66,10 @@ class DirectorController extends Controller
                 'numero_nombramiento' => $data['numero_nombramiento'] ?? null,
             ]);
 
-            CasaCultura::where('id_casa_cultura', $data['id_casa_cultura'])->update(['id_director' => $usuario->id_usuario]);
+            $casa = CasaCultura::where('id_casa_cultura', $data['id_casa_cultura'])->first();
+            $casa?->update(['id_director' => $usuario->id_usuario]);
+
+            $this->modificaciones->registrar($request->user(), 'CREAR', 'Director', "Registró al director {$usuario->nombre} {$usuario->apellido}".($casa ? " en la casa de cultura {$casa->nombre}" : '').'.');
         });
 
         return redirect()->route('directores.index')->with('exito', 'Director registrado correctamente.');
@@ -79,7 +87,8 @@ class DirectorController extends Controller
     {
         $data = $request->validate([
             'nombre' => 'sometimes|string|max:100',
-            'apellido' => 'sometimes|string|max:100',
+            'apellido_paterno' => 'sometimes|string|max:100',
+            'apellido_materno' => 'nullable|string|max:100',
             'correo_electronico' => 'nullable|email|max:150|unique:usuario,correo_electronico,'.$director->id_director.',id_usuario',
             'telefono' => 'nullable|string|max:20',
             'usuario_login' => 'required|string|max:50|unique:usuario,usuario_login,'.$director->id_director.',id_usuario',
@@ -89,25 +98,35 @@ class DirectorController extends Controller
             'numero_nombramiento' => 'nullable|string|max:50',
         ]);
 
-        DB::transaction(function () use ($data, $director) {
-            $director->usuario->update(array_intersect_key($data, array_flip(['nombre', 'apellido', 'correo_electronico', 'telefono', 'usuario_login', 'estado'])));
+        if (array_key_exists('apellido_materno', $data)) {
+            $data['apellido_materno'] = $data['apellido_materno'] ?: 'SIN APELLIDO';
+        }
+
+        DB::transaction(function () use ($data, $director, $request) {
+            $director->usuario->update(array_intersect_key($data, array_flip(['nombre', 'apellido_paterno', 'apellido_materno', 'correo_electronico', 'telefono', 'usuario_login', 'estado'])));
             $director->update(array_intersect_key($data, array_flip(['id_casa_cultura', 'fecha_fin_cargo', 'numero_nombramiento'])));
 
             if (isset($data['id_casa_cultura'])) {
                 CasaCultura::where('id_casa_cultura', $data['id_casa_cultura'])->update(['id_director' => $director->id_director]);
             }
+
+            $this->modificaciones->registrar($request->user(), 'ACTUALIZAR', 'Director', "Actualizó los datos del director {$director->usuario->nombre} {$director->usuario->apellido}.");
         });
 
         return redirect()->route('directores.index')->with('exito', 'Director actualizado.');
     }
 
-    public function destroy(Director $director)
+    public function destroy(Request $request, Director $director)
     {
+        $nombreCompleto = trim($director->usuario->nombre.' '.$director->usuario->apellido);
+
         try {
             $director->usuario()->delete();
         } catch (QueryException $e) {
             return back()->with('error', 'No se puede eliminar: el director tiene registros asociados.');
         }
+
+        $this->modificaciones->registrar($request->user(), 'ELIMINAR', 'Director', "Eliminó al director {$nombreCompleto}.");
 
         return redirect()->route('directores.index')->with('exito', 'Director eliminado.');
     }
@@ -119,6 +138,8 @@ class DirectorController extends Controller
         ]);
 
         $director->usuario->update(['contrasena' => $data['contrasena']]);
+
+        $this->modificaciones->registrar($request->user(), 'ACTUALIZAR', 'Director', "Restableció la contraseña del director {$director->usuario->nombre} {$director->usuario->apellido}.");
 
         return back()->with('exito', 'Contraseña de '.$director->usuario->nombre.' restablecida correctamente.');
     }

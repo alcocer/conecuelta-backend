@@ -15,7 +15,8 @@ class Usuario extends Authenticatable
 
     protected $fillable = [
         'nombre',
-        'apellido',
+        'apellido_paterno',
+        'apellido_materno',
         'documento_identidad',
         'fecha_nacimiento',
         'genero',
@@ -45,6 +46,15 @@ class Usuario extends Authenticatable
     public function getAuthPassword(): string
     {
         return $this->contrasena;
+    }
+
+    /**
+     * Apellido completo (paterno + materno) para no tener que tocar todo el
+     * código/vistas que ya muestran el nombre completo como "nombre apellido".
+     */
+    public function getApellidoAttribute(): string
+    {
+        return trim(($this->apellido_paterno ?? '').' '.($this->apellido_materno ?? ''));
     }
 
     public function administrador()

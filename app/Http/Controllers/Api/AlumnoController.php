@@ -21,7 +21,7 @@ class AlumnoController extends Controller
     public function index(Request $request)
     {
         $usuario = $request->user();
-        $query = Alumno::with('usuario');
+        $query = Alumno::with(['usuario', 'tutor']);
 
         if ($usuario->rol === 'DIRECTOR') {
             $idCasa = $this->acceso->casaDelDirector($usuario);
@@ -45,7 +45,7 @@ class AlumnoController extends Controller
             return response()->json(['message' => 'No tiene permisos sobre este alumno.'], 403);
         }
 
-        return $alumno->load('usuario');
+        return $alumno->load(['usuario', 'tutor']);
     }
 
     private function puedeVerAlumno(Usuario $usuario, Alumno $alumno): bool
@@ -89,10 +89,11 @@ class AlumnoController extends Controller
         $data = $request->validate([
             // datos de usuario
             'nombre' => 'required|string|max:100',
-            'apellido' => 'required|string|max:100',
+            'apellido_paterno' => 'required|string|max:100',
+            'apellido_materno' => 'nullable|string|max:100',
             'curp' => 'required|string|size:18|unique:alumno,curp',
             'fecha_nacimiento' => 'nullable|date',
-            'genero' => 'nullable|in:MASCULINO,FEMENINO,OTRO',
+            'genero' => 'nullable|in:MASCULINO,FEMENINO,OTRO,PREFIERO NO DECIRLO',
             'direccion' => 'nullable|string|max:255',
             'telefono' => 'nullable|string|max:20',
             'correo_electronico' => 'nullable|email|max:150|unique:usuario,correo_electronico',
@@ -107,18 +108,20 @@ class AlumnoController extends Controller
             'nombre_padre_madre_tutor' => 'nullable|string|max:150',
             'parentesco_tutor' => 'nullable|string|max:50',
             'telefono_emergencia' => 'nullable|string|max:20',
+            'id_tutor' => 'required|exists:tutor,id_tutor',
         ]);
 
         $alumno = DB::transaction(function () use ($data) {
             $usuario = Usuario::create([
                 'nombre' => $data['nombre'],
-                'apellido' => $data['apellido'],
+                'apellido_paterno' => $data['apellido_paterno'],
+                'apellido_materno' => ($data['apellido_materno'] ?? null) ?: 'SIN APELLIDO',
                 'fecha_nacimiento' => $data['fecha_nacimiento'] ?? null,
                 'genero' => $data['genero'] ?? null,
                 'direccion' => $data['direccion'] ?? null,
                 'telefono' => $data['telefono'] ?? null,
                 'correo_electronico' => $data['correo_electronico'] ?? null,
-                'usuario_login' => $this->credenciales->generarLoginUnico($data['nombre'], $data['apellido']),
+                'usuario_login' => $this->credenciales->generarLoginUnico($data['nombre'], trim($data['apellido_paterno'].' '.($data['apellido_materno'] ?? ''))),
                 'contrasena' => $this->credenciales->generarContrasenaAleatoria(),
                 'rol' => 'ALUMNO',
                 'estado' => 'ACTIVO',
@@ -137,10 +140,11 @@ class AlumnoController extends Controller
                 'nombre_padre_madre_tutor' => $data['nombre_padre_madre_tutor'] ?? null,
                 'parentesco_tutor' => $data['parentesco_tutor'] ?? null,
                 'telefono_emergencia' => $data['telefono_emergencia'] ?? null,
+                'id_tutor' => $data['id_tutor'],
             ]);
         });
 
-        return response()->json($alumno->load('usuario'), 201);
+        return response()->json($alumno->load(['usuario', 'tutor']), 201);
     }
 
     public function update(Request $request, Alumno $alumno)
@@ -151,7 +155,8 @@ class AlumnoController extends Controller
 
         $data = $request->validate([
             'nombre' => 'sometimes|string|max:100',
-            'apellido' => 'sometimes|string|max:100',
+            'apellido_paterno' => 'sometimes|string|max:100',
+            'apellido_materno' => 'nullable|string|max:100',
             'direccion' => 'nullable|string|max:255',
             'telefono' => 'nullable|string|max:20',
             'correo_electronico' => 'nullable|email|max:150|unique:usuario,correo_electronico,'.$alumno->id_alumno.',id_usuario',
@@ -167,21 +172,26 @@ class AlumnoController extends Controller
             'nombre_padre_madre_tutor' => 'nullable|string|max:150',
             'parentesco_tutor' => 'nullable|string|max:50',
             'telefono_emergencia' => 'nullable|string|max:20',
+            'id_tutor' => 'sometimes|exists:tutor,id_tutor',
         ]);
+
+        if (array_key_exists('apellido_materno', $data)) {
+            $data['apellido_materno'] = $data['apellido_materno'] ?: 'SIN APELLIDO';
+        }
 
         DB::transaction(function () use ($data, $alumno) {
             $alumno->usuario->update(array_intersect_key($data, array_flip([
-                'nombre', 'apellido', 'direccion', 'telefono', 'correo_electronico', 'estado',
+                'nombre', 'apellido_paterno', 'apellido_materno', 'direccion', 'telefono', 'correo_electronico', 'estado',
             ])));
 
             $alumno->update(array_intersect_key($data, array_flip([
                 'curp', 'escolaridad', 'ocupacion', 'telefono_1', 'telefono_2', 'padece_enfermedad',
                 'descripcion_enfermedad_alergia', 'grupo_indigena', 'nombre_padre_madre_tutor',
-                'parentesco_tutor', 'telefono_emergencia',
+                'parentesco_tutor', 'telefono_emergencia', 'id_tutor',
             ])));
         });
 
-        return $alumno->load('usuario');
+        return $alumno->load(['usuario', 'tutor']);
     }
 
     public function destroy(Request $request, Alumno $alumno)

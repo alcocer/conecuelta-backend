@@ -10,34 +10,34 @@ USE conecuelta_db;
 -- 1. USUARIOS (1 admin, 2 directores, 3 maestros, 5 alumnos)
 -- =====================================================================
 INSERT INTO usuario
-(id_usuario, nombre, apellido, documento_identidad, fecha_nacimiento, genero, direccion, telefono, correo_electronico, usuario_login, contrasena, rol, estado)
+(id_usuario, nombre, apellido_paterno, apellido_materno, documento_identidad, fecha_nacimiento, genero, direccion, telefono, correo_electronico, usuario_login, contrasena, rol, estado)
 VALUES
 -- Administrador
-(1, 'Laura',   'Jiménez Solís',   'CURP-ADM001', '1985-04-12', 'FEMENINO', 'Col. Centro, Tuxtla Gutiérrez', '9611234501', 'ljimenez@conecuelta.gob.mx', 'ljimenez',  '$2y$12$IBslwqwR39Eu8S/MpH/S5eWv8trAd7RCuLb7hAdJF1i/JyHI3Xlei', 'ADMINISTRADOR', 'ACTIVO'),
+(1, 'Laura',   'Jiménez',   'Solís',       'CURP-ADM001', '1985-04-12', 'FEMENINO', 'Col. Centro, Tuxtla Gutiérrez', '9611234501', 'ljimenez@conecuelta.gob.mx', 'ljimenez',  '$2y$12$IBslwqwR39Eu8S/MpH/S5eWv8trAd7RCuLb7hAdJF1i/JyHI3Xlei', 'ADMINISTRADOR', 'ACTIVO'),
 
 -- Directores
-(2, 'Roberto', 'Pérez Domínguez', 'CURP-DIR001', '1978-09-03', 'MASCULINO', 'Barrio San Roque, Tuxtla Gutiérrez', '9611234502', 'rperez@conecuelta.gob.mx', 'rperez', '$2y$12$IBslwqwR39Eu8S/MpH/S5eWv8trAd7RCuLb7hAdJF1i/JyHI3Xlei', 'DIRECTOR', 'ACTIVO'),
-(3, 'Marisol', 'Gómez Aguilar',   'CURP-DIR002', '1980-11-20', 'FEMENINO', 'Barrio El Cerrillo, San Cristóbal de las Casas', '9671234503', 'mgomez@conecuelta.gob.mx', 'mgomez', '$2y$12$IBslwqwR39Eu8S/MpH/S5eWv8trAd7RCuLb7hAdJF1i/JyHI3Xlei', 'DIRECTOR', 'ACTIVO'),
+(2, 'Roberto', 'Pérez',     'Domínguez',   'CURP-DIR001', '1978-09-03', 'MASCULINO', 'Barrio San Roque, Tuxtla Gutiérrez', '9611234502', 'rperez@conecuelta.gob.mx', 'rperez', '$2y$12$IBslwqwR39Eu8S/MpH/S5eWv8trAd7RCuLb7hAdJF1i/JyHI3Xlei', 'DIRECTOR', 'ACTIVO'),
+(3, 'Marisol', 'Gómez',     'Aguilar',     'CURP-DIR002', '1980-11-20', 'FEMENINO', 'Barrio El Cerrillo, San Cristóbal de las Casas', '9671234503', 'mgomez@conecuelta.gob.mx', 'mgomez', '$2y$12$IBslwqwR39Eu8S/MpH/S5eWv8trAd7RCuLb7hAdJF1i/JyHI3Xlei', 'DIRECTOR', 'ACTIVO'),
 
 -- Maestros
-(4, 'Carlos',  'Hernández Ruiz',  'CURP-MTR001', '1990-02-15', 'MASCULINO', 'Col. Moctezuma, Tuxtla Gutiérrez', '9611234504', 'chernandez@conecuelta.gob.mx', 'chernandez', '$2y$12$IBslwqwR39Eu8S/MpH/S5eWv8trAd7RCuLb7hAdJF1i/JyHI3Xlei', 'MAESTRO', 'ACTIVO'),
-(5, 'Ana',     'Torres Méndez',   'CURP-MTR002', '1988-07-22', 'FEMENINO', 'Col. Terán, Tuxtla Gutiérrez', '9611234505', 'atorres@conecuelta.gob.mx', 'atorres', '$2y$12$IBslwqwR39Eu8S/MpH/S5eWv8trAd7RCuLb7hAdJF1i/JyHI3Xlei', 'MAESTRO', 'ACTIVO'),
-(6, 'Miguel',  'López Castellanos','CURP-MTR003', '1985-12-01', 'MASCULINO', 'Barrio de Guadalupe, San Cristóbal de las Casas', '9671234506', 'mlopez@conecuelta.gob.mx', 'mlopez', '$2y$12$IBslwqwR39Eu8S/MpH/S5eWv8trAd7RCuLb7hAdJF1i/JyHI3Xlei', 'MAESTRO', 'ACTIVO'),
+(4, 'Carlos',  'Hernández', 'Ruiz',        'CURP-MTR001', '1990-02-15', 'MASCULINO', 'Col. Moctezuma, Tuxtla Gutiérrez', '9611234504', 'chernandez@conecuelta.gob.mx', 'chernandez', '$2y$12$IBslwqwR39Eu8S/MpH/S5eWv8trAd7RCuLb7hAdJF1i/JyHI3Xlei', 'MAESTRO', 'ACTIVO'),
+(5, 'Ana',     'Torres',    'Méndez',      'CURP-MTR002', '1988-07-22', 'FEMENINO', 'Col. Terán, Tuxtla Gutiérrez', '9611234505', 'atorres@conecuelta.gob.mx', 'atorres', '$2y$12$IBslwqwR39Eu8S/MpH/S5eWv8trAd7RCuLb7hAdJF1i/JyHI3Xlei', 'MAESTRO', 'ACTIVO'),
+(6, 'Miguel',  'López',     'Castellanos', 'CURP-MTR003', '1985-12-01', 'MASCULINO', 'Barrio de Guadalupe, San Cristóbal de las Casas', '9671234506', 'mlopez@conecuelta.gob.mx', 'mlopez', '$2y$12$IBslwqwR39Eu8S/MpH/S5eWv8trAd7RCuLb7hAdJF1i/JyHI3Xlei', 'MAESTRO', 'ACTIVO'),
 
 -- Alumnos
-(7,  'Sofía',    'Ramírez Cruz',    'CURP-ALU001', '2012-03-10', 'FEMENINO', 'Col. Patria Nueva, Tuxtla Gutiérrez', '9611234507', 'sofia.ramirez@correo.com', 'sramirez', '$2y$12$IBslwqwR39Eu8S/MpH/S5eWv8trAd7RCuLb7hAdJF1i/JyHI3Xlei', 'ALUMNO', 'ACTIVO'),
-(8,  'Diego',    'Martínez Ovando', 'CURP-ALU002', '2010-06-18', 'MASCULINO', 'Col. Bienestar Social, Tuxtla Gutiérrez', '9611234508', 'diego.martinez@correo.com', 'dmartinez', '$2y$12$IBslwqwR39Eu8S/MpH/S5eWv8trAd7RCuLb7hAdJF1i/JyHI3Xlei', 'ALUMNO', 'ACTIVO'),
-(9,  'Valeria',  'Sánchez Pinto',   'CURP-ALU003', '2005-01-25', 'FEMENINO', 'Col. Vista Hermosa, Tuxtla Gutiérrez', '9611234509', 'valeria.sanchez@correo.com', 'vsanchez', '$2y$12$IBslwqwR39Eu8S/MpH/S5eWv8trAd7RCuLb7hAdJF1i/JyHI3Xlei', 'ALUMNO', 'ACTIVO'),
-(10, 'Emiliano', 'Gutiérrez Nanjá', 'CURP-ALU004', '2011-09-05', 'MASCULINO', 'Barrio de Santa Lucía, San Cristóbal de las Casas', '9671234510', 'emiliano.gutierrez@correo.com', 'egutierrez', '$2y$12$IBslwqwR39Eu8S/MpH/S5eWv8trAd7RCuLb7hAdJF1i/JyHI3Xlei', 'ALUMNO', 'ACTIVO'),
-(11, 'Ximena',   'Díaz Luna',       'CURP-ALU005', '2013-05-30', 'FEMENINO', 'Barrio de Mexicanos, San Cristóbal de las Casas', '9671234511', 'ximena.diaz@correo.com', 'xdiaz', '$2y$12$IBslwqwR39Eu8S/MpH/S5eWv8trAd7RCuLb7hAdJF1i/JyHI3Xlei', 'ALUMNO', 'ACTIVO');
+(7,  'Sofía',    'Ramírez',    'Cruz',    'CURP-ALU001', '2012-03-10', 'FEMENINO', 'Col. Patria Nueva, Tuxtla Gutiérrez', '9611234507', 'sofia.ramirez@correo.com', 'sramirez', '$2y$12$IBslwqwR39Eu8S/MpH/S5eWv8trAd7RCuLb7hAdJF1i/JyHI3Xlei', 'ALUMNO', 'ACTIVO'),
+(8,  'Diego',    'Martínez',   'Ovando',  'CURP-ALU002', '2010-06-18', 'MASCULINO', 'Col. Bienestar Social, Tuxtla Gutiérrez', '9611234508', 'diego.martinez@correo.com', 'dmartinez', '$2y$12$IBslwqwR39Eu8S/MpH/S5eWv8trAd7RCuLb7hAdJF1i/JyHI3Xlei', 'ALUMNO', 'ACTIVO'),
+(9,  'Valeria',  'Sánchez',    'Pinto',   'CURP-ALU003', '2005-01-25', 'FEMENINO', 'Col. Vista Hermosa, Tuxtla Gutiérrez', '9611234509', 'valeria.sanchez@correo.com', 'vsanchez', '$2y$12$IBslwqwR39Eu8S/MpH/S5eWv8trAd7RCuLb7hAdJF1i/JyHI3Xlei', 'ALUMNO', 'ACTIVO'),
+(10, 'Emiliano', 'Gutiérrez',  'Nanjá',   'CURP-ALU004', '2011-09-05', 'MASCULINO', 'Barrio de Santa Lucía, San Cristóbal de las Casas', '9671234510', 'emiliano.gutierrez@correo.com', 'egutierrez', '$2y$12$IBslwqwR39Eu8S/MpH/S5eWv8trAd7RCuLb7hAdJF1i/JyHI3Xlei', 'ALUMNO', 'ACTIVO'),
+(11, 'Ximena',   'Díaz',       'Luna',    'CURP-ALU005', '2013-05-30', 'FEMENINO', 'Barrio de Mexicanos, San Cristóbal de las Casas', '9671234511', 'ximena.diaz@correo.com', 'xdiaz', '$2y$12$IBslwqwR39Eu8S/MpH/S5eWv8trAd7RCuLb7hAdJF1i/JyHI3Xlei', 'ALUMNO', 'ACTIVO');
 
 -- =====================================================================
 -- 2. CASAS DE CULTURA (sin id_director todavía, se actualiza después)
 -- =====================================================================
-INSERT INTO casa_cultura (id_casa_cultura, nombre, municipio, direccion, telefono, fecha_fundacion)
+INSERT INTO casa_cultura (id_casa_cultura, nombre, municipio, direccion, telefono)
 VALUES
-(1, 'Casa de la Cultura de Tuxtla Gutiérrez',      'Tuxtla Gutiérrez',        'Av. Central Poniente 123', '9613334501', '1985-05-01'),
-(2, 'Casa de la Cultura de San Cristóbal de las Casas', 'San Cristóbal de las Casas', 'Calle Real de Guadalupe 45', '9673334502', '1990-08-15');
+(1, 'Casa de la Cultura de Tuxtla Gutiérrez',      'Tuxtla Gutiérrez',        'Av. Central Poniente 123', '9613334501'),
+(2, 'Casa de la Cultura de San Cristóbal de las Casas', 'San Cristóbal de las Casas', 'Calle Real de Guadalupe 45', '9673334502');
 
 -- =====================================================================
 -- 3. ADMINISTRADOR
@@ -64,21 +64,35 @@ UPDATE casa_cultura SET id_director = 3 WHERE id_casa_cultura = 2;
 INSERT INTO maestro
 (id_maestro, id_casa_cultura, especialidad_artistica, formacion_academica, tipo_contrato, fecha_contratacion, horas_asignadas, curp, ine_numero, ine_documento, comprobante_domicilio, hoja_trayectoria, semblanza, carta_compromiso_1, carta_compromiso_2)
 VALUES
-(4, 1, 'Danza Folklórica', 'Lic. en Educación Artística', 'CONTRATADO', '2023-02-01', 12, 'HERC900215HCSRZL01', 'INE-4455667788', '/docs/maestros/4/ine.pdf', '/docs/maestros/4/comprobante_domicilio.pdf', '/docs/maestros/4/hoja_trayectoria.pdf', 'Bailarín y coreógrafo con más de 10 años de experiencia en danza folklórica chiapaneca.', '/docs/maestros/4/carta_compromiso_1.pdf', '/docs/maestros/4/carta_compromiso_2.pdf'),
-(5, 1, 'Pintura y Artes Plásticas', 'Lic. en Artes Visuales', 'POR_HORA', '2023-03-10', 8, 'TOMA880722MCSRND02', 'INE-5566778899', '/docs/maestros/5/ine.pdf', '/docs/maestros/5/comprobante_domicilio.pdf', '/docs/maestros/5/hoja_trayectoria.pdf', 'Artista plástica con exposiciones en Chiapas y Ciudad de México.', '/docs/maestros/5/carta_compromiso_1.pdf', '/docs/maestros/5/carta_compromiso_2.pdf'),
-(6, 2, 'Música (Marimba y Teatro)', 'Técnico en Música', 'POR_HORA', '2023-01-20', 10, 'LOCM851201HCSPST03', 'INE-6677889900', '/docs/maestros/6/ine.pdf', '/docs/maestros/6/comprobante_domicilio.pdf', '/docs/maestros/6/hoja_trayectoria.pdf', 'Marimbista tradicional, también facilitador de talleres de teatro infantil.', '/docs/maestros/6/carta_compromiso_1.pdf', '/docs/maestros/6/carta_compromiso_2.pdf');
+-- Los documentos (ine_documento, comprobante_domicilio, etc.) se dejan en
+-- NULL: son archivos reales que se suben desde el panel, no hay un PDF de
+-- prueba que subir aquí. Con una ruta falsa el enlace "Ver documento" daría
+-- error 404 al no existir el archivo.
+(4, 1, 'Danza Folklórica', 'Lic. en Educación Artística', 'CONTRATADO', '2023-02-01', 12, 'HERC900215HCSRZL01', 'INE-4455667788', NULL, NULL, NULL, 'Bailarín y coreógrafo con más de 10 años de experiencia en danza folklórica chiapaneca.', NULL, NULL),
+(5, 1, 'Pintura y Artes Plásticas', 'Lic. en Artes Visuales', 'POR_HORA', '2023-03-10', 8, 'TOMA880722MCSRND02', 'INE-5566778899', NULL, NULL, NULL, 'Artista plástica con exposiciones en Chiapas y Ciudad de México.', NULL, NULL),
+(6, 2, 'Música (Marimba y Teatro)', 'Técnico en Música', 'POR_HORA', '2023-01-20', 10, 'LOCM851201HCSPST03', 'INE-6677889900', NULL, NULL, NULL, 'Marimbista tradicional, también facilitador de talleres de teatro infantil.', NULL, NULL);
 
 -- =====================================================================
 -- 6. ALUMNOS
 -- =====================================================================
-INSERT INTO alumno
-(id_alumno, curp, escolaridad, ocupacion, telefono_1, telefono_2, padece_enfermedad, descripcion_enfermedad_alergia, grupo_indigena, nombre_padre_madre_tutor, parentesco_tutor, telefono_emergencia)
+-- 6a. TUTOR (uno por cada alumno, con los datos formales)
+INSERT INTO tutor
+(id_tutor, nombre, apellido_paterno, apellido_materno, sexo, telefono1)
 VALUES
-(7,  'RACS120310MCSMRF01', 'Primaria',     'Estudiante', '9611234507', NULL,          FALSE, NULL,                    'NINGUNO', 'María Cruz Pérez',        'MADRE', '9611119911'),
-(8,  'MAOD100618HCSRVG02', 'Primaria',     'Estudiante', '9611234508', '9611234599',  TRUE,  'Alergia a la penicilina', 'NINGUNO', 'Juan Martínez López',     'PADRE', '9611119912'),
-(9,  'SAPV050125MCSNLL03', 'Preparatoria', 'Estudiante', '9611234509', NULL,          FALSE, NULL,                    'NINGUNO', 'Rosa Pinto Vidal',        'MADRE', '9611119913'),
-(10, 'GUNE110905HCSTHM04', 'Primaria',     'Estudiante', '9671234510', NULL,          FALSE, NULL,                    'TSOTSIL', 'Pedro Gutiérrez Chan',    'PADRE', '9671119914'),
-(11, 'DILX130530MCSZNM05', 'Preescolar',   'Estudiante', '9671234511', '9671234599',  FALSE, NULL,                    'TSELTAL',  'Juana Luna Díaz',        'MADRE', '9671119915');
+(1, 'María', 'Cruz',      'Pérez',   'FEMENINO',  '9611119911'),
+(2, 'Juan',  'Martínez',  'López',   'MASCULINO', '9611119912'),
+(3, 'Rosa',  'Pinto',     'Vidal',   'FEMENINO',  '9611119913'),
+(4, 'Pedro', 'Gutiérrez', 'Chan',    'MASCULINO', '9671119914'),
+(5, 'Juana', 'Luna',      'Díaz',    'FEMENINO',  '9671119915');
+
+INSERT INTO alumno
+(id_alumno, curp, escolaridad, ocupacion, telefono_1, telefono_2, padece_enfermedad, descripcion_enfermedad_alergia, grupo_indigena, nombre_padre_madre_tutor, parentesco_tutor, telefono_emergencia, id_tutor)
+VALUES
+(7,  'RACS120310MCSMRF01', 'Primaria',     'Estudiante', '9611234507', NULL,          FALSE, NULL,                    'NINGUNO', 'María Cruz Pérez',        'MADRE', '9611119911', 1),
+(8,  'MAOD100618HCSRVG02', 'Primaria',     'Estudiante', '9611234508', '9611234599',  TRUE,  'Alergia a la penicilina', 'NINGUNO', 'Juan Martínez López',     'PADRE', '9611119912', 2),
+(9,  'SAPV050125MCSNLL03', 'Preparatoria', 'Estudiante', '9611234509', NULL,          FALSE, NULL,                    'NINGUNO', 'Rosa Pinto Vidal',        'MADRE', '9611119913', 3),
+(10, 'GUNE110905HCSTHM04', 'Primaria',     'Estudiante', '9671234510', NULL,          FALSE, NULL,                    'TSOTSIL', 'Pedro Gutiérrez Chan',    'PADRE', '9671119914', 4),
+(11, 'DILX130530MCSZNM05', 'Preescolar',   'Estudiante', '9671234511', '9671234599',  FALSE, NULL,                    'TSELTAL',  'Juana Luna Díaz',        'MADRE', '9671119915', 5);
 
 -- =====================================================================
 -- 7. CURSOS

@@ -24,6 +24,8 @@ class Alumno extends Model
         'nombre_padre_madre_tutor',
         'parentesco_tutor',
         'telefono_emergencia',
+        'foto',
+        'id_tutor',
     ];
 
     protected function casts(): array
@@ -41,5 +43,10 @@ class Alumno extends Model
     public function inscripciones()
     {
         return $this->hasMany(Inscripcion::class, 'id_alumno', 'id_alumno');
+    }
+
+    public function tutor()
+    {
+        return $this->belongsTo(Tutor::class, 'id_tutor', 'id_tutor');
     }
 }

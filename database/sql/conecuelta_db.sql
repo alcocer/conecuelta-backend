@@ -15,10 +15,11 @@ USE conecuelta_db;
 CREATE TABLE usuario (
     id_usuario           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     nombre               VARCHAR(100) NOT NULL,
-    apellido             VARCHAR(100) NOT NULL,
+    apellido_paterno     VARCHAR(100) NOT NULL,
+    apellido_materno     VARCHAR(100) NOT NULL DEFAULT 'SIN APELLIDO',
     documento_identidad  VARCHAR(20)  UNIQUE,
     fecha_nacimiento     DATE,
-    genero               ENUM('MASCULINO','FEMENINO','OTRO'),
+    genero               ENUM('MASCULINO','FEMENINO','OTRO','PREFIERO NO DECIRLO'),
     direccion            VARCHAR(255),
     telefono             VARCHAR(20),
     correo_electronico   VARCHAR(150) UNIQUE,
@@ -38,9 +39,14 @@ CREATE TABLE casa_cultura (
     id_casa_cultura   INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     nombre            VARCHAR(150) NOT NULL,
     municipio         VARCHAR(100),
+    localidad         VARCHAR(100),
     direccion         VARCHAR(255),
+    codigo_postal     VARCHAR(10),
     telefono          VARCHAR(20),
-    fecha_fundacion   DATE,
+    redes_sociales    VARCHAR(255),
+    correo            VARCHAR(150),
+    fecha_alta        DATE,
+    logotipo          VARCHAR(255),
     id_director       INT UNSIGNED NULL,
     fecha_registro    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -77,12 +83,15 @@ CREATE TABLE director (
 CREATE TABLE maestro (
     id_maestro              INT UNSIGNED PRIMARY KEY,
     id_casa_cultura          INT UNSIGNED NOT NULL,
+    numero_empleado          VARCHAR(50),
+    numero_contrato          VARCHAR(50),
     especialidad_artistica   VARCHAR(100),
     formacion_academica      VARCHAR(255),
     tipo_contrato            ENUM('CONTRATADO','POR_HORA') DEFAULT 'CONTRATADO',
     fecha_contratacion       DATE,
     horas_asignadas          SMALLINT UNSIGNED,
     curp                     CHAR(18),
+    foto                     VARCHAR(255),
     ine_numero               VARCHAR(20),
     ine_documento            VARCHAR(255) COMMENT 'ruta/URL del archivo escaneado',
     comprobante_domicilio    VARCHAR(255) COMMENT 'ruta/URL del archivo escaneado',
@@ -94,6 +103,29 @@ CREATE TABLE maestro (
         REFERENCES usuario(id_usuario) ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT fk_maestro_casa FOREIGN KEY (id_casa_cultura)
         REFERENCES casa_cultura(id_casa_cultura) ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- =====================================================================
+-- TABLA: tutor
+-- Datos formales del padre/madre/tutor de un alumno (independiente de los
+-- campos simples nombre_padre_madre_tutor/parentesco_tutor de alumno).
+-- =====================================================================
+CREATE TABLE tutor (
+    id_tutor           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    nombre             VARCHAR(100) NOT NULL,
+    apellido_paterno   VARCHAR(100) NOT NULL,
+    apellido_materno   VARCHAR(100) NOT NULL DEFAULT 'SIN APELLIDO',
+    sexo               ENUM('MASCULINO','FEMENINO','OTRO','PREFIERO NO DECIRLO'),
+    calle              VARCHAR(150),
+    colonia            VARCHAR(100),
+    numero             VARCHAR(20),
+    cp                 VARCHAR(10),
+    municipio          VARCHAR(100),
+    telefono1          VARCHAR(20),
+    email              VARCHAR(150),
+    curp               CHAR(18) UNIQUE,
+    foto               VARCHAR(255),
+    fecha_registro     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- =====================================================================
@@ -112,8 +144,12 @@ CREATE TABLE alumno (
     nombre_padre_madre_tutor         VARCHAR(150),
     parentesco_tutor                 VARCHAR(50),
     telefono_emergencia              VARCHAR(20),
+    foto                              VARCHAR(255),
+    id_tutor                         INT UNSIGNED NOT NULL,
     CONSTRAINT fk_alumno_usuario FOREIGN KEY (id_alumno)
-        REFERENCES usuario(id_usuario) ON DELETE CASCADE ON UPDATE CASCADE
+        REFERENCES usuario(id_usuario) ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_alumno_tutor FOREIGN KEY (id_tutor)
+        REFERENCES tutor(id_tutor) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- =====================================================================
@@ -208,6 +244,23 @@ CREATE TABLE constancia (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- =====================================================================
+-- TABLA: modificacion
+-- Bitácora de auditoría: registra quién hizo qué cambio (alta, edición o
+-- baja de un registro) y cuándo. Se muestra en la sección de
+-- administradores/directores, visible solo para el rol ADMINISTRADOR.
+-- =====================================================================
+CREATE TABLE modificacion (
+    id_modificacion   INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    id_usuario        INT UNSIGNED NOT NULL,
+    accion            ENUM('CREAR','ACTUALIZAR','ELIMINAR') NOT NULL,
+    entidad           VARCHAR(100) NOT NULL,
+    descripcion       VARCHAR(255) NOT NULL,
+    fecha_hora        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_modificacion_usuario FOREIGN KEY (id_usuario)
+        REFERENCES usuario(id_usuario) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- =====================================================================
 -- Se agrega al final la FK de casa_cultura -> director
 -- (se crea después porque director depende de casa_cultura)
 -- =====================================================================
@@ -221,3 +274,5 @@ ALTER TABLE casa_cultura
 CREATE INDEX idx_curso_periodo ON curso(periodo);
 CREATE INDEX idx_pago_fecha ON pago(fecha_pago);
 CREATE INDEX idx_inscripcion_fecha ON inscripcion(fecha_inscripcion);
+CREATE INDEX idx_modificacion_usuario ON modificacion(id_usuario);
+CREATE INDEX idx_modificacion_fecha ON modificacion(fecha_hora);

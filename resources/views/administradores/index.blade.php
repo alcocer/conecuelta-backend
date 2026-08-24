@@ -5,7 +5,10 @@
 @section('contenido')
     <div class="barra-acciones">
         <span class="texto-suave">{{ $administradores->count() }} administrador(es)</span>
-        <a href="{{ route('administradores.create') }}" class="btn">+ Nuevo administrador</a>
+        <div style="display:flex;gap:10px;">
+            <a href="{{ route('modificaciones.index') }}" class="btn btn--secundario">Historial de modificaciones</a>
+            <a href="{{ route('administradores.create') }}" class="btn">+ Nuevo administrador</a>
+        </div>
     </div>
 
     <div class="tabla-wrap">

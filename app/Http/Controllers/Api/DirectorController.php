@@ -26,10 +26,11 @@ class DirectorController extends Controller
     {
         $data = $request->validate([
             'nombre' => 'required|string|max:100',
-            'apellido' => 'required|string|max:100',
+            'apellido_paterno' => 'required|string|max:100',
+            'apellido_materno' => 'nullable|string|max:100',
             'documento_identidad' => 'nullable|string|max:20|unique:usuario,documento_identidad',
             'fecha_nacimiento' => 'nullable|date',
-            'genero' => 'nullable|in:MASCULINO,FEMENINO,OTRO',
+            'genero' => 'nullable|in:MASCULINO,FEMENINO,OTRO,PREFIERO NO DECIRLO',
             'direccion' => 'nullable|string|max:255',
             'telefono' => 'nullable|string|max:20',
             'correo_electronico' => 'nullable|email|max:150|unique:usuario,correo_electronico',
@@ -43,7 +44,8 @@ class DirectorController extends Controller
         $director = DB::transaction(function () use ($data) {
             $usuario = Usuario::create([
                 'nombre' => $data['nombre'],
-                'apellido' => $data['apellido'],
+                'apellido_paterno' => $data['apellido_paterno'],
+                'apellido_materno' => ($data['apellido_materno'] ?? null) ?: 'SIN APELLIDO',
                 'documento_identidad' => $data['documento_identidad'] ?? null,
                 'fecha_nacimiento' => $data['fecha_nacimiento'] ?? null,
                 'genero' => $data['genero'] ?? null,
@@ -76,7 +78,8 @@ class DirectorController extends Controller
     {
         $data = $request->validate([
             'nombre' => 'sometimes|string|max:100',
-            'apellido' => 'sometimes|string|max:100',
+            'apellido_paterno' => 'sometimes|string|max:100',
+            'apellido_materno' => 'nullable|string|max:100',
             'direccion' => 'nullable|string|max:255',
             'telefono' => 'nullable|string|max:20',
             'correo_electronico' => 'nullable|email|max:150|unique:usuario,correo_electronico,'.$director->id_director.',id_usuario',
@@ -87,9 +90,13 @@ class DirectorController extends Controller
             'numero_nombramiento' => 'nullable|string|max:50',
         ]);
 
+        if (array_key_exists('apellido_materno', $data)) {
+            $data['apellido_materno'] = $data['apellido_materno'] ?: 'SIN APELLIDO';
+        }
+
         DB::transaction(function () use ($data, $director) {
             $director->usuario->update(array_intersect_key($data, array_flip([
-                'nombre', 'apellido', 'direccion', 'telefono', 'correo_electronico', 'usuario_login', 'estado',
+                'nombre', 'apellido_paterno', 'apellido_materno', 'direccion', 'telefono', 'correo_electronico', 'usuario_login', 'estado',
             ])));
 
             $director->update(array_intersect_key($data, array_flip([

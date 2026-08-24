@@ -21,4 +21,13 @@ class Administrador extends Model
     {
         return $this->belongsTo(Usuario::class, 'id_administrador', 'id_usuario');
     }
+
+    /**
+     * Historial de modificaciones que este administrador ha realizado en el
+     * sistema (altas, ediciones y bajas de otros registros).
+     */
+    public function modificaciones()
+    {
+        return $this->hasMany(Modificacion::class, 'id_usuario', 'id_administrador');
+    }
 }

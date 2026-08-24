@@ -4,19 +4,33 @@
 
 @section('contenido')
     <div class="card">
-        <form class="form form--ancho" method="POST" action="{{ $alumno->exists ? route('alumnos.update', $alumno) : route('alumnos.store') }}">
+        <form class="form form--ancho" method="POST" action="{{ $alumno->exists ? route('alumnos.update', $alumno) : route('alumnos.store') }}" enctype="multipart/form-data">
             @csrf
             @if ($alumno->exists) @method('PUT') @endif
 
             <h3 class="mt-0">Datos del alumno</h3>
+
+            @unless ($alumno->exists)
+                <div class="form-fila">
+                    <div class="form-grupo">
+                        <label for="foto">Fotografía</label>
+                        <input type="file" id="foto" name="foto" accept="image/*">
+                        <p class="ayuda">Se guarda al presionar "Guardar". También se puede subir o cambiar más tarde desde la ficha del alumno.</p>
+                    </div>
+                </div>
+            @endunless
             <div class="form-fila">
                 <div class="form-grupo">
                     <label for="nombre">Nombre</label>
                     <input type="text" id="nombre" name="nombre" value="{{ old('nombre', $alumno->usuario->nombre ?? '') }}" required>
                 </div>
                 <div class="form-grupo">
-                    <label for="apellido">Apellido</label>
-                    <input type="text" id="apellido" name="apellido" value="{{ old('apellido', $alumno->usuario->apellido ?? '') }}" required>
+                    <label for="apellido_paterno">Apellido paterno</label>
+                    <input type="text" id="apellido_paterno" name="apellido_paterno" value="{{ old('apellido_paterno', $alumno->usuario->apellido_paterno ?? '') }}" required>
+                </div>
+                <div class="form-grupo">
+                    <label for="apellido_materno">Apellido materno</label>
+                    <input type="text" id="apellido_materno" name="apellido_materno" value="{{ old('apellido_materno', $alumno->usuario->apellido_materno ?? '') }}">
                 </div>
             </div>
 
@@ -40,6 +54,7 @@
                             <option value="MASCULINO" @selected(old('genero') === 'MASCULINO')>Masculino</option>
                             <option value="FEMENINO" @selected(old('genero') === 'FEMENINO')>Femenino</option>
                             <option value="OTRO" @selected(old('genero') === 'OTRO')>Otro</option>
+                            <option value="PREFIERO NO DECIRLO" @selected(old('genero') === 'PREFIERO NO DECIRLO')>Prefiero no decirlo</option>
                         </select>
                     </div>
                 </div>
@@ -100,6 +115,24 @@
                         <option value="MADRE" @selected(old('parentesco_tutor', $alumno->parentesco_tutor) === 'MADRE')>Madre</option>
                         <option value="TUTOR" @selected(old('parentesco_tutor', $alumno->parentesco_tutor) === 'TUTOR')>Tutor(a)</option>
                     </select>
+                </div>
+            </div>
+
+            <h3>Tutor</h3>
+            <div class="form-fila">
+                <div class="form-grupo">
+                    <label for="id_tutor">Tutor responsable</label>
+                    <select id="id_tutor" name="id_tutor" required>
+                        <option value="">Seleccione un tutor…</option>
+                        @foreach ($tutores as $t)
+                            <option value="{{ $t->id_tutor }}" @selected(old('id_tutor', $alumno->id_tutor ?? null) == $t->id_tutor)>{{ $t->nombre }} {{ $t->apellido_paterno }} {{ $t->apellido_materno }}</option>
+                        @endforeach
+                    </select>
+                    @if ($tutores->isEmpty())
+                        <p class="ayuda">No hay tutores registrados todavía. <a href="{{ route('tutores.create') }}">Dar de alta un tutor</a> primero.</p>
+                    @else
+                        <p class="ayuda">¿El tutor no aparece en la lista? <a href="{{ route('tutores.create') }}">Dar de alta un tutor nuevo</a>.</p>
+                    @endif
                 </div>
             </div>
 

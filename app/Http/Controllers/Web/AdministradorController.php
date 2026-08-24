@@ -5,12 +5,15 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\Administrador;
 use App\Models\Usuario;
+use App\Services\RegistroModificacionService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class AdministradorController extends Controller
 {
+    public function __construct(private RegistroModificacionService $modificaciones) {}
+
     public function index()
     {
         $administradores = Administrador::with('usuario')->get();
@@ -27,7 +30,8 @@ class AdministradorController extends Controller
     {
         $data = $request->validate([
             'nombre' => 'required|string|max:100',
-            'apellido' => 'required|string|max:100',
+            'apellido_paterno' => 'required|string|max:100',
+            'apellido_materno' => 'nullable|string|max:100',
             'documento_identidad' => 'nullable|string|max:20|unique:usuario,documento_identidad',
             'correo_electronico' => 'nullable|email|max:150|unique:usuario,correo_electronico',
             'telefono' => 'nullable|string|max:20',
@@ -36,10 +40,11 @@ class AdministradorController extends Controller
             'nivel_acceso' => 'nullable|string|max:50',
         ]);
 
-        DB::transaction(function () use ($data) {
+        DB::transaction(function () use ($data, $request) {
             $usuario = Usuario::create([
                 'nombre' => $data['nombre'],
-                'apellido' => $data['apellido'],
+                'apellido_paterno' => $data['apellido_paterno'],
+                'apellido_materno' => ($data['apellido_materno'] ?? null) ?: 'SIN APELLIDO',
                 'documento_identidad' => $data['documento_identidad'] ?? null,
                 'correo_electronico' => $data['correo_electronico'] ?? null,
                 'telefono' => $data['telefono'] ?? null,
@@ -54,6 +59,8 @@ class AdministradorController extends Controller
                 'nivel_acceso' => $data['nivel_acceso'] ?? 'TOTAL',
                 'fecha_asignacion' => now()->toDateString(),
             ]);
+
+            $this->modificaciones->registrar($request->user(), 'CREAR', 'Administrador', "Registró al administrador {$usuario->nombre} {$usuario->apellido}.");
         });
 
         return redirect()->route('administradores.index')->with('exito', 'Administrador registrado correctamente.');
@@ -70,7 +77,8 @@ class AdministradorController extends Controller
     {
         $data = $request->validate([
             'nombre' => 'sometimes|string|max:100',
-            'apellido' => 'sometimes|string|max:100',
+            'apellido_paterno' => 'sometimes|string|max:100',
+            'apellido_materno' => 'nullable|string|max:100',
             'correo_electronico' => 'nullable|email|max:150|unique:usuario,correo_electronico,'.$administrador->id_administrador.',id_usuario',
             'telefono' => 'nullable|string|max:20',
             'usuario_login' => 'required|string|max:50|unique:usuario,usuario_login,'.$administrador->id_administrador.',id_usuario',
@@ -78,9 +86,15 @@ class AdministradorController extends Controller
             'nivel_acceso' => 'nullable|string|max:50',
         ]);
 
-        DB::transaction(function () use ($data, $administrador) {
-            $administrador->usuario->update(array_intersect_key($data, array_flip(['nombre', 'apellido', 'correo_electronico', 'telefono', 'usuario_login', 'estado'])));
+        if (array_key_exists('apellido_materno', $data)) {
+            $data['apellido_materno'] = $data['apellido_materno'] ?: 'SIN APELLIDO';
+        }
+
+        DB::transaction(function () use ($data, $administrador, $request) {
+            $administrador->usuario->update(array_intersect_key($data, array_flip(['nombre', 'apellido_paterno', 'apellido_materno', 'correo_electronico', 'telefono', 'usuario_login', 'estado'])));
             $administrador->update(array_intersect_key($data, array_flip(['nivel_acceso'])));
+
+            $this->modificaciones->registrar($request->user(), 'ACTUALIZAR', 'Administrador', "Actualizó los datos del administrador {$administrador->usuario->nombre} {$administrador->usuario->apellido}.");
         });
 
         return redirect()->route('administradores.index')->with('exito', 'Administrador actualizado.');
@@ -92,11 +106,15 @@ class AdministradorController extends Controller
             return back()->with('error', 'No puede eliminar su propio usuario.');
         }
 
+        $nombreCompleto = trim($administrador->usuario->nombre.' '.$administrador->usuario->apellido);
+
         try {
             $administrador->usuario()->delete();
         } catch (QueryException $e) {
             return back()->with('error', 'No se puede eliminar: el administrador tiene registros asociados.');
         }
+
+        $this->modificaciones->registrar($request->user(), 'ELIMINAR', 'Administrador', "Eliminó al administrador {$nombreCompleto}.");
 
         return redirect()->route('administradores.index')->with('exito', 'Administrador eliminado.');
     }
@@ -108,6 +126,8 @@ class AdministradorController extends Controller
         ]);
 
         $administrador->usuario->update(['contrasena' => $data['contrasena']]);
+
+        $this->modificaciones->registrar($request->user(), 'ACTUALIZAR', 'Administrador', "Restableció la contraseña del administrador {$administrador->usuario->nombre} {$administrador->usuario->apellido}.");
 
         return back()->with('exito', 'Contraseña de '.$administrador->usuario->nombre.' restablecida correctamente.');
     }

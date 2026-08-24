@@ -8,6 +8,7 @@ use App\Models\Curso;
 use App\Models\Inscripcion;
 use App\Models\Usuario;
 use App\Services\AccesoService;
+use App\Services\RegistroModificacionService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -16,7 +17,10 @@ use Illuminate\Support\Str;
 
 class InscripcionController extends Controller
 {
-    public function __construct(private AccesoService $acceso) {}
+    public function __construct(
+        private AccesoService $acceso,
+        private RegistroModificacionService $modificaciones,
+    ) {}
 
     /**
      * El comprobante de inscripción es más restringido que el resto de la
@@ -127,6 +131,8 @@ class InscripcionController extends Controller
             throw $e;
         }
 
+        $this->modificaciones->registrar($request->user(), 'CREAR', 'Inscripcion', "Inscribió al alumno {$alumno->usuario->nombre} {$alumno->usuario->apellido} en el curso {$curso->nombre_curso} (folio {$inscripcion->numero_folio}).");
+
         return redirect()->route('inscripciones.show', $inscripcion)->with('exito', 'Inscripción registrada. Folio: '.$inscripcion->numero_folio);
     }
 
@@ -143,6 +149,8 @@ class InscripcionController extends Controller
 
         $inscripcion->update($data);
 
+        $this->modificaciones->registrar($request->user(), 'ACTUALIZAR', 'Inscripcion', "Actualizó la inscripción folio {$inscripcion->numero_folio}.");
+
         return back()->with('exito', 'Estado de la inscripción actualizado.');
     }
 
@@ -152,11 +160,17 @@ class InscripcionController extends Controller
             abort(403, 'No tiene permisos sobre esta inscripción.');
         }
 
+        $inscripcion->loadMissing('alumno.usuario');
+        $folio = $inscripcion->numero_folio;
+        $nombreAlumno = $inscripcion->alumno?->usuario ? "{$inscripcion->alumno->usuario->nombre} {$inscripcion->alumno->usuario->apellido}" : 'desconocido';
+
         try {
             $inscripcion->delete();
         } catch (QueryException $e) {
             return back()->with('error', 'No se puede eliminar: esta inscripción tiene pagos o un reconocimiento asociados. Elimínelos primero desde esta misma página.');
         }
+
+        $this->modificaciones->registrar($request->user(), 'ELIMINAR', 'Inscripcion', "Eliminó la inscripción folio {$folio} del alumno {$nombreAlumno}.");
 
         return redirect()->route('inscripciones.index')->with('exito', 'Inscripción eliminada.');
     }

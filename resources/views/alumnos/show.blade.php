@@ -4,6 +4,22 @@
 
 @section('contenido')
     <div class="card">
+        <h2 class="card__titulo">Fotografía</h2>
+        @if ($alumno->foto)
+            <img src="{{ route('alumnos.foto', $alumno) }}" alt="Fotografía de {{ $alumno->usuario->nombre }}" style="max-width:160px;border-radius:8px;display:block;margin-bottom:12px;">
+        @else
+            <p class="texto-suave">Sin fotografía cargada.</p>
+        @endif
+        @if (in_array(auth()->user()->rol, ['ADMINISTRADOR', 'DIRECTOR']))
+            <form method="POST" action="{{ route('alumnos.foto.subir', $alumno) }}" enctype="multipart/form-data" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                @csrf
+                <input type="file" name="foto" accept="image/*" required>
+                <button type="submit" class="btn btn--secundario btn--pequeno">Subir archivo</button>
+            </form>
+        @endif
+    </div>
+
+    <div class="card">
         <h2 class="card__titulo">Datos del alumno</h2>
         <p><strong>CURP:</strong> {{ $alumno->curp ?: '—' }}</p>
         <p><strong>Escolaridad:</strong> {{ $alumno->escolaridad ?: '—' }}</p>
@@ -20,6 +36,18 @@
         </p>
         <p><strong>Padre/madre/tutor:</strong> {{ $alumno->nombre_padre_madre_tutor ?: '—' }} ({{ $alumno->parentesco_tutor ?: '—' }})</p>
     </div>
+
+    @if ($alumno->tutor)
+        <div class="card">
+            <h2 class="card__titulo">Datos formales del tutor</h2>
+            <p><strong>Nombre:</strong> {{ $alumno->tutor->nombre }} {{ $alumno->tutor->apellido_paterno }} {{ $alumno->tutor->apellido_materno }}</p>
+            <p><strong>Sexo:</strong> {{ $alumno->tutor->sexo ?: '—' }}</p>
+            <p><strong>CURP:</strong> {{ $alumno->tutor->curp ?: '—' }}</p>
+            <p><strong>Teléfono:</strong> {{ $alumno->tutor->telefono1 ?: '—' }}</p>
+            <p><strong>Correo electrónico:</strong> {{ $alumno->tutor->email ?: '—' }}</p>
+            <p><strong>Dirección:</strong> {{ trim(collect([$alumno->tutor->calle, $alumno->tutor->numero, $alumno->tutor->colonia, $alumno->tutor->municipio, $alumno->tutor->cp])->filter()->implode(', ')) ?: '—' }}</p>
+        </div>
+    @endif
 
     <div class="card">
         <h2 class="card__titulo">Inscripciones</h2>

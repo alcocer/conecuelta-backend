@@ -12,7 +12,9 @@ use App\Http\Controllers\Web\EstadisticaController;
 use App\Http\Controllers\Web\InscripcionController;
 use App\Http\Controllers\Web\LoginController;
 use App\Http\Controllers\Web\MaestroController;
+use App\Http\Controllers\Web\ModificacionController;
 use App\Http\Controllers\Web\PagoController;
+use App\Http\Controllers\Web\TutorController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/login');
@@ -29,6 +31,7 @@ Route::middleware('auth')->group(function () {
     // -------------------------------------------------------------
     Route::get('/casas-cultura', [CasaCulturaController::class, 'index'])->name('casas.index');
     Route::get('/casas-cultura/{casaCultura}', [CasaCulturaController::class, 'show'])->name('casas.show');
+    Route::get('/casas-cultura/{casaCultura}/logotipo', [CasaCulturaController::class, 'logotipo'])->name('casas.logotipo');
     Route::middleware('role:ADMINISTRADOR')->group(function () {
         Route::get('/casas-cultura-nueva', [CasaCulturaController::class, 'create'])->name('casas.create');
         Route::post('/casas-cultura', [CasaCulturaController::class, 'store'])->name('casas.store');
@@ -37,6 +40,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
         Route::get('/casas-cultura/{casaCultura}/editar', [CasaCulturaController::class, 'edit'])->name('casas.edit');
         Route::put('/casas-cultura/{casaCultura}', [CasaCulturaController::class, 'update'])->name('casas.update');
+        Route::post('/casas-cultura/{casaCultura}/logotipo', [CasaCulturaController::class, 'subirLogotipo'])->name('casas.logotipo.subir');
     });
 
     // -------------------------------------------------------------
@@ -53,11 +57,27 @@ Route::middleware('auth')->group(function () {
     });
 
     // -------------------------------------------------------------
+    // Tutores (solo ADMINISTRADOR y DIRECTOR)
+    // -------------------------------------------------------------
+    Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
+        // Debe registrarse antes del resource: si no, "buscar-alumno" se
+        // interpretaría como el {tutor} del resource show/edit.
+        Route::get('/tutores/buscar-alumno', [TutorController::class, 'buscarAlumno'])->name('tutores.buscarAlumno');
+        Route::post('/tutores/{tutor}/foto', [TutorController::class, 'subirFoto'])->name('tutores.foto.subir');
+        Route::get('/tutores/{tutor}/foto', [TutorController::class, 'foto'])->name('tutores.foto');
+
+        Route::resource('tutores', TutorController::class)
+            ->except(['show'])
+            ->parameters(['tutores' => 'tutor']);
+    });
+
+    // -------------------------------------------------------------
     // Alumnos
     // -------------------------------------------------------------
     Route::middleware('role:ADMINISTRADOR,DIRECTOR,MAESTRO')->group(function () {
         Route::get('/alumnos', [AlumnoController::class, 'index'])->name('alumnos.index');
         Route::get('/alumnos/{alumno}', [AlumnoController::class, 'show'])->name('alumnos.show');
+        Route::get('/alumnos/{alumno}/foto', [AlumnoController::class, 'foto'])->name('alumnos.foto');
     });
     Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
         Route::get('/alumnos-nuevo', [AlumnoController::class, 'create'])->name('alumnos.create');
@@ -65,6 +85,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/alumnos/{alumno}/editar', [AlumnoController::class, 'edit'])->name('alumnos.edit');
         Route::put('/alumnos/{alumno}', [AlumnoController::class, 'update'])->name('alumnos.update');
         Route::delete('/alumnos/{alumno}', [AlumnoController::class, 'destroy'])->name('alumnos.destroy');
+        Route::post('/alumnos/{alumno}/foto', [AlumnoController::class, 'subirFoto'])->name('alumnos.foto.subir');
     });
 
     // -------------------------------------------------------------
@@ -72,6 +93,7 @@ Route::middleware('auth')->group(function () {
     // -------------------------------------------------------------
     Route::get('/maestros', [MaestroController::class, 'index'])->name('maestros.index');
     Route::get('/maestros/{maestro}', [MaestroController::class, 'show'])->name('maestros.show');
+    Route::get('/maestros/{maestro}/foto', [MaestroController::class, 'foto'])->name('maestros.foto');
     Route::middleware('role:ADMINISTRADOR,DIRECTOR,MAESTRO')
         ->get('/maestros/{maestro}/documentos/{campo}', [MaestroController::class, 'documento'])->name('maestros.documento');
     Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
@@ -80,6 +102,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/maestros/{maestro}/editar', [MaestroController::class, 'edit'])->name('maestros.edit');
         Route::post('/maestros/{maestro}', [MaestroController::class, 'update'])->name('maestros.update');
         Route::delete('/maestros/{maestro}', [MaestroController::class, 'destroy'])->name('maestros.destroy');
+        Route::post('/maestros/{maestro}/foto', [MaestroController::class, 'subirFoto'])->name('maestros.foto.subir');
     });
     Route::middleware('role:ADMINISTRADOR')
         ->post('/maestros/{maestro}/restablecer-contrasena', [MaestroController::class, 'restablecerContrasena'])
@@ -100,6 +123,8 @@ Route::middleware('auth')->group(function () {
             ->parameters(['administradores' => 'administrador']);
         Route::post('/administradores/{administrador}/restablecer-contrasena', [AdministradorController::class, 'restablecerContrasena'])
             ->name('administradores.restablecer');
+
+        Route::get('/modificaciones', [ModificacionController::class, 'index'])->name('modificaciones.index');
     });
 
     // -------------------------------------------------------------

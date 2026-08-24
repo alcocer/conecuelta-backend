@@ -4,8 +4,26 @@
 
 @section('contenido')
     <div class="card">
+        <h2 class="card__titulo">Fotografía</h2>
+        @if ($maestro->foto)
+            <img src="{{ route('maestros.foto', $maestro) }}" alt="Fotografía de {{ $maestro->usuario->nombre }}" style="max-width:160px;border-radius:8px;display:block;margin-bottom:12px;">
+        @else
+            <p class="texto-suave">Sin fotografía cargada.</p>
+        @endif
+        @if (in_array(auth()->user()->rol, ['ADMINISTRADOR', 'DIRECTOR']))
+            <form method="POST" action="{{ route('maestros.foto.subir', $maestro) }}" enctype="multipart/form-data" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                @csrf
+                <input type="file" name="foto" accept="image/*" required>
+                <button type="submit" class="btn btn--secundario btn--pequeno">Subir archivo</button>
+            </form>
+        @endif
+    </div>
+
+    <div class="card">
         <h2 class="card__titulo">Datos del maestro</h2>
         <p><strong>Usuario de acceso:</strong> {{ $maestro->usuario->usuario_login }}</p>
+        <p><strong>Número de empleado:</strong> {{ $maestro->numero_empleado ?: '—' }}</p>
+        <p><strong>Número de contrato:</strong> {{ $maestro->numero_contrato ?: '—' }}</p>
         <p><strong>Especialidad:</strong> {{ $maestro->especialidad_artistica ?: '—' }}</p>
         <p><strong>Formación académica:</strong> {{ $maestro->formacion_academica ?: '—' }}</p>
         <p><strong>Casa de cultura:</strong> {{ $maestro->casaCultura->nombre }}</p>

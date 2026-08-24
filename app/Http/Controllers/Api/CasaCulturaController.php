@@ -27,9 +27,13 @@ class CasaCulturaController extends Controller
         $data = $request->validate([
             'nombre' => 'required|string|max:150',
             'municipio' => 'nullable|string|max:100',
+            'localidad' => 'nullable|string|max:100',
             'direccion' => 'nullable|string|max:255',
+            'codigo_postal' => 'nullable|string|max:10',
             'telefono' => 'nullable|string|max:20',
-            'fecha_fundacion' => 'nullable|date',
+            'redes_sociales' => 'nullable|string|max:255',
+            'correo' => 'nullable|email|max:150',
+            'fecha_alta' => 'nullable|date',
         ]);
 
         $casaCultura = CasaCultura::create($data);
@@ -46,9 +50,13 @@ class CasaCulturaController extends Controller
         $data = $request->validate([
             'nombre' => 'sometimes|required|string|max:150',
             'municipio' => 'nullable|string|max:100',
+            'localidad' => 'nullable|string|max:100',
             'direccion' => 'nullable|string|max:255',
+            'codigo_postal' => 'nullable|string|max:10',
             'telefono' => 'nullable|string|max:20',
-            'fecha_fundacion' => 'nullable|date',
+            'redes_sociales' => 'nullable|string|max:255',
+            'correo' => 'nullable|email|max:150',
+            'fecha_alta' => 'nullable|date',
         ]);
 
         $casaCultura->update($data);

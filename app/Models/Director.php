@@ -28,4 +28,13 @@ class Director extends Model
     {
         return $this->belongsTo(CasaCultura::class, 'id_casa_cultura', 'id_casa_cultura');
     }
+
+    /**
+     * Historial de modificaciones que este director ha realizado en el
+     * sistema (altas, ediciones y bajas de otros registros).
+     */
+    public function modificaciones()
+    {
+        return $this->hasMany(Modificacion::class, 'id_usuario', 'id_director');
+    }
 }

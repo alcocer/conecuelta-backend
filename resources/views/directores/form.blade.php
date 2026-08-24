@@ -14,8 +14,12 @@
                     <input type="text" id="nombre" name="nombre" value="{{ old('nombre', $director->usuario->nombre ?? '') }}" required>
                 </div>
                 <div class="form-grupo">
-                    <label for="apellido">Apellido</label>
-                    <input type="text" id="apellido" name="apellido" value="{{ old('apellido', $director->usuario->apellido ?? '') }}" required>
+                    <label for="apellido_paterno">Apellido paterno</label>
+                    <input type="text" id="apellido_paterno" name="apellido_paterno" value="{{ old('apellido_paterno', $director->usuario->apellido_paterno ?? '') }}" required>
+                </div>
+                <div class="form-grupo">
+                    <label for="apellido_materno">Apellido materno</label>
+                    <input type="text" id="apellido_materno" name="apellido_materno" value="{{ old('apellido_materno', $director->usuario->apellido_materno ?? '') }}">
                 </div>
             </div>
 

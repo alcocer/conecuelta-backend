@@ -15,8 +15,12 @@
                     <input type="text" id="nombre" name="nombre" value="{{ old('nombre', $maestro->usuario->nombre ?? '') }}" required>
                 </div>
                 <div class="form-grupo">
-                    <label for="apellido">Apellido</label>
-                    <input type="text" id="apellido" name="apellido" value="{{ old('apellido', $maestro->usuario->apellido ?? '') }}" required>
+                    <label for="apellido_paterno">Apellido paterno</label>
+                    <input type="text" id="apellido_paterno" name="apellido_paterno" value="{{ old('apellido_paterno', $maestro->usuario->apellido_paterno ?? '') }}" required>
+                </div>
+                <div class="form-grupo">
+                    <label for="apellido_materno">Apellido materno</label>
+                    <input type="text" id="apellido_materno" name="apellido_materno" value="{{ old('apellido_materno', $maestro->usuario->apellido_materno ?? '') }}">
                 </div>
             </div>
 
@@ -37,7 +41,15 @@
                             <option value="MASCULINO" @selected(old('genero') === 'MASCULINO')>Masculino</option>
                             <option value="FEMENINO" @selected(old('genero') === 'FEMENINO')>Femenino</option>
                             <option value="OTRO" @selected(old('genero') === 'OTRO')>Otro</option>
+                            <option value="PREFIERO NO DECIRLO" @selected(old('genero') === 'PREFIERO NO DECIRLO')>Prefiero no decirlo</option>
                         </select>
+                    </div>
+                </div>
+                <div class="form-fila">
+                    <div class="form-grupo">
+                        <label for="foto">Fotografía</label>
+                        <input type="file" id="foto" name="foto" accept="image/*">
+                        <p class="ayuda">Se guarda al presionar "Guardar". También se puede subir o cambiar más tarde desde la ficha del maestro.</p>
                     </div>
                 </div>
             @endunless
@@ -94,6 +106,17 @@
                         @endforeach
                     </select>
                 </div>
+                <div class="form-grupo">
+                    <label for="numero_empleado">Número de empleado</label>
+                    <input type="text" id="numero_empleado" name="numero_empleado" value="{{ old('numero_empleado', $maestro->numero_empleado) }}">
+                </div>
+                <div class="form-grupo">
+                    <label for="numero_contrato">Número de contrato</label>
+                    <input type="text" id="numero_contrato" name="numero_contrato" value="{{ old('numero_contrato', $maestro->numero_contrato) }}">
+                </div>
+            </div>
+
+            <div class="form-fila">
                 <div class="form-grupo">
                     <label for="especialidad_artistica">Especialidad artística</label>
                     <input type="text" id="especialidad_artistica" name="especialidad_artistica" value="{{ old('especialidad_artistica', $maestro->especialidad_artistica) }}">

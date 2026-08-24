@@ -29,12 +29,14 @@
                     <a href="{{ route('casas.index') }}" class="{{ request()->routeIs('casas.*') ? 'activo' : '' }}">Casas de cultura</a>
                     <a href="{{ route('directores.index') }}" class="{{ request()->routeIs('directores.*') ? 'activo' : '' }}">Directores</a>
                     <a href="{{ route('administradores.index') }}" class="{{ request()->routeIs('administradores.*') ? 'activo' : '' }}">Administradores</a>
+                    <a href="{{ route('modificaciones.index') }}" class="{{ request()->routeIs('modificaciones.*') ? 'activo' : '' }}">Historial de modificaciones</a>
                 @endif
 
                 @if (in_array($rol, ['ADMINISTRADOR', 'DIRECTOR']))
                     <div class="grupo-titulo">Operación</div>
                     <a href="{{ route('cursos.index') }}" class="{{ request()->routeIs('cursos.*') ? 'activo' : '' }}">Cursos</a>
                     <a href="{{ route('maestros.index') }}" class="{{ request()->routeIs('maestros.*') ? 'activo' : '' }}">Maestros</a>
+                    <a href="{{ route('tutores.index') }}" class="{{ request()->routeIs('tutores.*') ? 'activo' : '' }}">Tutores</a>
                     <a href="{{ route('alumnos.index') }}" class="{{ request()->routeIs('alumnos.*') ? 'activo' : '' }}">Alumnos</a>
                     <a href="{{ route('inscripciones.index') }}" class="{{ request()->routeIs('inscripciones.*') ? 'activo' : '' }}">Inscripciones</a>
                     <a href="{{ route('pagos.index') }}" class="{{ request()->routeIs('pagos.*') ? 'activo' : '' }}">Pagos</a>

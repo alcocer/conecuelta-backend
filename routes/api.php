@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\EstadisticaController;
 use App\Http\Controllers\Api\InscripcionController;
 use App\Http\Controllers\Api\MaestroController;
 use App\Http\Controllers\Api\PagoController;
+use App\Http\Controllers\Api\TutorController;
 use Illuminate\Support\Facades\Route;
 
 // Rutas públicas
@@ -93,6 +94,16 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
         Route::post('/constancias', [ConstanciaController::class, 'store']);
         Route::delete('/constancias/{constancia}', [ConstanciaController::class, 'destroy']);
+    });
+
+    // ---------------------------------------------------------------
+    // Tutores: gestión exclusiva de ADMINISTRADOR/DIRECTOR. Un tutor debe
+    // existir antes de poder registrar al alumno que lo tiene asignado.
+    // ---------------------------------------------------------------
+    Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
+        Route::apiResource('tutores', TutorController::class)
+            ->parameters(['tutores' => 'tutor'])
+            ->names('api.tutores');
     });
 
     // ---------------------------------------------------------------

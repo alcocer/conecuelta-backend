@@ -6,13 +6,17 @@ use App\Http\Controllers\Controller;
 use App\Models\Inscripcion;
 use App\Models\Pago;
 use App\Services\AccesoService;
+use App\Services\RegistroModificacionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class PagoController extends Controller
 {
-    public function __construct(private AccesoService $acceso) {}
+    public function __construct(
+        private AccesoService $acceso,
+        private RegistroModificacionService $modificaciones,
+    ) {}
 
     public function index(Request $request)
     {
@@ -60,9 +64,11 @@ class PagoController extends Controller
         $data['numero_recibo'] = 'REC-'.date('Ymd').'-'.Str::upper(Str::random(6));
         $data['id_usuario_recibio'] = $request->user()->id_usuario;
 
-        DB::transaction(function () use ($data) {
+        DB::transaction(function () use ($data, $request, $inscripcion) {
             Pago::create($data);
             Inscripcion::where('id_inscripcion', $data['id_inscripcion'])->increment('monto_pagado', $data['monto']);
+
+            $this->modificaciones->registrar($request->user(), 'CREAR', 'Pago', "Registró un pago de \${$data['monto']} para la inscripción folio {$inscripcion->numero_folio}.");
         });
 
         return redirect()->route('inscripciones.show', $inscripcion)->with('exito', 'Pago registrado correctamente.');
@@ -74,9 +80,14 @@ class PagoController extends Controller
             abort(403, 'No tiene permisos sobre este pago.');
         }
 
-        DB::transaction(function () use ($pago) {
+        $monto = $pago->monto;
+        $folio = $pago->inscripcion->numero_folio;
+
+        DB::transaction(function () use ($pago, $request, $monto, $folio) {
             Inscripcion::where('id_inscripcion', $pago->id_inscripcion)->decrement('monto_pagado', $pago->monto);
             $pago->delete();
+
+            $this->modificaciones->registrar($request->user(), 'ELIMINAR', 'Pago', "Eliminó un pago de \${$monto} de la inscripción folio {$folio}.");
         });
 
         return back()->with('exito', 'Pago eliminado.');

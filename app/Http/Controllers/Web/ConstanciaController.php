@@ -7,13 +7,17 @@ use App\Models\Asistencia;
 use App\Models\Constancia;
 use App\Models\Inscripcion;
 use App\Services\AccesoService;
+use App\Services\RegistroModificacionService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
 class ConstanciaController extends Controller
 {
-    public function __construct(private AccesoService $acceso) {}
+    public function __construct(
+        private AccesoService $acceso,
+        private RegistroModificacionService $modificaciones,
+    ) {}
 
     public function index(Request $request)
     {
@@ -81,6 +85,10 @@ class ConstanciaController extends Controller
             throw $e;
         }
 
+        $inscripcion->loadMissing('alumno.usuario');
+        $nombreAlumno = $inscripcion->alumno?->usuario ? "{$inscripcion->alumno->usuario->nombre} {$inscripcion->alumno->usuario->apellido}" : 'desconocido';
+        $this->modificaciones->registrar($request->user(), 'CREAR', 'Constancia', "Emitió un reconocimiento para el alumno {$nombreAlumno} (folio {$inscripcion->numero_folio}).");
+
         return redirect()->route('constancias.show', $constancia)->with('exito', 'Reconocimiento emitido correctamente.');
     }
 
@@ -90,7 +98,12 @@ class ConstanciaController extends Controller
             abort(403, 'No tiene permisos sobre este reconocimiento.');
         }
 
+        $constancia->loadMissing('inscripcion.alumno.usuario');
+        $nombreAlumno = $constancia->inscripcion?->alumno?->usuario ? "{$constancia->inscripcion->alumno->usuario->nombre} {$constancia->inscripcion->alumno->usuario->apellido}" : 'desconocido';
+
         $constancia->delete();
+
+        $this->modificaciones->registrar($request->user(), 'ELIMINAR', 'Constancia', "Eliminó el reconocimiento del alumno {$nombreAlumno}.");
 
         return redirect()->route('constancias.index')->with('exito', 'Reconocimiento eliminado.');
     }

@@ -45,10 +45,11 @@ class MaestroController extends Controller
         $data = $request->validate(array_merge([
             // datos de usuario
             'nombre' => 'required|string|max:100',
-            'apellido' => 'required|string|max:100',
+            'apellido_paterno' => 'required|string|max:100',
+            'apellido_materno' => 'nullable|string|max:100',
             'documento_identidad' => 'nullable|string|max:20|unique:usuario,documento_identidad',
             'fecha_nacimiento' => 'nullable|date',
-            'genero' => 'nullable|in:MASCULINO,FEMENINO,OTRO',
+            'genero' => 'nullable|in:MASCULINO,FEMENINO,OTRO,PREFIERO NO DECIRLO',
             'direccion' => 'nullable|string|max:255',
             'telefono' => 'nullable|string|max:20',
             'correo_electronico' => 'nullable|email|max:150|unique:usuario,correo_electronico',
@@ -56,6 +57,8 @@ class MaestroController extends Controller
             'contrasena' => 'required|string|min:6',
             // datos específicos de maestro
             'id_casa_cultura' => 'required|exists:casa_cultura,id_casa_cultura',
+            'numero_empleado' => 'nullable|string|max:50',
+            'numero_contrato' => 'nullable|string|max:50',
             'especialidad_artistica' => 'nullable|string|max:100',
             'formacion_academica' => 'nullable|string|max:255',
             'tipo_contrato' => 'nullable|in:CONTRATADO,POR_HORA',
@@ -73,7 +76,8 @@ class MaestroController extends Controller
         $maestro = DB::transaction(function () use ($data) {
             $usuario = Usuario::create([
                 'nombre' => $data['nombre'],
-                'apellido' => $data['apellido'],
+                'apellido_paterno' => $data['apellido_paterno'],
+                'apellido_materno' => ($data['apellido_materno'] ?? null) ?: 'SIN APELLIDO',
                 'documento_identidad' => $data['documento_identidad'] ?? null,
                 'fecha_nacimiento' => $data['fecha_nacimiento'] ?? null,
                 'genero' => $data['genero'] ?? null,
@@ -88,7 +92,7 @@ class MaestroController extends Controller
 
             return Maestro::create(array_merge(
                 array_intersect_key($data, array_flip([
-                    'id_casa_cultura', 'especialidad_artistica', 'formacion_academica', 'tipo_contrato',
+                    'id_casa_cultura', 'numero_empleado', 'numero_contrato', 'especialidad_artistica', 'formacion_academica', 'tipo_contrato',
                     'fecha_contratacion', 'horas_asignadas', 'curp', 'ine_numero', 'semblanza',
                 ])),
                 ['id_maestro' => $usuario->id_usuario]
@@ -112,13 +116,16 @@ class MaestroController extends Controller
 
         $data = $request->validate(array_merge([
             'nombre' => 'sometimes|string|max:100',
-            'apellido' => 'sometimes|string|max:100',
+            'apellido_paterno' => 'sometimes|string|max:100',
+            'apellido_materno' => 'nullable|string|max:100',
             'direccion' => 'nullable|string|max:255',
             'telefono' => 'nullable|string|max:20',
             'correo_electronico' => 'nullable|email|max:150|unique:usuario,correo_electronico,'.$maestro->id_maestro.',id_usuario',
             'usuario_login' => 'sometimes|required|string|max:50|unique:usuario,usuario_login,'.$maestro->id_maestro.',id_usuario',
             'estado' => 'nullable|in:ACTIVO,INACTIVO',
             'id_casa_cultura' => 'sometimes|exists:casa_cultura,id_casa_cultura',
+            'numero_empleado' => 'nullable|string|max:50',
+            'numero_contrato' => 'nullable|string|max:50',
             'especialidad_artistica' => 'nullable|string|max:100',
             'formacion_academica' => 'nullable|string|max:255',
             'tipo_contrato' => 'nullable|in:CONTRATADO,POR_HORA',
@@ -129,6 +136,10 @@ class MaestroController extends Controller
             'semblanza' => 'nullable|string',
         ], $this->documentos->reglasValidacion()));
 
+        if (array_key_exists('apellido_materno', $data)) {
+            $data['apellido_materno'] = $data['apellido_materno'] ?: 'SIN APELLIDO';
+        }
+
         if (isset($data['id_casa_cultura']) && ! $this->acceso->puedeAccederCasa($request->user(), $data['id_casa_cultura'])) {
             return response()->json(['message' => 'No puede mover al maestro a una casa de cultura que no dirige.'], 403);
         }
@@ -138,12 +149,12 @@ class MaestroController extends Controller
 
         DB::transaction(function () use ($data, $rutas, $maestro) {
             $maestro->usuario->update(array_intersect_key($data, array_flip([
-                'nombre', 'apellido', 'direccion', 'telefono', 'correo_electronico', 'usuario_login', 'estado',
+                'nombre', 'apellido_paterno', 'apellido_materno', 'direccion', 'telefono', 'correo_electronico', 'usuario_login', 'estado',
             ])));
 
             $maestro->update(array_merge(
                 array_intersect_key($data, array_flip([
-                    'id_casa_cultura', 'especialidad_artistica', 'formacion_academica', 'tipo_contrato',
+                    'id_casa_cultura', 'numero_empleado', 'numero_contrato', 'especialidad_artistica', 'formacion_academica', 'tipo_contrato',
                     'fecha_contratacion', 'horas_asignadas', 'curp', 'ine_numero', 'semblanza',
                 ])),
                 $rutas

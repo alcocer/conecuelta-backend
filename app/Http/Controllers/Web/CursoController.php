@@ -7,12 +7,16 @@ use App\Models\CasaCultura;
 use App\Models\Curso;
 use App\Models\Maestro;
 use App\Services\AccesoService;
+use App\Services\RegistroModificacionService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 
 class CursoController extends Controller
 {
-    public function __construct(private AccesoService $acceso) {}
+    public function __construct(
+        private AccesoService $acceso,
+        private RegistroModificacionService $modificaciones,
+    ) {}
 
     public function index(Request $request)
     {
@@ -59,7 +63,9 @@ class CursoController extends Controller
             return back()->withErrors(['id_maestro' => 'Ese maestro no pertenece a la casa de cultura seleccionada.'])->withInput();
         }
 
-        Curso::create($data);
+        $curso = Curso::create($data);
+
+        $this->modificaciones->registrar($request->user(), 'CREAR', 'Curso', "Creó el curso {$curso->nombre_curso}.");
 
         return redirect()->route('cursos.index')->with('exito', 'Curso creado correctamente.');
     }
@@ -89,6 +95,8 @@ class CursoController extends Controller
 
         $curso->update($data);
 
+        $this->modificaciones->registrar($request->user(), 'ACTUALIZAR', 'Curso', "Actualizó el curso {$curso->nombre_curso}.");
+
         return redirect()->route('cursos.index')->with('exito', 'Curso actualizado.');
     }
 
@@ -98,11 +106,15 @@ class CursoController extends Controller
             abort(403, 'No tiene permisos sobre este curso.');
         }
 
+        $nombre = $curso->nombre_curso;
+
         try {
             $curso->delete();
         } catch (QueryException $e) {
             return back()->with('error', 'No se puede eliminar: el curso tiene inscripciones asociadas.');
         }
+
+        $this->modificaciones->registrar($request->user(), 'ELIMINAR', 'Curso', "Eliminó el curso {$nombre}.");
 
         return redirect()->route('cursos.index')->with('exito', 'Curso eliminado.');
     }
