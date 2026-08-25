@@ -29,7 +29,7 @@
                     <a href="{{ route('casas.index') }}" class="{{ request()->routeIs('casas.*') ? 'activo' : '' }}">Casas de cultura</a>
                     <a href="{{ route('directores.index') }}" class="{{ request()->routeIs('directores.*') ? 'activo' : '' }}">Directores</a>
                     <a href="{{ route('administradores.index') }}" class="{{ request()->routeIs('administradores.*') ? 'activo' : '' }}">Administradores</a>
-                    <a href="{{ route('modificaciones.index') }}" class="{{ request()->routeIs('modificaciones.*') ? 'activo' : '' }}">Historial de modificaciones</a>
+                    <a href="{{ route('modificaciones.index') }}" class="{{ request()->routeIs('modificaciones.*') ? 'activo' : '' }}">Historial de cambios</a>
                 @endif
 
                 @if (in_array($rol, ['ADMINISTRADOR', 'DIRECTOR']))

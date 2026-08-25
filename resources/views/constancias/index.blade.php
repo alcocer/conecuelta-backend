@@ -18,9 +18,7 @@
                         <th>Alumno</th>
                     @endunless
                     <th>Curso</th>
-                    <th>Código</th>
                     <th>Fecha de emisión</th>
-                    <th>% Asistencia</th>
                     <th>Acciones</th>
                 </tr>
             </thead>
@@ -31,9 +29,7 @@
                             <td>{{ $c->inscripcion->alumno->usuario->nombre }} {{ $c->inscripcion->alumno->usuario->apellido }}</td>
                         @endunless
                         <td>{{ $c->inscripcion->curso->nombre_curso }}</td>
-                        <td>{{ $c->codigo_verificacion }}</td>
                         <td>{{ $c->fecha_emision }}</td>
-                        <td>{{ $c->porcentaje_asistencia ?? '—' }}%</td>
                         <td class="acciones">
                             <a href="{{ route('constancias.show', $c) }}" class="btn btn--secundario btn--pequeno">Ver / imprimir</a>
                             @if (in_array(auth()->user()->rol, ['ADMINISTRADOR', 'DIRECTOR']))
@@ -45,7 +41,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6" class="vacio">No hay reconocimientos emitidos.</td></tr>
+                    <tr><td colspan="4" class="vacio">No hay reconocimientos emitidos.</td></tr>
                 @endforelse
             </tbody>
         </table>

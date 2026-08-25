@@ -12,13 +12,11 @@
         <p>
             por haber participado en el taller <strong>{{ $constancia->inscripcion->curso->nombre_curso }}</strong>,
             impartido en la <strong>{{ $constancia->inscripcion->curso->casaCultura->nombre }}</strong>,
-            durante el período <strong>{{ $constancia->inscripcion->curso->periodo }}</strong>,
-            con un {{ $constancia->porcentaje_asistencia ?? '—' }}% de asistencia.
+            durante el período <strong>{{ $constancia->inscripcion->curso->periodo }}</strong>.
         </p>
 
-        <div style="margin-top:40px;display:flex;justify-content:space-between;font-size:13px;color:var(--color-texto-suave);">
+        <div style="margin-top:40px;display:flex;justify-content:center;font-size:13px;color:var(--color-texto-suave);">
             <span>Fecha de emisión: {{ $constancia->fecha_emision }}</span>
-            <span>Código de verificación: {{ $constancia->codigo_verificacion }}</span>
         </div>
     </div>
 

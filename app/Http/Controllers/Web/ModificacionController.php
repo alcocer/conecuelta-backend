@@ -21,7 +21,12 @@ class ModificacionController extends Controller
             $query->where('entidad', $request->string('entidad'));
         }
 
-        $modificaciones = $query->paginate(50)->withQueryString();
+        // Para imprimir se trae el historial completo (respetando los
+        // filtros activos) en vez de solo la página actual de 50.
+        $imprimiendo = $request->boolean('imprimir');
+        $modificaciones = $imprimiendo
+            ? $query->get()
+            : $query->paginate(50)->withQueryString();
 
         $usuarios = Usuario::whereIn('rol', ['ADMINISTRADOR', 'DIRECTOR'])
             ->orderBy('nombre')
@@ -29,6 +34,6 @@ class ModificacionController extends Controller
 
         $entidades = Modificacion::select('entidad')->distinct()->orderBy('entidad')->pluck('entidad');
 
-        return view('modificaciones.index', compact('modificaciones', 'usuarios', 'entidades'));
+        return view('modificaciones.index', compact('modificaciones', 'usuarios', 'entidades', 'imprimiendo'));
     }
 }

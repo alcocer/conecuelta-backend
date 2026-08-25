@@ -6,7 +6,7 @@
     <div class="barra-acciones">
         <span class="texto-suave">{{ $directores->count() }} director(es)</span>
         <div style="display:flex;gap:10px;">
-            <a href="{{ route('modificaciones.index') }}" class="btn btn--secundario">Historial de modificaciones</a>
+            <a href="{{ route('modificaciones.index') }}" class="btn btn--secundario">Historial de cambios</a>
             <a href="{{ route('directores.create') }}" class="btn">+ Nuevo director</a>
         </div>
     </div>
