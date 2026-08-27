@@ -21,6 +21,13 @@ class TutorController extends Controller
         return view('tutores.index', compact('tutores'));
     }
 
+    public function show(Tutor $tutor)
+    {
+        $tutor->load(['alumnos.usuario']);
+
+        return view('tutores.show', compact('tutor'));
+    }
+
     public function buscarAlumno(Request $request)
     {
         $termino = $request->query('q');

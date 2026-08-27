@@ -67,7 +67,6 @@ Route::middleware('auth')->group(function () {
         Route::get('/tutores/{tutor}/foto', [TutorController::class, 'foto'])->name('tutores.foto');
 
         Route::resource('tutores', TutorController::class)
-            ->except(['show'])
             ->parameters(['tutores' => 'tutor']);
     });
 

@@ -23,6 +23,7 @@
                         <td>{{ $t->email ?: '—' }}</td>
                         <td>{{ $t->alumnos_count }}</td>
                         <td class="acciones">
+                            <a href="{{ route('tutores.show', $t) }}" class="btn btn--secundario btn--pequeno">Ver</a>
                             <a href="{{ route('tutores.edit', $t) }}" class="btn btn--secundario btn--pequeno">Editar</a>
                             <form method="POST" action="{{ route('tutores.destroy', $t) }}" onsubmit="return confirm('¿Eliminar este tutor?');">
                                 @csrf @method('DELETE')

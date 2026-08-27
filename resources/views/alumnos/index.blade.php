@@ -16,9 +16,7 @@
                 <tr>
                     <th>Nombre</th>
                     <th>CURP</th>
-                    <th>Escolaridad</th>
                     <th>Tutor</th>
-                    <th>Grupo indígena</th>
                     <th>Estado</th>
                     <th>Acciones</th>
                 </tr>
@@ -28,9 +26,7 @@
                     <tr>
                         <td><a href="{{ route('alumnos.show', $alumno) }}">{{ $alumno->usuario->nombre }} {{ $alumno->usuario->apellido }}</a></td>
                         <td>{{ $alumno->curp }}</td>
-                        <td>{{ $alumno->escolaridad }}</td>
                         <td>{{ $alumno->nombre_padre_madre_tutor ?: '—' }}</td>
-                        <td>{{ $alumno->grupo_indigena }}</td>
                         <td><span class="badge badge--{{ $alumno->usuario->estado === 'ACTIVO' ? 'activo' : 'inactivo' }}">{{ $alumno->usuario->estado }}</span></td>
                         <td class="acciones">
                             <a href="{{ route('alumnos.show', $alumno) }}" class="btn btn--secundario btn--pequeno">Ver</a>
@@ -44,7 +40,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7" class="vacio">No hay alumnos para mostrar.</td></tr>
+                    <tr><td colspan="5" class="vacio">No hay alumnos para mostrar.</td></tr>
                 @endforelse
             </tbody>
         </table>

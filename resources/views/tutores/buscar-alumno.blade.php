@@ -28,7 +28,7 @@
                                 <td>{{ $a->tutor->nombre }} {{ $a->tutor->apellido_paterno }} {{ $a->tutor->apellido_materno }}</td>
                                 <td class="acciones">
                                     <a href="{{ route('alumnos.show', $a) }}" class="btn btn--secundario btn--pequeno">Ver alumno</a>
-                                    <a href="{{ route('tutores.edit', $a->tutor) }}" class="btn btn--secundario btn--pequeno">Ver tutor</a>
+                                    <a href="{{ route('tutores.show', $a->tutor) }}" class="btn btn--secundario btn--pequeno">Ver tutor</a>
                                 </td>
                             </tr>
                         @empty

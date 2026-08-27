@@ -16,7 +16,6 @@
                 <tr>
                     <th>Nombre</th>
                     <th>Usuario</th>
-                    <th>Especialidad</th>
                     <th>Casa de cultura</th>
                     <th>Contrato</th>
                     <th>Estado</th>
@@ -28,7 +27,6 @@
                     <tr>
                         <td><a href="{{ route('maestros.show', $maestro) }}">{{ $maestro->usuario->nombre }} {{ $maestro->usuario->apellido }}</a></td>
                         <td>{{ $maestro->usuario->usuario_login }}</td>
-                        <td>{{ $maestro->especialidad_artistica }}</td>
                         <td>{{ $maestro->casaCultura->nombre }}</td>
                         <td>{{ $maestro->tipo_contrato }}</td>
                         <td><span class="badge badge--{{ $maestro->usuario->estado === 'ACTIVO' ? 'activo' : 'inactivo' }}">{{ $maestro->usuario->estado }}</span></td>
@@ -44,7 +42,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7" class="vacio">No hay maestros registrados.</td></tr>
+                    <tr><td colspan="6" class="vacio">No hay maestros registrados.</td></tr>
                 @endforelse
             </tbody>
         </table>
