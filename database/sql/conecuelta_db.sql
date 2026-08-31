@@ -56,6 +56,9 @@ CREATE TABLE casa_cultura (
 -- =====================================================================
 CREATE TABLE administrador (
     id_administrador   INT UNSIGNED PRIMARY KEY,
+    nombre              VARCHAR(100) NOT NULL,
+    apellido_paterno    VARCHAR(100) NOT NULL,
+    apellido_materno    VARCHAR(100) NOT NULL DEFAULT 'SIN APELLIDO',
     nivel_acceso        VARCHAR(50) DEFAULT 'TOTAL',
     fecha_asignacion    DATE,
     CONSTRAINT fk_admin_usuario FOREIGN KEY (id_administrador)
@@ -67,6 +70,9 @@ CREATE TABLE administrador (
 -- =====================================================================
 CREATE TABLE director (
     id_director          INT UNSIGNED PRIMARY KEY,
+    nombre                VARCHAR(100) NOT NULL,
+    apellido_paterno      VARCHAR(100) NOT NULL,
+    apellido_materno      VARCHAR(100) NOT NULL DEFAULT 'SIN APELLIDO',
     id_casa_cultura       INT UNSIGNED NOT NULL,
     fecha_inicio_cargo    DATE,
     fecha_fin_cargo       DATE NULL,
@@ -82,6 +88,9 @@ CREATE TABLE director (
 -- =====================================================================
 CREATE TABLE maestro (
     id_maestro              INT UNSIGNED PRIMARY KEY,
+    nombre                   VARCHAR(100) NOT NULL,
+    apellido_paterno         VARCHAR(100) NOT NULL,
+    apellido_materno         VARCHAR(100) NOT NULL DEFAULT 'SIN APELLIDO',
     id_casa_cultura          INT UNSIGNED NOT NULL,
     numero_empleado          VARCHAR(50),
     numero_contrato          VARCHAR(50),
@@ -133,6 +142,9 @@ CREATE TABLE tutor (
 -- =====================================================================
 CREATE TABLE alumno (
     id_alumno                       INT UNSIGNED PRIMARY KEY,
+    nombre                           VARCHAR(100) NOT NULL,
+    apellido_paterno                 VARCHAR(100) NOT NULL,
+    apellido_materno                 VARCHAR(100) NOT NULL DEFAULT 'SIN APELLIDO',
     curp                             CHAR(18) NOT NULL UNIQUE,
     escolaridad                      VARCHAR(100),
     ocupacion                        VARCHAR(100),

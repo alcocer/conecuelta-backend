@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\SincronizaNombreConUsuario;
 use Illuminate\Database\Eloquent\Model;
 
 class Maestro extends Model
 {
+    use SincronizaNombreConUsuario;
+
     protected $table = 'maestro';
     protected $primaryKey = 'id_maestro';
     public $incrementing = false;
@@ -13,6 +16,9 @@ class Maestro extends Model
 
     protected $fillable = [
         'id_maestro',
+        'nombre',
+        'apellido_paterno',
+        'apellido_materno',
         'id_casa_cultura',
         'numero_empleado',
         'numero_contrato',

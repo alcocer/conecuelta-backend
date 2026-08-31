@@ -3,11 +3,21 @@
 @section('titulo', auth()->user()->rol === 'ALUMNO' ? 'Mis pagos' : 'Pagos')
 
 @section('contenido')
-    <div class="barra-acciones">
+    <div class="barra-acciones no-imprimir">
         <span class="texto-suave">{{ $pagos->count() }} pago(s) — total ${{ number_format($pagos->sum('monto'), 2) }} MXN</span>
-        @if (in_array(auth()->user()->rol, ['ADMINISTRADOR', 'DIRECTOR']))
-            <a href="{{ route('pagos.create') }}" class="btn">+ Registrar pago</a>
-        @endif
+        <div style="display:flex;gap:10px;">
+            <button type="button" class="btn btn--secundario" onclick="window.print()">Imprimir pagos</button>
+            @if (in_array(auth()->user()->rol, ['ADMINISTRADOR', 'DIRECTOR']))
+                <a href="{{ route('pagos.create') }}" class="btn">+ Registrar pago</a>
+            @endif
+        </div>
+    </div>
+
+    <div class="solo-imprimir encabezado-impresion">
+        <img src="{{ asset('images/logo-coneculta.png') }}" alt="CONECULTA">
+        <h1>{{ auth()->user()->rol === 'ALUMNO' ? 'Mis pagos' : 'Pagos' }}</h1>
+        <p>{{ $pagos->count() }} pago(s) — total ${{ number_format($pagos->sum('monto'), 2) }} MXN</p>
+        <p>Generado el {{ now()->format('d/m/Y H:i') }}</p>
     </div>
 
     <div class="tabla-wrap">
@@ -19,11 +29,9 @@
                     @endunless
                     <th>Curso</th>
                     <th>Fecha</th>
-                    <th>Monto</th>
                     <th>Método</th>
-                    <th>Recibo</th>
                     @if (in_array(auth()->user()->rol, ['ADMINISTRADOR', 'DIRECTOR']))
-                        <th>Acciones</th>
+                        <th class="no-imprimir">Acciones</th>
                     @endif
                 </tr>
             </thead>
@@ -35,11 +43,9 @@
                         @endunless
                         <td><a href="{{ route('inscripciones.show', $p->inscripcion) }}">{{ $p->inscripcion->curso->nombre_curso }}</a></td>
                         <td>{{ $p->fecha_pago }}</td>
-                        <td>${{ number_format($p->monto, 2) }}</td>
                         <td>{{ $p->metodo_pago }}</td>
-                        <td>{{ $p->numero_recibo }}</td>
                         @if (in_array(auth()->user()->rol, ['ADMINISTRADOR', 'DIRECTOR']))
-                            <td>
+                            <td class="no-imprimir">
                                 <form method="POST" action="{{ route('pagos.destroy', $p) }}" onsubmit="return confirm('¿Eliminar este pago?');">
                                     @csrf @method('DELETE')
                                     <button type="submit" class="btn btn--peligro btn--pequeno">Eliminar</button>
@@ -48,7 +54,7 @@
                         @endif
                     </tr>
                 @empty
-                    <tr><td colspan="7" class="vacio">No hay pagos para mostrar.</td></tr>
+                    <tr><td colspan="5" class="vacio">No hay pagos para mostrar.</td></tr>
                 @endforelse
             </tbody>
         </table>

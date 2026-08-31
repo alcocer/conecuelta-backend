@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\SincronizaNombreConUsuario;
 use Illuminate\Database\Eloquent\Model;
 
 class Administrador extends Model
 {
+    use SincronizaNombreConUsuario;
+
     protected $table = 'administrador';
     protected $primaryKey = 'id_administrador';
     public $incrementing = false;
@@ -13,6 +16,9 @@ class Administrador extends Model
 
     protected $fillable = [
         'id_administrador',
+        'nombre',
+        'apellido_paterno',
+        'apellido_materno',
         'nivel_acceso',
         'fecha_asignacion',
     ];

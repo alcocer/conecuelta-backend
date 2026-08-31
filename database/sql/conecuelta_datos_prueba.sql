@@ -42,17 +42,17 @@ VALUES
 -- =====================================================================
 -- 3. ADMINISTRADOR
 -- =====================================================================
-INSERT INTO administrador (id_administrador, nivel_acceso, fecha_asignacion)
+INSERT INTO administrador (id_administrador, nombre, apellido_paterno, apellido_materno, nivel_acceso, fecha_asignacion)
 VALUES
-(1, 'TOTAL', '2024-01-15');
+(1, 'Laura', 'Jiménez', 'Solís', 'TOTAL', '2024-01-15');
 
 -- =====================================================================
 -- 4. DIRECTORES
 -- =====================================================================
-INSERT INTO director (id_director, id_casa_cultura, fecha_inicio_cargo, numero_nombramiento)
+INSERT INTO director (id_director, nombre, apellido_paterno, apellido_materno, id_casa_cultura, fecha_inicio_cargo, numero_nombramiento)
 VALUES
-(2, 1, '2023-01-01', 'NOMBR-2023-001'),
-(3, 2, '2023-01-01', 'NOMBR-2023-002');
+(2, 'Roberto', 'Pérez', 'Domínguez', 1, '2023-01-01', 'NOMBR-2023-001'),
+(3, 'Marisol', 'Gómez', 'Aguilar', 2, '2023-01-01', 'NOMBR-2023-002');
 
 -- Ahora que existen los directores, se asigna cada uno a su casa
 UPDATE casa_cultura SET id_director = 2 WHERE id_casa_cultura = 1;
@@ -62,15 +62,15 @@ UPDATE casa_cultura SET id_director = 3 WHERE id_casa_cultura = 2;
 -- 5. MAESTROS
 -- =====================================================================
 INSERT INTO maestro
-(id_maestro, id_casa_cultura, especialidad_artistica, formacion_academica, tipo_contrato, fecha_contratacion, horas_asignadas, curp, ine_numero, ine_documento, comprobante_domicilio, hoja_trayectoria, semblanza, carta_compromiso_1, carta_compromiso_2)
+(id_maestro, nombre, apellido_paterno, apellido_materno, id_casa_cultura, especialidad_artistica, formacion_academica, tipo_contrato, fecha_contratacion, horas_asignadas, curp, ine_numero, ine_documento, comprobante_domicilio, hoja_trayectoria, semblanza, carta_compromiso_1, carta_compromiso_2)
 VALUES
 -- Los documentos (ine_documento, comprobante_domicilio, etc.) se dejan en
 -- NULL: son archivos reales que se suben desde el panel, no hay un PDF de
 -- prueba que subir aquí. Con una ruta falsa el enlace "Ver documento" daría
 -- error 404 al no existir el archivo.
-(4, 1, 'Danza Folklórica', 'Lic. en Educación Artística', 'CONTRATADO', '2023-02-01', 12, 'HERC900215HCSRZL01', 'INE-4455667788', NULL, NULL, NULL, 'Bailarín y coreógrafo con más de 10 años de experiencia en danza folklórica chiapaneca.', NULL, NULL),
-(5, 1, 'Pintura y Artes Plásticas', 'Lic. en Artes Visuales', 'POR_HORA', '2023-03-10', 8, 'TOMA880722MCSRND02', 'INE-5566778899', NULL, NULL, NULL, 'Artista plástica con exposiciones en Chiapas y Ciudad de México.', NULL, NULL),
-(6, 2, 'Música (Marimba y Teatro)', 'Técnico en Música', 'POR_HORA', '2023-01-20', 10, 'LOCM851201HCSPST03', 'INE-6677889900', NULL, NULL, NULL, 'Marimbista tradicional, también facilitador de talleres de teatro infantil.', NULL, NULL);
+(4, 'Carlos', 'Hernández', 'Ruiz', 1, 'Danza Folklórica', 'Lic. en Educación Artística', 'CONTRATADO', '2023-02-01', 12, 'HERC900215HCSRZL01', 'INE-4455667788', NULL, NULL, NULL, 'Bailarín y coreógrafo con más de 10 años de experiencia en danza folklórica chiapaneca.', NULL, NULL),
+(5, 'Ana', 'Torres', 'Méndez', 1, 'Pintura y Artes Plásticas', 'Lic. en Artes Visuales', 'POR_HORA', '2023-03-10', 8, 'TOMA880722MCSRND02', 'INE-5566778899', NULL, NULL, NULL, 'Artista plástica con exposiciones en Chiapas y Ciudad de México.', NULL, NULL),
+(6, 'Miguel', 'López', 'Castellanos', 2, 'Música (Marimba y Teatro)', 'Técnico en Música', 'POR_HORA', '2023-01-20', 10, 'LOCM851201HCSPST03', 'INE-6677889900', NULL, NULL, NULL, 'Marimbista tradicional, también facilitador de talleres de teatro infantil.', NULL, NULL);
 
 -- =====================================================================
 -- 6. ALUMNOS
@@ -86,13 +86,13 @@ VALUES
 (5, 'Juana', 'Luna',      'Díaz',    'FEMENINO',  '9671119915');
 
 INSERT INTO alumno
-(id_alumno, curp, escolaridad, ocupacion, telefono_1, telefono_2, padece_enfermedad, descripcion_enfermedad_alergia, grupo_indigena, nombre_padre_madre_tutor, parentesco_tutor, telefono_emergencia, id_tutor)
+(id_alumno, nombre, apellido_paterno, apellido_materno, curp, escolaridad, ocupacion, telefono_1, telefono_2, padece_enfermedad, descripcion_enfermedad_alergia, grupo_indigena, nombre_padre_madre_tutor, parentesco_tutor, telefono_emergencia, id_tutor)
 VALUES
-(7,  'RACS120310MCSMRF01', 'Primaria',     'Estudiante', '9611234507', NULL,          FALSE, NULL,                    'NINGUNO', 'María Cruz Pérez',        'MADRE', '9611119911', 1),
-(8,  'MAOD100618HCSRVG02', 'Primaria',     'Estudiante', '9611234508', '9611234599',  TRUE,  'Alergia a la penicilina', 'NINGUNO', 'Juan Martínez López',     'PADRE', '9611119912', 2),
-(9,  'SAPV050125MCSNLL03', 'Preparatoria', 'Estudiante', '9611234509', NULL,          FALSE, NULL,                    'NINGUNO', 'Rosa Pinto Vidal',        'MADRE', '9611119913', 3),
-(10, 'GUNE110905HCSTHM04', 'Primaria',     'Estudiante', '9671234510', NULL,          FALSE, NULL,                    'TSOTSIL', 'Pedro Gutiérrez Chan',    'PADRE', '9671119914', 4),
-(11, 'DILX130530MCSZNM05', 'Preescolar',   'Estudiante', '9671234511', '9671234599',  FALSE, NULL,                    'TSELTAL',  'Juana Luna Díaz',        'MADRE', '9671119915', 5);
+(7,  'Sofía',    'Ramírez',   'Cruz',   'RACS120310MCSMRF01', 'Primaria',     'Estudiante', '9611234507', NULL,          FALSE, NULL,                    'NINGUNO', 'María Cruz Pérez',        'MADRE', '9611119911', 1),
+(8,  'Diego',    'Martínez',  'Ovando', 'MAOD100618HCSRVG02', 'Primaria',     'Estudiante', '9611234508', '9611234599',  TRUE,  'Alergia a la penicilina', 'NINGUNO', 'Juan Martínez López',     'PADRE', '9611119912', 2),
+(9,  'Valeria',  'Sánchez',   'Pinto',  'SAPV050125MCSNLL03', 'Preparatoria', 'Estudiante', '9611234509', NULL,          FALSE, NULL,                    'NINGUNO', 'Rosa Pinto Vidal',        'MADRE', '9611119913', 3),
+(10, 'Emiliano', 'Gutiérrez', 'Nanjá',  'GUNE110905HCSTHM04', 'Primaria',     'Estudiante', '9671234510', NULL,          FALSE, NULL,                    'TSOTSIL', 'Pedro Gutiérrez Chan',    'PADRE', '9671119914', 4),
+(11, 'Ximena',   'Díaz',      'Luna',   'DILX130530MCSZNM05', 'Preescolar',   'Estudiante', '9671234511', '9671234599',  FALSE, NULL,                    'TSELTAL',  'Juana Luna Díaz',        'MADRE', '9671119915', 5);
 
 -- =====================================================================
 -- 7. CURSOS

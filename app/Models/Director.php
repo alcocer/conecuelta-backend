@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\SincronizaNombreConUsuario;
 use Illuminate\Database\Eloquent\Model;
 
 class Director extends Model
 {
+    use SincronizaNombreConUsuario;
+
     protected $table = 'director';
     protected $primaryKey = 'id_director';
     public $incrementing = false;
@@ -13,6 +16,9 @@ class Director extends Model
 
     protected $fillable = [
         'id_director',
+        'nombre',
+        'apellido_paterno',
+        'apellido_materno',
         'id_casa_cultura',
         'fecha_inicio_cargo',
         'fecha_fin_cargo',
