@@ -19,17 +19,26 @@
     <div class="card">
         <h2 class="card__titulo">Accesos rápidos</h2>
         <div class="acciones">
+            @php $seccionesOcultas = config('visibilidad.ocultas', []); @endphp
             @if (in_array($rol, ['ADMINISTRADOR', 'DIRECTOR']))
                 <a href="{{ route('cursos.index') }}" class="btn btn--secundario">Ver cursos</a>
-                <a href="{{ route('inscripciones.index') }}" class="btn btn--secundario">Ver inscripciones</a>
-                <a href="{{ route('pagos.index') }}" class="btn btn--secundario">Ver pagos</a>
+                @unless (in_array('inscripciones', $seccionesOcultas))
+                    <a href="{{ route('inscripciones.index') }}" class="btn btn--secundario">Ver inscripciones</a>
+                @endunless
+                @unless (in_array('pagos', $seccionesOcultas))
+                    <a href="{{ route('pagos.index') }}" class="btn btn--secundario">Ver pagos</a>
+                @endunless
             @endif
             @if ($rol === 'MAESTRO')
-                <a href="{{ route('asistencia.tomar') }}" class="btn btn--secundario">Tomar asistencia</a>
+                @unless (in_array('asistencia', $seccionesOcultas))
+                    <a href="{{ route('asistencia.tomar') }}" class="btn btn--secundario">Tomar asistencia</a>
+                @endunless
             @endif
             @if ($rol === 'ALUMNO')
                 <a href="{{ route('cursos.index') }}" class="btn btn--secundario">Ver catálogo de cursos</a>
-                <a href="{{ route('constancias.index') }}" class="btn btn--secundario">Ver mis reconocimientos</a>
+                @unless (in_array('constancias', $seccionesOcultas))
+                    <a href="{{ route('constancias.index') }}" class="btn btn--secundario">Ver mis reconocimientos</a>
+                @endunless
             @endif
         </div>
     </div>

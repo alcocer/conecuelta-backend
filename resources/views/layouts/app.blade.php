@@ -7,7 +7,10 @@
     @include('layouts.tailwind')
 </head>
 <body>
-    @php $rol = auth()->user()->rol; @endphp
+    @php
+        $rol = auth()->user()->rol;
+        $seccionesOcultas = config('visibilidad.ocultas', []);
+    @endphp
     <div class="app">
         <div id="sidebar-backdrop" class="sidebar-backdrop hidden" onclick="cerrarMenu()"></div>
         <aside class="sidebar" id="sidebar">
@@ -38,34 +41,52 @@
                     <a href="{{ route('maestros.index') }}" class="{{ request()->routeIs('maestros.*') ? 'activo' : '' }}">Maestros</a>
                     <a href="{{ route('tutores.index') }}" class="{{ request()->routeIs('tutores.*') ? 'activo' : '' }}">Tutores</a>
                     <a href="{{ route('alumnos.index') }}" class="{{ request()->routeIs('alumnos.*') ? 'activo' : '' }}">Alumnos</a>
-                    <a href="{{ route('inscripciones.index') }}" class="{{ request()->routeIs('inscripciones.*') ? 'activo' : '' }}">Inscripciones</a>
-                    <a href="{{ route('pagos.index') }}" class="{{ request()->routeIs('pagos.*') ? 'activo' : '' }}">Pagos</a>
-                    <a href="{{ route('constancias.index') }}" class="{{ request()->routeIs('constancias.*') ? 'activo' : '' }}">Reconocimientos</a>
-                    <a href="{{ route('asistencia.index') }}" class="{{ request()->routeIs('asistencia.*') ? 'activo' : '' }}">Asistencia</a>
+                    @unless (in_array('inscripciones', $seccionesOcultas))
+                        <a href="{{ route('inscripciones.index') }}" class="{{ request()->routeIs('inscripciones.*') ? 'activo' : '' }}">Inscripciones</a>
+                    @endunless
+                    @unless (in_array('pagos', $seccionesOcultas))
+                        <a href="{{ route('pagos.index') }}" class="{{ request()->routeIs('pagos.*') ? 'activo' : '' }}">Pagos</a>
+                    @endunless
+                    @unless (in_array('constancias', $seccionesOcultas))
+                        <a href="{{ route('constancias.index') }}" class="{{ request()->routeIs('constancias.*') ? 'activo' : '' }}">Reconocimientos</a>
+                    @endunless
+                    @unless (in_array('asistencia', $seccionesOcultas))
+                        <a href="{{ route('asistencia.index') }}" class="{{ request()->routeIs('asistencia.*') ? 'activo' : '' }}">Asistencia</a>
+                    @endunless
                 @endif
 
                 @if ($rol === 'MAESTRO')
                     <div class="grupo-titulo">Mis cursos</div>
                     <a href="{{ route('cursos.index') }}" class="{{ request()->routeIs('cursos.*') ? 'activo' : '' }}">Mis cursos</a>
-                    <a href="{{ route('asistencia.index') }}" class="{{ request()->routeIs('asistencia.*') ? 'activo' : '' }}">Tomar asistencia</a>
+                    @unless (in_array('asistencia', $seccionesOcultas))
+                        <a href="{{ route('asistencia.index') }}" class="{{ request()->routeIs('asistencia.*') ? 'activo' : '' }}">Tomar asistencia</a>
+                    @endunless
                     <a href="{{ route('alumnos.index') }}" class="{{ request()->routeIs('alumnos.*') ? 'activo' : '' }}">Mis alumnos</a>
                 @endif
 
                 @if ($rol === 'ALUMNO')
                     <div class="grupo-titulo">Mi actividad</div>
                     <a href="{{ route('cursos.index') }}" class="{{ request()->routeIs('cursos.*') ? 'activo' : '' }}">Catálogo de cursos</a>
-                    <a href="{{ route('inscripciones.index') }}" class="{{ request()->routeIs('inscripciones.*') ? 'activo' : '' }}">Mis inscripciones</a>
-                    <a href="{{ route('pagos.index') }}" class="{{ request()->routeIs('pagos.*') ? 'activo' : '' }}">Mis pagos</a>
-                    <a href="{{ route('constancias.index') }}" class="{{ request()->routeIs('constancias.*') ? 'activo' : '' }}">Mis reconocimientos</a>
+                    @unless (in_array('inscripciones', $seccionesOcultas))
+                        <a href="{{ route('inscripciones.index') }}" class="{{ request()->routeIs('inscripciones.*') ? 'activo' : '' }}">Mis inscripciones</a>
+                    @endunless
+                    @unless (in_array('pagos', $seccionesOcultas))
+                        <a href="{{ route('pagos.index') }}" class="{{ request()->routeIs('pagos.*') ? 'activo' : '' }}">Mis pagos</a>
+                    @endunless
+                    @unless (in_array('constancias', $seccionesOcultas))
+                        <a href="{{ route('constancias.index') }}" class="{{ request()->routeIs('constancias.*') ? 'activo' : '' }}">Mis reconocimientos</a>
+                    @endunless
                 @endif
 
-                @if ($rol === 'ADMINISTRADOR')
-                    <div class="grupo-titulo">Reportes</div>
-                    <a href="{{ route('estadisticas.index') }}" class="{{ request()->routeIs('estadisticas.*') ? 'activo' : '' }}">Estadísticas</a>
-                @elseif ($rol === 'DIRECTOR')
-                    <div class="grupo-titulo">Reportes</div>
-                    <a href="{{ route('estadisticas.index') }}" class="{{ request()->routeIs('estadisticas.*') ? 'activo' : '' }}">Estadísticas de mi casa</a>
-                @endif
+                @unless (in_array('estadisticas', $seccionesOcultas))
+                    @if ($rol === 'ADMINISTRADOR')
+                        <div class="grupo-titulo">Reportes</div>
+                        <a href="{{ route('estadisticas.index') }}" class="{{ request()->routeIs('estadisticas.*') ? 'activo' : '' }}">Estadísticas</a>
+                    @elseif ($rol === 'DIRECTOR')
+                        <div class="grupo-titulo">Reportes</div>
+                        <a href="{{ route('estadisticas.index') }}" class="{{ request()->routeIs('estadisticas.*') ? 'activo' : '' }}">Estadísticas de mi casa</a>
+                    @endif
+                @endunless
             </nav>
 
             <div class="sidebar__salir">

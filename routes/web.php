@@ -129,30 +129,34 @@ Route::middleware('auth')->group(function () {
     // -------------------------------------------------------------
     // Inscripciones
     // -------------------------------------------------------------
-    Route::get('/inscripciones', [InscripcionController::class, 'index'])->name('inscripciones.index');
-    Route::get('/inscripciones/{inscripcion}', [InscripcionController::class, 'show'])->name('inscripciones.show');
-    Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
-        Route::get('/inscripciones-nueva', [InscripcionController::class, 'create'])->name('inscripciones.create');
-        Route::post('/inscripciones', [InscripcionController::class, 'store'])->name('inscripciones.store');
-        Route::put('/inscripciones/{inscripcion}', [InscripcionController::class, 'update'])->name('inscripciones.update');
-        Route::delete('/inscripciones/{inscripcion}', [InscripcionController::class, 'destroy'])->name('inscripciones.destroy');
-        Route::get('/inscripciones/{inscripcion}/comprobante', [InscripcionController::class, 'comprobante'])->name('inscripciones.comprobante');
+    Route::middleware('oculto:inscripciones')->group(function () {
+        Route::get('/inscripciones', [InscripcionController::class, 'index'])->name('inscripciones.index');
+        Route::get('/inscripciones/{inscripcion}', [InscripcionController::class, 'show'])->name('inscripciones.show');
+        Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
+            Route::get('/inscripciones-nueva', [InscripcionController::class, 'create'])->name('inscripciones.create');
+            Route::post('/inscripciones', [InscripcionController::class, 'store'])->name('inscripciones.store');
+            Route::put('/inscripciones/{inscripcion}', [InscripcionController::class, 'update'])->name('inscripciones.update');
+            Route::delete('/inscripciones/{inscripcion}', [InscripcionController::class, 'destroy'])->name('inscripciones.destroy');
+            Route::get('/inscripciones/{inscripcion}/comprobante', [InscripcionController::class, 'comprobante'])->name('inscripciones.comprobante');
+        });
     });
 
     // -------------------------------------------------------------
     // Pagos
     // -------------------------------------------------------------
-    Route::get('/pagos', [PagoController::class, 'index'])->name('pagos.index');
-    Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
-        Route::get('/pagos-nuevo', [PagoController::class, 'create'])->name('pagos.create');
-        Route::post('/pagos', [PagoController::class, 'store'])->name('pagos.store');
-        Route::delete('/pagos/{pago}', [PagoController::class, 'destroy'])->name('pagos.destroy');
+    Route::middleware('oculto:pagos')->group(function () {
+        Route::get('/pagos', [PagoController::class, 'index'])->name('pagos.index');
+        Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
+            Route::get('/pagos-nuevo', [PagoController::class, 'create'])->name('pagos.create');
+            Route::post('/pagos', [PagoController::class, 'store'])->name('pagos.store');
+            Route::delete('/pagos/{pago}', [PagoController::class, 'destroy'])->name('pagos.destroy');
+        });
     });
 
     // -------------------------------------------------------------
     // Asistencia
     // -------------------------------------------------------------
-    Route::middleware('role:ADMINISTRADOR,DIRECTOR,MAESTRO')->group(function () {
+    Route::middleware(['oculto:asistencia', 'role:ADMINISTRADOR,DIRECTOR,MAESTRO'])->group(function () {
         Route::get('/asistencia', [AsistenciaController::class, 'index'])->name('asistencia.index');
         Route::get('/asistencia/tomar', [AsistenciaController::class, 'tomar'])->name('asistencia.tomar');
         Route::post('/asistencia', [AsistenciaController::class, 'guardar'])->name('asistencia.guardar');
@@ -162,17 +166,19 @@ Route::middleware('auth')->group(function () {
     // -------------------------------------------------------------
     // Constancias
     // -------------------------------------------------------------
-    Route::get('/constancias', [ConstanciaController::class, 'index'])->name('constancias.index');
-    Route::get('/constancias/{constancia}', [ConstanciaController::class, 'show'])->name('constancias.show');
-    Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
-        Route::get('/constancias-nueva', [ConstanciaController::class, 'create'])->name('constancias.create');
-        Route::post('/constancias', [ConstanciaController::class, 'store'])->name('constancias.store');
-        Route::delete('/constancias/{constancia}', [ConstanciaController::class, 'destroy'])->name('constancias.destroy');
+    Route::middleware('oculto:constancias')->group(function () {
+        Route::get('/constancias', [ConstanciaController::class, 'index'])->name('constancias.index');
+        Route::get('/constancias/{constancia}', [ConstanciaController::class, 'show'])->name('constancias.show');
+        Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
+            Route::get('/constancias-nueva', [ConstanciaController::class, 'create'])->name('constancias.create');
+            Route::post('/constancias', [ConstanciaController::class, 'store'])->name('constancias.store');
+            Route::delete('/constancias/{constancia}', [ConstanciaController::class, 'destroy'])->name('constancias.destroy');
+        });
     });
 
     // -------------------------------------------------------------
     // Estadísticas
     // -------------------------------------------------------------
-    Route::middleware('role:ADMINISTRADOR,DIRECTOR')
+    Route::middleware(['oculto:estadisticas', 'role:ADMINISTRADOR,DIRECTOR'])
         ->get('/estadisticas', [EstadisticaController::class, 'index'])->name('estadisticas.index');
 });

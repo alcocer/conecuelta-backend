@@ -17,7 +17,8 @@ use Illuminate\Support\Facades\Route;
 
 // Rutas públicas
 Route::post('/login', [AuthController::class, 'login']);
-Route::get('/constancias/verificar/{codigo}', [ConstanciaController::class, 'verificar']);
+Route::middleware('oculto:constancias')
+    ->get('/constancias/verificar/{codigo}', [ConstanciaController::class, 'verificar']);
 
 // Rutas protegidas (requieren token de Sanctum)
 Route::middleware('auth:sanctum')->group(function () {
@@ -52,48 +53,56 @@ Route::middleware('auth:sanctum')->group(function () {
     // Inscripciones: listar/ver filtrado por rol; solo ADMIN/DIRECTOR
     // inscriben, modifican o eliminan.
     // ---------------------------------------------------------------
-    Route::get('/inscripciones', [InscripcionController::class, 'index']);
-    Route::get('/inscripciones/{inscripcion}', [InscripcionController::class, 'show']);
-    Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
-        Route::post('/inscripciones', [InscripcionController::class, 'store']);
-        Route::match(['put', 'patch'], '/inscripciones/{inscripcion}', [InscripcionController::class, 'update']);
-        Route::delete('/inscripciones/{inscripcion}', [InscripcionController::class, 'destroy']);
-        Route::get('/inscripciones/{inscripcion}/comprobante', [InscripcionController::class, 'comprobante']);
+    Route::middleware('oculto:inscripciones')->group(function () {
+        Route::get('/inscripciones', [InscripcionController::class, 'index']);
+        Route::get('/inscripciones/{inscripcion}', [InscripcionController::class, 'show']);
+        Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
+            Route::post('/inscripciones', [InscripcionController::class, 'store']);
+            Route::match(['put', 'patch'], '/inscripciones/{inscripcion}', [InscripcionController::class, 'update']);
+            Route::delete('/inscripciones/{inscripcion}', [InscripcionController::class, 'destroy']);
+            Route::get('/inscripciones/{inscripcion}/comprobante', [InscripcionController::class, 'comprobante']);
+        });
     });
 
     // ---------------------------------------------------------------
     // Pagos: ver filtrado por rol (el ALUMNO ve los suyos); solo
     // ADMIN/DIRECTOR registran/editan/eliminan pagos.
     // ---------------------------------------------------------------
-    Route::get('/pagos', [PagoController::class, 'index']);
-    Route::get('/pagos/{pago}', [PagoController::class, 'show']);
-    Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
-        Route::post('/pagos', [PagoController::class, 'store']);
-        Route::match(['put', 'patch'], '/pagos/{pago}', [PagoController::class, 'update']);
-        Route::delete('/pagos/{pago}', [PagoController::class, 'destroy']);
+    Route::middleware('oculto:pagos')->group(function () {
+        Route::get('/pagos', [PagoController::class, 'index']);
+        Route::get('/pagos/{pago}', [PagoController::class, 'show']);
+        Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
+            Route::post('/pagos', [PagoController::class, 'store']);
+            Route::match(['put', 'patch'], '/pagos/{pago}', [PagoController::class, 'update']);
+            Route::delete('/pagos/{pago}', [PagoController::class, 'destroy']);
+        });
     });
 
     // ---------------------------------------------------------------
     // Asistencias: ADMIN/DIRECTOR/MAESTRO pasan lista (el MAESTRO solo
     // en sus propios cursos, validado en el controlador).
     // ---------------------------------------------------------------
-    Route::get('/asistencias', [AsistenciaController::class, 'index']);
-    Route::middleware('role:ADMINISTRADOR,DIRECTOR,MAESTRO')->group(function () {
-        Route::post('/asistencias', [AsistenciaController::class, 'store']);
-        Route::post('/asistencias/masiva', [AsistenciaController::class, 'storeMasiva']);
-        Route::match(['put', 'patch'], '/asistencias/{asistencia}', [AsistenciaController::class, 'update']);
-        Route::delete('/asistencias/{asistencia}', [AsistenciaController::class, 'destroy']);
+    Route::middleware('oculto:asistencia')->group(function () {
+        Route::get('/asistencias', [AsistenciaController::class, 'index']);
+        Route::middleware('role:ADMINISTRADOR,DIRECTOR,MAESTRO')->group(function () {
+            Route::post('/asistencias', [AsistenciaController::class, 'store']);
+            Route::post('/asistencias/masiva', [AsistenciaController::class, 'storeMasiva']);
+            Route::match(['put', 'patch'], '/asistencias/{asistencia}', [AsistenciaController::class, 'update']);
+            Route::delete('/asistencias/{asistencia}', [AsistenciaController::class, 'destroy']);
+        });
     });
 
     // ---------------------------------------------------------------
     // Constancias: ver filtrado por rol; solo ADMIN/DIRECTOR emiten o
     // eliminan (documento oficial).
     // ---------------------------------------------------------------
-    Route::get('/constancias', [ConstanciaController::class, 'index']);
-    Route::get('/constancias/{constancia}', [ConstanciaController::class, 'show']);
-    Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
-        Route::post('/constancias', [ConstanciaController::class, 'store']);
-        Route::delete('/constancias/{constancia}', [ConstanciaController::class, 'destroy']);
+    Route::middleware('oculto:constancias')->group(function () {
+        Route::get('/constancias', [ConstanciaController::class, 'index']);
+        Route::get('/constancias/{constancia}', [ConstanciaController::class, 'show']);
+        Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
+            Route::post('/constancias', [ConstanciaController::class, 'store']);
+            Route::delete('/constancias/{constancia}', [ConstanciaController::class, 'destroy']);
+        });
     });
 
     // ---------------------------------------------------------------
@@ -146,7 +155,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Estadísticas: cifras globales exclusivas de ADMINISTRADOR; las que
     // son "por casa" las puede ver también el DIRECTOR (acotado a la suya).
     // ---------------------------------------------------------------
-    Route::prefix('estadisticas')->group(function () {
+    Route::prefix('estadisticas')->middleware('oculto:estadisticas')->group(function () {
         Route::middleware('role:ADMINISTRADOR')->group(function () {
             Route::get('/generales', [EstadisticaController::class, 'generales']);
             Route::get('/alumnos-por-disciplina', [EstadisticaController::class, 'alumnosPorDisciplina']);
