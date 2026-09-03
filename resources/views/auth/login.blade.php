@@ -25,7 +25,7 @@
             <form method="POST" action="{{ route('login.intentar') }}">
                 @csrf
                 <div class="form-grupo">
-                    <label for="login">Usuario o correo electrónico</label>
+                    <label for="login">Usuario</label>
                     <input type="text" id="login" name="login" value="{{ old('login') }}" autofocus required>
                 </div>
                 <div class="form-grupo">
