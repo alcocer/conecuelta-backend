@@ -7,7 +7,9 @@
         <span class="texto-suave">{{ $tutores->count() }} tutor(es)</span>
         <div style="display:flex;gap:10px;">
             <a href="{{ route('tutores.buscarAlumno') }}" class="btn btn--secundario">Buscar alumno</a>
-            <a href="{{ route('tutores.create') }}" class="btn">+ Nuevo tutor</a>
+            @if (auth()->user()->rol === 'DIRECTOR')
+                <a href="{{ route('tutores.create') }}" class="btn">+ Nuevo tutor</a>
+            @endif
         </div>
     </div>
 
@@ -24,11 +26,13 @@
                         <td>{{ $t->alumnos_count }}</td>
                         <td class="acciones">
                             <a href="{{ route('tutores.show', $t) }}" class="btn btn--secundario btn--pequeno">Ver</a>
-                            <a href="{{ route('tutores.edit', $t) }}" class="btn btn--secundario btn--pequeno">Editar</a>
-                            <form method="POST" action="{{ route('tutores.destroy', $t) }}" onsubmit="return confirm('¿Eliminar este tutor?');">
-                                @csrf @method('DELETE')
-                                <button type="submit" class="btn btn--peligro btn--pequeno">Eliminar</button>
-                            </form>
+                            @if (auth()->user()->rol === 'DIRECTOR')
+                                <a href="{{ route('tutores.edit', $t) }}" class="btn btn--secundario btn--pequeno">Editar</a>
+                                <form method="POST" action="{{ route('tutores.destroy', $t) }}" onsubmit="return confirm('¿Eliminar este tutor?');">
+                                    @csrf @method('DELETE')
+                                    <button type="submit" class="btn btn--peligro btn--pequeno">Eliminar</button>
+                                </form>
+                            @endif
                         </td>
                     </tr>
                 @empty

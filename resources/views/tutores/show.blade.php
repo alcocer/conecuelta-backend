@@ -45,6 +45,8 @@
         </div>
     </div>
 
-    <a href="{{ route('tutores.edit', $tutor) }}" class="btn">Editar</a>
+    @if (auth()->user()->rol === 'DIRECTOR')
+        <a href="{{ route('tutores.edit', $tutor) }}" class="btn">Editar</a>
+    @endif
     <a href="{{ route('tutores.index') }}" class="btn btn--secundario">&larr; Volver</a>
 @endsection

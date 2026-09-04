@@ -10,7 +10,7 @@
         @else
             <p class="texto-suave">Sin fotografía cargada.</p>
         @endif
-        @if (in_array(auth()->user()->rol, ['ADMINISTRADOR', 'DIRECTOR']))
+        @if (auth()->user()->rol === 'DIRECTOR')
             <form method="POST" action="{{ route('alumnos.foto.subir', $alumno) }}" enctype="multipart/form-data" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
                 @csrf
                 <input type="file" name="foto" accept="image/*" required>

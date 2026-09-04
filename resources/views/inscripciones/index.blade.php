@@ -16,7 +16,7 @@
             </div>
         </form>
 
-        @if (in_array(auth()->user()->rol, ['ADMINISTRADOR', 'DIRECTOR']))
+        @if (auth()->user()->rol === 'DIRECTOR')
             <a href="{{ route('inscripciones.create') }}" class="btn">+ Nueva inscripción</a>
         @endif
     </div>

@@ -5,7 +5,7 @@
 @section('contenido')
     <div class="barra-acciones">
         <span class="texto-suave">{{ $alumnos->count() }} alumno(s)</span>
-        @if (in_array(auth()->user()->rol, ['ADMINISTRADOR', 'DIRECTOR']))
+        @if (auth()->user()->rol === 'DIRECTOR')
             <a href="{{ route('alumnos.create') }}" class="btn">+ Nuevo alumno</a>
         @endif
     </div>
@@ -30,7 +30,7 @@
                         <td><span class="badge badge--{{ $alumno->usuario->estado === 'ACTIVO' ? 'activo' : 'inactivo' }}">{{ $alumno->usuario->estado }}</span></td>
                         <td class="acciones">
                             <a href="{{ route('alumnos.show', $alumno) }}" class="btn btn--secundario btn--pequeno">Ver</a>
-                            @if (in_array(auth()->user()->rol, ['ADMINISTRADOR', 'DIRECTOR']))
+                            @if (auth()->user()->rol === 'DIRECTOR')
                                 <a href="{{ route('alumnos.edit', $alumno) }}" class="btn btn--secundario btn--pequeno">Editar</a>
                                 <form method="POST" action="{{ route('alumnos.destroy', $alumno) }}" onsubmit="return confirm('¿Eliminar este alumno?');">
                                     @csrf @method('DELETE')

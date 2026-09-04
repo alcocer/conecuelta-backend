@@ -124,8 +124,8 @@
                 <div class="form-grupo">
                     <label for="tipo_contrato">Tipo de contrato</label>
                     <select id="tipo_contrato" name="tipo_contrato">
-                        @foreach (['CONTRATADO', 'POR_HORA'] as $t)
-                            <option value="{{ $t }}" @selected(old('tipo_contrato', $maestro->tipo_contrato) === $t)>{{ $t }}</option>
+                        @foreach (['INDEPENDIENTE', 'DE_CONTRATO', 'INBAL'] as $t)
+                            <option value="{{ $t }}" @selected(old('tipo_contrato', $maestro->tipo_contrato) === $t)>{{ str_replace('_', ' ', $t) }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -209,7 +209,7 @@
         </form>
     </div>
 
-    @if ($maestro->exists && auth()->user()->rol === 'ADMINISTRADOR')
+    @if ($maestro->exists && auth()->user()->rol === 'DIRECTOR')
         <div class="card">
             <h2 class="card__titulo">Restablecer contraseña</h2>
             <p class="texto-suave">Define una contraseña nueva para este usuario. No podrá ver la contraseña actual, solo reemplazarla.</p>

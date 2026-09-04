@@ -21,7 +21,7 @@
             </a>
         @endif
 
-        @if (in_array(auth()->user()->rol, ['ADMINISTRADOR', 'DIRECTOR']))
+        @if (auth()->user()->rol === 'DIRECTOR')
             <form method="POST" action="{{ route('inscripciones.update', $inscripcion) }}" style="margin-top:12px;">
                 @csrf @method('PUT')
                 <div class="form-fila" style="align-items:end;">
@@ -55,7 +55,7 @@
                     <thead>
                         <tr>
                             <th>Fecha</th><th>Monto</th><th>Método</th><th>Recibo</th>
-                            @if (in_array(auth()->user()->rol, ['ADMINISTRADOR', 'DIRECTOR']))
+                            @if (auth()->user()->rol === 'DIRECTOR')
                                 <th>Acciones</th>
                             @endif
                         </tr>
@@ -67,7 +67,7 @@
                                 <td>${{ number_format($p->monto, 2) }}</td>
                                 <td>{{ $p->metodo_pago }}</td>
                                 <td>{{ $p->numero_recibo }}</td>
-                                @if (in_array(auth()->user()->rol, ['ADMINISTRADOR', 'DIRECTOR']))
+                                @if (auth()->user()->rol === 'DIRECTOR')
                                     <td>
                                         <form method="POST" action="{{ route('pagos.destroy', $p) }}" onsubmit="return confirm('¿Eliminar este pago?');">
                                             @csrf @method('DELETE')
@@ -82,7 +82,7 @@
                     </tbody>
                 </table>
             </div>
-            @if (in_array(auth()->user()->rol, ['ADMINISTRADOR', 'DIRECTOR']))
+            @if (auth()->user()->rol === 'DIRECTOR')
                 <a href="{{ route('pagos.create', ['id_inscripcion' => $inscripcion->id_inscripcion]) }}" class="btn btn--secundario btn--pequeno" style="margin-top:10px;display:inline-block;">+ Registrar pago</a>
             @endif
         </div>
@@ -127,7 +127,7 @@
 
     <a href="{{ route('inscripciones.index') }}" class="btn btn--secundario">&larr; Volver</a>
 
-    @if (in_array(auth()->user()->rol, ['ADMINISTRADOR', 'DIRECTOR']))
+    @if (auth()->user()->rol === 'DIRECTOR')
         <form method="POST" action="{{ route('inscripciones.destroy', $inscripcion) }}" style="display:inline;"
               onsubmit="return confirm('¿Eliminar esta inscripción? Esta acción no se puede deshacer.');">
             @csrf @method('DELETE')

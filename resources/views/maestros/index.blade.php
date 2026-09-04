@@ -5,7 +5,7 @@
 @section('contenido')
     <div class="barra-acciones">
         <span class="texto-suave">{{ $maestros->count() }} maestro(s)</span>
-        @if (in_array(auth()->user()->rol, ['ADMINISTRADOR', 'DIRECTOR']))
+        @if (auth()->user()->rol === 'DIRECTOR')
             <a href="{{ route('maestros.create') }}" class="btn">+ Nuevo maestro</a>
         @endif
     </div>
@@ -28,11 +28,11 @@
                         <td><a href="{{ route('maestros.show', $maestro) }}">{{ $maestro->usuario->nombre }} {{ $maestro->usuario->apellido }}</a></td>
                         <td>{{ $maestro->usuario->usuario_login }}</td>
                         <td>{{ $maestro->casaCultura->nombre }}</td>
-                        <td>{{ $maestro->tipo_contrato }}</td>
+                        <td>{{ str_replace('_', ' ', $maestro->tipo_contrato) }}</td>
                         <td><span class="badge badge--{{ $maestro->usuario->estado === 'ACTIVO' ? 'activo' : 'inactivo' }}">{{ $maestro->usuario->estado }}</span></td>
                         <td class="acciones">
                             <a href="{{ route('maestros.show', $maestro) }}" class="btn btn--secundario btn--pequeno">Ver</a>
-                            @if (in_array(auth()->user()->rol, ['ADMINISTRADOR', 'DIRECTOR']))
+                            @if (auth()->user()->rol === 'DIRECTOR')
                                 <a href="{{ route('maestros.edit', $maestro) }}" class="btn btn--secundario btn--pequeno">Editar</a>
                                 <form method="POST" action="{{ route('maestros.destroy', $maestro) }}" onsubmit="return confirm('¿Eliminar este maestro?');">
                                     @csrf @method('DELETE')

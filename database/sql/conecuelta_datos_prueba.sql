@@ -68,9 +68,9 @@ VALUES
 -- NULL: son archivos reales que se suben desde el panel, no hay un PDF de
 -- prueba que subir aquí. Con una ruta falsa el enlace "Ver documento" daría
 -- error 404 al no existir el archivo.
-(4, 'Carlos', 'Hernández', 'Ruiz', 1, 'Danza Folklórica', 'Lic. en Educación Artística', 'CONTRATADO', '2023-02-01', 12, 'HERC900215HCSRZL01', 'INE-4455667788', NULL, NULL, NULL, 'Bailarín y coreógrafo con más de 10 años de experiencia en danza folklórica chiapaneca.', NULL, NULL),
-(5, 'Ana', 'Torres', 'Méndez', 1, 'Pintura y Artes Plásticas', 'Lic. en Artes Visuales', 'POR_HORA', '2023-03-10', 8, 'TOMA880722MCSRND02', 'INE-5566778899', NULL, NULL, NULL, 'Artista plástica con exposiciones en Chiapas y Ciudad de México.', NULL, NULL),
-(6, 'Miguel', 'López', 'Castellanos', 2, 'Música (Marimba y Teatro)', 'Técnico en Música', 'POR_HORA', '2023-01-20', 10, 'LOCM851201HCSPST03', 'INE-6677889900', NULL, NULL, NULL, 'Marimbista tradicional, también facilitador de talleres de teatro infantil.', NULL, NULL);
+(4, 'Carlos', 'Hernández', 'Ruiz', 1, 'Danza Folklórica', 'Lic. en Educación Artística', 'DE_CONTRATO', '2023-02-01', 12, 'HERC900215HCSRZL01', 'INE-4455667788', NULL, NULL, NULL, 'Bailarín y coreógrafo con más de 10 años de experiencia en danza folklórica chiapaneca.', NULL, NULL),
+(5, 'Ana', 'Torres', 'Méndez', 1, 'Pintura y Artes Plásticas', 'Lic. en Artes Visuales', 'INDEPENDIENTE', '2023-03-10', 8, 'TOMA880722MCSRND02', 'INE-5566778899', NULL, NULL, NULL, 'Artista plástica con exposiciones en Chiapas y Ciudad de México.', NULL, NULL),
+(6, 'Miguel', 'López', 'Castellanos', 2, 'Música (Marimba y Teatro)', 'Técnico en Música', 'INDEPENDIENTE', '2023-01-20', 10, 'LOCM851201HCSPST03', 'INE-6677889900', NULL, NULL, NULL, 'Marimbista tradicional, también facilitador de talleres de teatro infantil.', NULL, NULL);
 
 -- =====================================================================
 -- 6. ALUMNOS

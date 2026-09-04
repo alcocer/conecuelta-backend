@@ -48,7 +48,7 @@ Route::middleware('auth')->group(function () {
     // -------------------------------------------------------------
     Route::get('/cursos', [CursoController::class, 'index'])->name('cursos.index');
     Route::get('/cursos/{curso}', [CursoController::class, 'show'])->name('cursos.show');
-    Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
+    Route::middleware('role:DIRECTOR')->group(function () {
         Route::get('/cursos-nuevo', [CursoController::class, 'create'])->name('cursos.create');
         Route::post('/cursos', [CursoController::class, 'store'])->name('cursos.store');
         Route::get('/cursos/{curso}/editar', [CursoController::class, 'edit'])->name('cursos.edit');
@@ -57,16 +57,27 @@ Route::middleware('auth')->group(function () {
     });
 
     // -------------------------------------------------------------
-    // Tutores (solo ADMINISTRADOR y DIRECTOR)
+    // Tutores: ADMINISTRADOR y DIRECTOR pueden consultarlos; solo el
+    // DIRECTOR los crea, edita o elimina.
     // -------------------------------------------------------------
+    Route::middleware('role:DIRECTOR')->group(function () {
+        // "create" debe registrarse antes de la ruta "show" (más abajo):
+        // si no, /tutores/create se interpretaría como el {tutor} del show.
+        Route::get('/tutores/create', [TutorController::class, 'create'])->name('tutores.create');
+    });
     Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
-        // Debe registrarse antes del resource: si no, "buscar-alumno" se
-        // interpretaría como el {tutor} del resource show/edit.
+        // Debe registrarse antes de la ruta "show": si no, "buscar-alumno"
+        // se interpretaría como el {tutor} del show.
         Route::get('/tutores/buscar-alumno', [TutorController::class, 'buscarAlumno'])->name('tutores.buscarAlumno');
-        Route::post('/tutores/{tutor}/foto', [TutorController::class, 'subirFoto'])->name('tutores.foto.subir');
         Route::get('/tutores/{tutor}/foto', [TutorController::class, 'foto'])->name('tutores.foto');
-
         Route::resource('tutores', TutorController::class)
+            ->only(['index', 'show'])
+            ->parameters(['tutores' => 'tutor']);
+    });
+    Route::middleware('role:DIRECTOR')->group(function () {
+        Route::post('/tutores/{tutor}/foto', [TutorController::class, 'subirFoto'])->name('tutores.foto.subir');
+        Route::resource('tutores', TutorController::class)
+            ->only(['store', 'edit', 'update', 'destroy'])
             ->parameters(['tutores' => 'tutor']);
     });
 
@@ -78,7 +89,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/alumnos/{alumno}', [AlumnoController::class, 'show'])->name('alumnos.show');
         Route::get('/alumnos/{alumno}/foto', [AlumnoController::class, 'foto'])->name('alumnos.foto');
     });
-    Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
+    Route::middleware('role:DIRECTOR')->group(function () {
         Route::get('/alumnos-nuevo', [AlumnoController::class, 'create'])->name('alumnos.create');
         Route::post('/alumnos', [AlumnoController::class, 'store'])->name('alumnos.store');
         Route::get('/alumnos/{alumno}/editar', [AlumnoController::class, 'edit'])->name('alumnos.edit');
@@ -95,7 +106,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/maestros/{maestro}/foto', [MaestroController::class, 'foto'])->name('maestros.foto');
     Route::middleware('role:ADMINISTRADOR,DIRECTOR,MAESTRO')
         ->get('/maestros/{maestro}/documentos/{campo}', [MaestroController::class, 'documento'])->name('maestros.documento');
-    Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
+    Route::middleware('role:DIRECTOR')->group(function () {
         Route::get('/maestros-nuevo', [MaestroController::class, 'create'])->name('maestros.create');
         Route::post('/maestros', [MaestroController::class, 'store'])->name('maestros.store');
         Route::get('/maestros/{maestro}/editar', [MaestroController::class, 'edit'])->name('maestros.edit');
@@ -103,7 +114,7 @@ Route::middleware('auth')->group(function () {
         Route::delete('/maestros/{maestro}', [MaestroController::class, 'destroy'])->name('maestros.destroy');
         Route::post('/maestros/{maestro}/foto', [MaestroController::class, 'subirFoto'])->name('maestros.foto.subir');
     });
-    Route::middleware('role:ADMINISTRADOR')
+    Route::middleware('role:DIRECTOR')
         ->post('/maestros/{maestro}/restablecer-contrasena', [MaestroController::class, 'restablecerContrasena'])
         ->name('maestros.restablecer');
 
@@ -132,7 +143,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('oculto:inscripciones')->group(function () {
         Route::get('/inscripciones', [InscripcionController::class, 'index'])->name('inscripciones.index');
         Route::get('/inscripciones/{inscripcion}', [InscripcionController::class, 'show'])->name('inscripciones.show');
-        Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
+        Route::middleware('role:DIRECTOR')->group(function () {
             Route::get('/inscripciones-nueva', [InscripcionController::class, 'create'])->name('inscripciones.create');
             Route::post('/inscripciones', [InscripcionController::class, 'store'])->name('inscripciones.store');
             Route::put('/inscripciones/{inscripcion}', [InscripcionController::class, 'update'])->name('inscripciones.update');
@@ -146,7 +157,7 @@ Route::middleware('auth')->group(function () {
     // -------------------------------------------------------------
     Route::middleware('oculto:pagos')->group(function () {
         Route::get('/pagos', [PagoController::class, 'index'])->name('pagos.index');
-        Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
+        Route::middleware('role:DIRECTOR')->group(function () {
             Route::get('/pagos-nuevo', [PagoController::class, 'create'])->name('pagos.create');
             Route::post('/pagos', [PagoController::class, 'store'])->name('pagos.store');
             Route::delete('/pagos/{pago}', [PagoController::class, 'destroy'])->name('pagos.destroy');

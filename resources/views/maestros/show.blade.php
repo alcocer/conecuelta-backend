@@ -10,7 +10,7 @@
         @else
             <p class="texto-suave">Sin fotografía cargada.</p>
         @endif
-        @if (in_array(auth()->user()->rol, ['ADMINISTRADOR', 'DIRECTOR']))
+        @if (auth()->user()->rol === 'DIRECTOR')
             <form method="POST" action="{{ route('maestros.foto.subir', $maestro) }}" enctype="multipart/form-data" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
                 @csrf
                 <input type="file" name="foto" accept="image/*" required>
@@ -27,7 +27,7 @@
         <p><strong>Especialidad:</strong> {{ $maestro->especialidad_artistica ?: '—' }}</p>
         <p><strong>Formación académica:</strong> {{ $maestro->formacion_academica ?: '—' }}</p>
         <p><strong>Casa de cultura:</strong> {{ $maestro->casaCultura->nombre }}</p>
-        <p><strong>Tipo de contrato:</strong> {{ $maestro->tipo_contrato }}</p>
+        <p><strong>Tipo de contrato:</strong> {{ str_replace('_', ' ', $maestro->tipo_contrato) }}</p>
         <p><strong>Horas asignadas:</strong> {{ $maestro->horas_asignadas ?: '—' }}</p>
         <p><strong>Correo:</strong> {{ $maestro->usuario->correo_electronico ?: '—' }}</p>
         <p><strong>Teléfono:</strong> {{ $maestro->usuario->telefono ?: '—' }}</p>

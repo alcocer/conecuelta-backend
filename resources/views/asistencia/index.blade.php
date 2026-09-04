@@ -4,25 +4,53 @@
 
 @section('contenido')
     <div class="card">
-        <form method="GET" class="filtros">
-            <div class="form-grupo" style="margin-bottom:0;min-width:260px;">
-                <label for="id_curso">Curso</label>
-                <select name="id_curso" id="id_curso" onchange="this.form.submit()">
-                    <option value="">Seleccione un curso...</option>
-                    @foreach ($cursos as $c)
-                        <option value="{{ $c->id_curso }}" @selected(request('id_curso') == $c->id_curso)>{{ $c->nombre_curso }}</option>
-                    @endforeach
-                </select>
+        <div class="barra-acciones">
+            <h2 class="card__titulo" style="margin:0;">
+                @if ($maestroFiltro)
+                    Cursos de {{ $maestroFiltro->usuario->nombre }} {{ $maestroFiltro->usuario->apellido }}
+                @else
+                    Cursos
+                @endif
+            </h2>
+            <div style="display:flex;gap:10px;">
+                @if ($maestroFiltro)
+                    <a href="{{ route('asistencia.index') }}" class="btn btn--secundario">Quitar filtro</a>
+                @endif
+                <a href="{{ route('asistencia.tomar') }}" class="btn">Tomar asistencia</a>
             </div>
-            <a href="{{ route('asistencia.tomar') }}" class="btn">Tomar asistencia</a>
-        </form>
+        </div>
+        <div class="tabla-wrap">
+            <table>
+                <thead><tr><th>Curso</th><th>Maestro</th><th>Casa de cultura</th><th>Acciones</th></tr></thead>
+                <tbody>
+                    @forelse ($cursos as $c)
+                        <tr>
+                            <td>{{ $c->nombre_curso }}</td>
+                            <td>
+                                @if ($c->maestro?->usuario)
+                                    <a href="{{ route('asistencia.index', ['id_maestro' => $c->id_maestro]) }}">{{ $c->maestro->usuario->nombre }} {{ $c->maestro->usuario->apellido }}</a>
+                                @else
+                                    —
+                                @endif
+                            </td>
+                            <td>{{ $c->casaCultura->nombre }}</td>
+                            <td class="acciones">
+                                <a href="{{ route('asistencia.pdf', ['id_curso' => $c->id_curso]) }}" target="_blank" class="btn btn--secundario btn--pequeno">Lista de asistencia</a>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="4" class="vacio">No hay cursos para mostrar.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
     </div>
 
     @if ($cursoSeleccionado)
         <div class="card">
             <div class="barra-acciones">
                 <h2 class="card__titulo" style="margin:0;">Historial — {{ $cursoSeleccionado->nombre_curso }}</h2>
-                <a href="{{ route('asistencia.pdf', ['id_curso' => $cursoSeleccionado->id_curso]) }}" target="_blank" class="btn btn--secundario">Descargar lista de asistencia (PDF)</a>
+                <a href="{{ route('asistencia.pdf', ['id_curso' => $cursoSeleccionado->id_curso]) }}" target="_blank" class="btn btn--secundario">Lista de asistencia</a>
             </div>
             <div class="tabla-wrap">
                 <table>

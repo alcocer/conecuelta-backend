@@ -16,7 +16,7 @@
             </div>
         </form>
 
-        @if (in_array(auth()->user()->rol, ['ADMINISTRADOR', 'DIRECTOR']))
+        @if (auth()->user()->rol === 'DIRECTOR')
             <a href="{{ route('cursos.create') }}" class="btn">+ Nuevo curso</a>
         @endif
     </div>
@@ -45,7 +45,7 @@
                         <td><span class="badge badge--{{ $curso->estado === 'ACTIVO' ? 'activo' : ($curso->estado === 'CANCELADO' ? 'error' : 'inactivo') }}">{{ $curso->estado }}</span></td>
                         <td class="acciones">
                             <a href="{{ route('cursos.show', $curso) }}" class="btn btn--secundario btn--pequeno">Ver</a>
-                            @if (in_array(auth()->user()->rol, ['ADMINISTRADOR', 'DIRECTOR']))
+                            @if (auth()->user()->rol === 'DIRECTOR')
                                 <a href="{{ route('cursos.edit', $curso) }}" class="btn btn--secundario btn--pequeno">Editar</a>
                                 <form method="POST" action="{{ route('cursos.destroy', $curso) }}" onsubmit="return confirm('¿Eliminar este curso?');">
                                     @csrf @method('DELETE')

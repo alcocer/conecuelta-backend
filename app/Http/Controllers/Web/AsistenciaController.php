@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Asistencia;
 use App\Models\Curso;
 use App\Models\Inscripcion;
+use App\Models\Maestro;
 use App\Services\AccesoService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -17,8 +18,15 @@ class AsistenciaController extends Controller
     public function index(Request $request)
     {
         $usuario = $request->user();
-        $cursosQuery = Curso::query();
+        $cursosQuery = Curso::with(['maestro.usuario', 'casaCultura']);
         $cursos = $this->acceso->filtrarCursosPorRol($cursosQuery, $usuario)->get();
+
+        $maestroFiltro = null;
+
+        if ($request->filled('id_maestro')) {
+            $maestroFiltro = Maestro::with('usuario')->findOrFail($request->integer('id_maestro'));
+            $cursos = $cursos->where('id_maestro', $maestroFiltro->id_maestro)->values();
+        }
 
         $registros = collect();
         $cursoSeleccionado = null;
@@ -36,7 +44,7 @@ class AsistenciaController extends Controller
                 ->get();
         }
 
-        return view('asistencia.index', compact('cursos', 'registros', 'cursoSeleccionado'));
+        return view('asistencia.index', compact('cursos', 'registros', 'cursoSeleccionado', 'maestroFiltro'));
     }
 
     public function tomar(Request $request)

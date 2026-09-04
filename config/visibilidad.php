@@ -16,10 +16,6 @@
 
 return [
     'ocultas' => [
-        'inscripciones',
-        'pagos',
-        'constancias',
-        'asistencia',
-        'estadisticas',
+        //
     ],
 ];

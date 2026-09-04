@@ -96,7 +96,7 @@ CREATE TABLE maestro (
     numero_contrato          VARCHAR(50),
     especialidad_artistica   VARCHAR(100),
     formacion_academica      VARCHAR(255),
-    tipo_contrato            ENUM('CONTRATADO','POR_HORA') DEFAULT 'CONTRATADO',
+    tipo_contrato            ENUM('INDEPENDIENTE','DE_CONTRATO','INBAL') DEFAULT 'INDEPENDIENTE',
     fecha_contratacion       DATE,
     horas_asignadas          SMALLINT UNSIGNED,
     curp                     CHAR(18),
