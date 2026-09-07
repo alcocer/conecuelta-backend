@@ -4,18 +4,19 @@
     <meta charset="UTF-8">
     <style>
         body { font-family: DejaVu Sans, sans-serif; color: #2a2a2a; font-size: 12px; }
-        .encabezado { text-align: center; margin-bottom: 16px; border-bottom: 2px solid #6b1f2a; padding-bottom: 10px; }
-        .encabezado img { max-width: 220px; width: 100%; height: auto; margin: 0 auto 6px; }
-        .encabezado h1 { font-size: 16px; margin: 6px 0 2px; color: #6b1f2a; letter-spacing: 1px; }
+        .encabezado { text-align: center; margin-bottom: 10px; border-bottom: 2px solid #6b1f2a; padding-bottom: 6px; }
+        .encabezado img { max-width: 200px; width: 100%; height: auto; margin: 0 auto 4px; }
+        .encabezado h1 { font-size: 16px; margin: 4px 0 2px; color: #6b1f2a; letter-spacing: 1px; }
         .encabezado p { margin: 2px 0; font-size: 11px; color: #555; }
-        .folio { text-align: right; font-size: 11px; color: #555; margin-bottom: 10px; }
-        h2 { font-size: 13px; color: #4d1620; border-bottom: 1px solid #e2e0dc; padding-bottom: 4px; margin: 16px 0 8px; }
-        table.datos { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
-        table.datos td { padding: 4px 6px; vertical-align: top; font-size: 11.5px; }
+        .folio { text-align: right; font-size: 11px; color: #555; margin-bottom: 6px; }
+        h2 { font-size: 13px; color: #4d1620; border-bottom: 1px solid #e2e0dc; padding-bottom: 3px; margin: 10px 0 6px; }
+        table.datos { width: 100%; border-collapse: collapse; margin-bottom: 4px; }
+        table.datos td { padding: 3px 6px; vertical-align: top; font-size: 11.5px; }
         table.datos td.etiqueta { width: 38%; color: #6b6b6b; font-weight: bold; }
-        .firmas { margin-top: 50px; width: 100%; }
-        .firmas td { width: 50%; text-align: center; padding-top: 30px; border-top: 1px solid #999; font-size: 11px; }
-        .pie { margin-top: 30px; font-size: 10px; color: #777; text-align: center; }
+        .firmas { margin-top: 10px; width: 100%; }
+        .firmas td { width: 50%; text-align: center; padding-top: 10px; border-top: 1px solid #999; font-size: 11px; }
+        .leyenda { margin-top: 10px; font-size: 8.5px; color: #666; text-align: justify; line-height: 1.3; border-top: 1px solid #e2e0dc; padding-top: 5px; }
+        .pie { margin-top: 6px; font-size: 10px; color: #777; text-align: center; }
     </style>
 </head>
 <body>
@@ -129,6 +130,16 @@
             <td>Firma / sello de la casa de cultura</td>
         </tr>
     </table>
+
+    <p class="leyenda">
+        <strong>LEYENDA INFORMATIVA:</strong> Los datos personales recabados en este formato serán protegidos, incorporados
+        y tratados en los términos establecidos en la Ley General de Protección de Datos Personales en Posesión de
+        Sujetos Obligados (LGPDPPSO) y en la Ley de Protección de Datos Personales e Información Reservada y
+        Confidencial en Posesión de los Sujetos Obligados del Estado de Chiapas y demás normatividad aplicable. El área
+        responsable de custodiarlos es la Unidad de Transparencia del Consejo Estatal para las Culturas y las Artes de
+        Chiapas, y su aviso de privacidad se encuentra publicado en
+        "https://www.conecultachiapas.gob.mx/privacidad".
+    </p>
 
     <p class="pie">Este comprobante avala la inscripción del alumno al taller indicado. Folio {{ $inscripcion->numero_folio }} — generado el {{ now()->format('d/m/Y H:i') }}.</p>
 </body>

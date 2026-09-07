@@ -29,7 +29,13 @@
                 <tbody>
                     @forelse ($cursos as $curso)
                         <tr>
-                            <td><a href="{{ route('cursos.show', $curso) }}">{{ $curso->nombre_curso }}</a></td>
+                            <td>
+                                @if (auth()->user()->rol === 'ADMINISTRADOR')
+                                    {{ $curso->nombre_curso }}
+                                @else
+                                    <a href="{{ route('cursos.show', $curso) }}">{{ $curso->nombre_curso }}</a>
+                                @endif
+                            </td>
                             <td>{{ $curso->disciplina_artistica }}</td>
                             <td>{{ $curso->periodo }}</td>
                             <td><span class="badge badge--{{ $curso->estado === 'ACTIVO' ? 'activo' : ($curso->estado === 'CANCELADO' ? 'error' : 'inactivo') }}">{{ $curso->estado }}</span></td>

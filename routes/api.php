@@ -38,11 +38,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('role:ADMINISTRADOR,DIRECTOR')->match(['put', 'patch'], '/casas-cultura/{casaCultura}', [CasaCulturaController::class, 'update']);
 
     // ---------------------------------------------------------------
-    // Cursos: cualquier autenticado puede listar/ver (ya viene filtrado
-    // por rol dentro del controlador); solo DIRECTOR administra.
+    // Cursos: fuera del alcance de ADMINISTRADOR; DIRECTOR/MAESTRO/ALUMNO
+    // pueden listar/ver (ya viene filtrado por rol en el controlador);
+    // solo DIRECTOR administra.
     // ---------------------------------------------------------------
-    Route::get('/cursos', [CursoController::class, 'index']);
-    Route::get('/cursos/{curso}', [CursoController::class, 'show']);
+    Route::middleware('role:DIRECTOR,MAESTRO,ALUMNO')->group(function () {
+        Route::get('/cursos', [CursoController::class, 'index']);
+        Route::get('/cursos/{curso}', [CursoController::class, 'show']);
+    });
     Route::middleware('role:DIRECTOR')->group(function () {
         Route::post('/cursos', [CursoController::class, 'store']);
         Route::match(['put', 'patch'], '/cursos/{curso}', [CursoController::class, 'update']);
@@ -54,8 +57,10 @@ Route::middleware('auth:sanctum')->group(function () {
     // modifica o elimina.
     // ---------------------------------------------------------------
     Route::middleware('oculto:inscripciones')->group(function () {
-        Route::get('/inscripciones', [InscripcionController::class, 'index']);
-        Route::get('/inscripciones/{inscripcion}', [InscripcionController::class, 'show']);
+        Route::middleware('role:DIRECTOR,MAESTRO,ALUMNO')->group(function () {
+            Route::get('/inscripciones', [InscripcionController::class, 'index']);
+            Route::get('/inscripciones/{inscripcion}', [InscripcionController::class, 'show']);
+        });
         Route::middleware('role:DIRECTOR')->group(function () {
             Route::post('/inscripciones', [InscripcionController::class, 'store']);
             Route::match(['put', 'patch'], '/inscripciones/{inscripcion}', [InscripcionController::class, 'update']);
@@ -69,8 +74,10 @@ Route::middleware('auth:sanctum')->group(function () {
     // registra, edita o elimina pagos.
     // ---------------------------------------------------------------
     Route::middleware('oculto:pagos')->group(function () {
-        Route::get('/pagos', [PagoController::class, 'index']);
-        Route::get('/pagos/{pago}', [PagoController::class, 'show']);
+        Route::middleware('role:DIRECTOR,MAESTRO,ALUMNO')->group(function () {
+            Route::get('/pagos', [PagoController::class, 'index']);
+            Route::get('/pagos/{pago}', [PagoController::class, 'show']);
+        });
         Route::middleware('role:DIRECTOR')->group(function () {
             Route::post('/pagos', [PagoController::class, 'store']);
             Route::match(['put', 'patch'], '/pagos/{pago}', [PagoController::class, 'update']);
@@ -79,12 +86,13 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     // ---------------------------------------------------------------
-    // Asistencias: ADMIN/DIRECTOR/MAESTRO pasan lista (el MAESTRO solo
-    // en sus propios cursos, validado en el controlador).
+    // Asistencias: fuera del alcance de ADMINISTRADOR; DIRECTOR/MAESTRO
+    // pasan lista (el MAESTRO solo en sus propios cursos, validado en el
+    // controlador).
     // ---------------------------------------------------------------
     Route::middleware('oculto:asistencia')->group(function () {
-        Route::get('/asistencias', [AsistenciaController::class, 'index']);
-        Route::middleware('role:ADMINISTRADOR,DIRECTOR,MAESTRO')->group(function () {
+        Route::middleware('role:DIRECTOR,MAESTRO')->group(function () {
+            Route::get('/asistencias', [AsistenciaController::class, 'index']);
             Route::post('/asistencias', [AsistenciaController::class, 'store']);
             Route::post('/asistencias/masiva', [AsistenciaController::class, 'storeMasiva']);
             Route::match(['put', 'patch'], '/asistencias/{asistencia}', [AsistenciaController::class, 'update']);
@@ -93,24 +101,27 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     // ---------------------------------------------------------------
-    // Constancias: ver filtrado por rol; solo ADMIN/DIRECTOR emiten o
-    // eliminan (documento oficial).
+    // Constancias: fuera del alcance de ADMINISTRADOR; DIRECTOR/MAESTRO/
+    // ALUMNO ven filtrado por rol; solo DIRECTOR emite o elimina
+    // (documento oficial).
     // ---------------------------------------------------------------
     Route::middleware('oculto:constancias')->group(function () {
-        Route::get('/constancias', [ConstanciaController::class, 'index']);
-        Route::get('/constancias/{constancia}', [ConstanciaController::class, 'show']);
-        Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
+        Route::middleware('role:DIRECTOR,MAESTRO,ALUMNO')->group(function () {
+            Route::get('/constancias', [ConstanciaController::class, 'index']);
+            Route::get('/constancias/{constancia}', [ConstanciaController::class, 'show']);
+        });
+        Route::middleware('role:DIRECTOR')->group(function () {
             Route::post('/constancias', [ConstanciaController::class, 'store']);
             Route::delete('/constancias/{constancia}', [ConstanciaController::class, 'destroy']);
         });
     });
 
     // ---------------------------------------------------------------
-    // Tutores: ADMINISTRADOR y DIRECTOR pueden consultarlos; solo el
-    // DIRECTOR los crea, edita o elimina. Un tutor debe existir antes de
-    // poder registrar al alumno que lo tiene asignado.
+    // Tutores: exclusivos de DIRECTOR (fuera del alcance de
+    // ADMINISTRADOR). Un tutor debe existir antes de poder registrar al
+    // alumno que lo tiene asignado.
     // ---------------------------------------------------------------
-    Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
+    Route::middleware('role:DIRECTOR')->group(function () {
         Route::apiResource('tutores', TutorController::class)
             ->only(['index', 'show'])
             ->parameters(['tutores' => 'tutor'])
@@ -124,11 +135,12 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     // ---------------------------------------------------------------
-    // Alumnos: ADMIN/DIRECTOR/MAESTRO pueden ver (el MAESTRO solo los
-    // inscritos en sus cursos); solo DIRECTOR los registra o edita.
-    // Un ALUMNO consulta sus propios datos vía /api/me, no aquí.
+    // Alumnos: fuera del alcance de ADMINISTRADOR; DIRECTOR/MAESTRO
+    // pueden ver (el MAESTRO solo los inscritos en sus cursos); solo
+    // DIRECTOR los registra o edita. Un ALUMNO consulta sus propios
+    // datos vía /api/me, no aquí.
     // ---------------------------------------------------------------
-    Route::middleware('role:ADMINISTRADOR,DIRECTOR,MAESTRO')->group(function () {
+    Route::middleware('role:DIRECTOR,MAESTRO')->group(function () {
         Route::get('/alumnos', [AlumnoController::class, 'index']);
         Route::get('/alumnos/{alumno}', [AlumnoController::class, 'show']);
     });
@@ -139,12 +151,15 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     // ---------------------------------------------------------------
-    // Maestros: solo DIRECTOR administra (acotado a su propia casa,
-    // validado en el controlador); cualquier autenticado puede consultarlos
-    // (para ver quién imparte cada curso).
+    // Maestros: fuera del alcance de ADMINISTRADOR. Solo DIRECTOR
+    // administra (acotado a su propia casa, validado en el controlador);
+    // DIRECTOR/MAESTRO/ALUMNO pueden consultarlos (para ver quién imparte
+    // cada curso).
     // ---------------------------------------------------------------
-    Route::get('/maestros', [MaestroController::class, 'index']);
-    Route::get('/maestros/{maestro}', [MaestroController::class, 'show']);
+    Route::middleware('role:DIRECTOR,MAESTRO,ALUMNO')->group(function () {
+        Route::get('/maestros', [MaestroController::class, 'index']);
+        Route::get('/maestros/{maestro}', [MaestroController::class, 'show']);
+    });
     Route::middleware('role:DIRECTOR')->group(function () {
         Route::post('/maestros', [MaestroController::class, 'store']);
         Route::match(['put', 'patch'], '/maestros/{maestro}', [MaestroController::class, 'update']);
@@ -152,7 +167,7 @@ Route::middleware('auth:sanctum')->group(function () {
     });
     // Documentos del maestro: son sensibles (INE, comprobante de domicilio),
     // así que ni siquiera un ALUMNO autenticado puede listarlos/descargarlos.
-    Route::middleware('role:ADMINISTRADOR,DIRECTOR,MAESTRO')
+    Route::middleware('role:DIRECTOR,MAESTRO')
         ->get('/maestros/{maestro}/documentos/{campo}', [MaestroController::class, 'documento']);
     // Restablecer contraseña: exclusivo de DIRECTOR (mismo alcance que el
     // resto de la gestión de maestros).

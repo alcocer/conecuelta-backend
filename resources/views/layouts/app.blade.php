@@ -35,7 +35,7 @@
                     <a href="{{ route('modificaciones.index') }}" class="{{ request()->routeIs('modificaciones.*') ? 'activo' : '' }}">Historial de cambios</a>
                 @endif
 
-                @if (in_array($rol, ['ADMINISTRADOR', 'DIRECTOR']))
+                @if ($rol === 'DIRECTOR')
                     <div class="grupo-titulo">Operación</div>
                     <a href="{{ route('cursos.index') }}" class="{{ request()->routeIs('cursos.*') ? 'activo' : '' }}">Cursos</a>
                     <a href="{{ route('maestros.index') }}" class="{{ request()->routeIs('maestros.*') ? 'activo' : '' }}">Maestros</a>
