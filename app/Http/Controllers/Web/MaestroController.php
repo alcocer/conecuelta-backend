@@ -16,6 +16,14 @@ use Illuminate\Support\Facades\Storage;
 
 class MaestroController extends Controller
 {
+    private const REGEX_SOLO_LETRAS = 'regex:/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s]+$/u';
+
+    private const MENSAJES_SOLO_LETRAS = [
+        'nombre.regex' => 'El nombre solo debe contener letras.',
+        'apellido_paterno.regex' => 'El apellido paterno solo debe contener letras.',
+        'apellido_materno.regex' => 'El apellido materno solo debe contener letras.',
+    ];
+
     public function __construct(
         private AccesoService $acceso,
         private DocumentoMaestroService $documentos,
@@ -57,9 +65,9 @@ class MaestroController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate(array_merge([
-            'nombre' => 'required|string|max:100',
-            'apellido_paterno' => 'required|string|max:100',
-            'apellido_materno' => 'nullable|string|max:100',
+            'nombre' => ['required', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
+            'apellido_paterno' => ['required', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
+            'apellido_materno' => ['nullable', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
             'documento_identidad' => 'nullable|string|max:20|unique:usuario,documento_identidad',
             'fecha_nacimiento' => 'nullable|date',
             'genero' => 'nullable|in:MASCULINO,FEMENINO,OTRO,PREFIERO NO DECIRLO',
@@ -80,7 +88,7 @@ class MaestroController extends Controller
             'foto' => 'nullable|image|max:5120',
             'ine_numero' => 'nullable|string|max:20',
             'semblanza' => 'nullable|string',
-        ], $this->documentos->reglasValidacion()));
+        ], $this->documentos->reglasValidacion()), self::MENSAJES_SOLO_LETRAS);
 
         if (! $this->acceso->puedeAccederCasa($request->user(), $data['id_casa_cultura'])) {
             abort(403, 'No puede registrar maestros para una casa de cultura que no dirige.');
@@ -150,9 +158,9 @@ class MaestroController extends Controller
         }
 
         $data = $request->validate(array_merge([
-            'nombre' => 'sometimes|string|max:100',
-            'apellido_paterno' => 'sometimes|string|max:100',
-            'apellido_materno' => 'nullable|string|max:100',
+            'nombre' => ['sometimes', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
+            'apellido_paterno' => ['sometimes', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
+            'apellido_materno' => ['nullable', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
             'direccion' => 'nullable|string|max:255',
             'telefono' => 'nullable|string|max:20',
             'correo_electronico' => 'nullable|email|max:150|unique:usuario,correo_electronico,'.$maestro->id_maestro.',id_usuario',
@@ -169,7 +177,7 @@ class MaestroController extends Controller
             'curp' => 'nullable|string|size:18',
             'ine_numero' => 'nullable|string|max:20',
             'semblanza' => 'nullable|string',
-        ], $this->documentos->reglasValidacion()));
+        ], $this->documentos->reglasValidacion()), self::MENSAJES_SOLO_LETRAS);
 
         if (array_key_exists('apellido_materno', $data)) {
             $data['apellido_materno'] = $data['apellido_materno'] ?: 'SIN APELLIDO';

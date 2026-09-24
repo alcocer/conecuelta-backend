@@ -10,7 +10,7 @@
 
             <div class="form-grupo">
                 <label for="nombre_curso">Nombre del curso / taller</label>
-                <input type="text" id="nombre_curso" name="nombre_curso" value="{{ old('nombre_curso', $curso->nombre_curso) }}" required>
+                <input type="text" id="nombre_curso" name="nombre_curso" value="{{ old('nombre_curso', $curso->nombre_curso) }}" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s]+" title="Solo se permiten letras" oninput="this.value = this.value.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s]/g, '')" required>
             </div>
 
             <div class="form-grupo">

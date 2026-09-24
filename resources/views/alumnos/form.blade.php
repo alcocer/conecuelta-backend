@@ -22,15 +22,15 @@
             <div class="form-fila">
                 <div class="form-grupo">
                     <label for="nombre">Nombre</label>
-                    <input type="text" id="nombre" name="nombre" value="{{ old('nombre', $alumno->usuario->nombre ?? '') }}" required>
+                    <input type="text" id="nombre" name="nombre" value="{{ old('nombre', $alumno->usuario->nombre ?? '') }}" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s]+" title="Solo se permiten letras" oninput="this.value = this.value.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s]/g, '')" required>
                 </div>
                 <div class="form-grupo">
                     <label for="apellido_paterno">Apellido paterno</label>
-                    <input type="text" id="apellido_paterno" name="apellido_paterno" value="{{ old('apellido_paterno', $alumno->usuario->apellido_paterno ?? '') }}" required>
+                    <input type="text" id="apellido_paterno" name="apellido_paterno" value="{{ old('apellido_paterno', $alumno->usuario->apellido_paterno ?? '') }}" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s]+" title="Solo se permiten letras" oninput="this.value = this.value.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s]/g, '')" required>
                 </div>
                 <div class="form-grupo">
                     <label for="apellido_materno">Apellido materno</label>
-                    <input type="text" id="apellido_materno" name="apellido_materno" value="{{ old('apellido_materno', $alumno->usuario->apellido_materno ?? '') }}">
+                    <input type="text" id="apellido_materno" name="apellido_materno" value="{{ old('apellido_materno', $alumno->usuario->apellido_materno ?? '') }}" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s]+" title="Solo se permiten letras" oninput="this.value = this.value.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s]/g, '')">
                 </div>
             </div>
 
@@ -105,7 +105,7 @@
             <div class="form-fila">
                 <div class="form-grupo">
                     <label for="nombre_padre_madre_tutor">Nombre del padre, madre o tutor</label>
-                    <input type="text" id="nombre_padre_madre_tutor" name="nombre_padre_madre_tutor" value="{{ old('nombre_padre_madre_tutor', $alumno->nombre_padre_madre_tutor) }}">
+                    <input type="text" id="nombre_padre_madre_tutor" name="nombre_padre_madre_tutor" value="{{ old('nombre_padre_madre_tutor', $alumno->nombre_padre_madre_tutor) }}" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s]+" title="Solo se permiten letras" oninput="this.value = this.value.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s]/g, '')">
                 </div>
                 <div class="form-grupo">
                     <label for="parentesco_tutor">Parentesco</label>

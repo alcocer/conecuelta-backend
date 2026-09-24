@@ -12,6 +12,14 @@ use Illuminate\Support\Facades\Storage;
 
 class TutorController extends Controller
 {
+    private const REGEX_SOLO_LETRAS = 'regex:/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s]+$/u';
+
+    private const MENSAJES_SOLO_LETRAS = [
+        'nombre.regex' => 'El nombre solo debe contener letras.',
+        'apellido_paterno.regex' => 'El apellido paterno solo debe contener letras.',
+        'apellido_materno.regex' => 'El apellido materno solo debe contener letras.',
+    ];
+
     public function __construct(private RegistroModificacionService $modificaciones) {}
 
     public function index()
@@ -125,9 +133,9 @@ class TutorController extends Controller
     private function validarDatos(Request $request, ?Tutor $tutor = null): array
     {
         $data = $request->validate([
-            'nombre' => 'required|string|max:100',
-            'apellido_paterno' => 'required|string|max:100',
-            'apellido_materno' => 'nullable|string|max:100',
+            'nombre' => ['required', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
+            'apellido_paterno' => ['required', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
+            'apellido_materno' => ['nullable', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
             'sexo' => 'nullable|in:MASCULINO,FEMENINO,OTRO,PREFIERO NO DECIRLO',
             'calle' => 'nullable|string|max:150',
             'colonia' => 'nullable|string|max:100',
@@ -138,7 +146,7 @@ class TutorController extends Controller
             'email' => 'nullable|email|max:150',
             'curp' => 'nullable|string|size:18|unique:tutor,curp'.($tutor ? ','.$tutor->id_tutor.',id_tutor' : ''),
             'foto' => 'nullable|image|max:5120',
-        ]);
+        ], self::MENSAJES_SOLO_LETRAS);
 
         $data['apellido_materno'] = ($data['apellido_materno'] ?? null) ?: 'SIN APELLIDO';
         unset($data['foto']);

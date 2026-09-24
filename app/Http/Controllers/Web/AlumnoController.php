@@ -16,6 +16,15 @@ use Illuminate\Support\Facades\Storage;
 
 class AlumnoController extends Controller
 {
+    private const REGEX_SOLO_LETRAS = 'regex:/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s]+$/u';
+
+    private const MENSAJES_SOLO_LETRAS = [
+        'nombre.regex' => 'El nombre solo debe contener letras.',
+        'apellido_paterno.regex' => 'El apellido paterno solo debe contener letras.',
+        'apellido_materno.regex' => 'El apellido materno solo debe contener letras.',
+        'nombre_padre_madre_tutor.regex' => 'El nombre del padre, madre o tutor solo debe contener letras.',
+    ];
+
     public function __construct(
         private AccesoService $acceso,
         private CredencialesService $credenciales,
@@ -66,9 +75,9 @@ class AlumnoController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'nombre' => 'required|string|max:100',
-            'apellido_paterno' => 'required|string|max:100',
-            'apellido_materno' => 'nullable|string|max:100',
+            'nombre' => ['required', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
+            'apellido_paterno' => ['required', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
+            'apellido_materno' => ['nullable', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
             'curp' => 'required|string|size:18|unique:alumno,curp',
             'fecha_nacimiento' => 'nullable|date',
             'genero' => 'nullable|in:MASCULINO,FEMENINO,OTRO,PREFIERO NO DECIRLO',
@@ -82,12 +91,12 @@ class AlumnoController extends Controller
             'padece_enfermedad' => 'nullable|boolean',
             'descripcion_enfermedad_alergia' => 'nullable|string|max:255',
             'grupo_indigena' => 'nullable|string|max:100',
-            'nombre_padre_madre_tutor' => 'nullable|string|max:150',
+            'nombre_padre_madre_tutor' => ['nullable', 'string', 'max:150', self::REGEX_SOLO_LETRAS],
             'parentesco_tutor' => 'nullable|string|max:50',
             'telefono_emergencia' => 'nullable|string|max:20',
             'id_tutor' => 'required|exists:tutor,id_tutor',
             'foto' => 'nullable|image|max:5120',
-        ]);
+        ], self::MENSAJES_SOLO_LETRAS);
 
         DB::transaction(function () use ($data, $request) {
             $nombreCompleto = trim($data['nombre'].' '.$data['apellido_paterno'].' '.($data['apellido_materno'] ?? ''));
@@ -152,9 +161,9 @@ class AlumnoController extends Controller
         }
 
         $data = $request->validate([
-            'nombre' => 'sometimes|string|max:100',
-            'apellido_paterno' => 'sometimes|string|max:100',
-            'apellido_materno' => 'nullable|string|max:100',
+            'nombre' => ['sometimes', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
+            'apellido_paterno' => ['sometimes', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
+            'apellido_materno' => ['nullable', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
             'direccion' => 'nullable|string|max:255',
             'telefono' => 'nullable|string|max:20',
             'correo_electronico' => 'nullable|email|max:150|unique:usuario,correo_electronico,'.$alumno->id_alumno.',id_usuario',
@@ -167,11 +176,11 @@ class AlumnoController extends Controller
             'padece_enfermedad' => 'nullable|boolean',
             'descripcion_enfermedad_alergia' => 'nullable|string|max:255',
             'grupo_indigena' => 'nullable|string|max:100',
-            'nombre_padre_madre_tutor' => 'nullable|string|max:150',
+            'nombre_padre_madre_tutor' => ['nullable', 'string', 'max:150', self::REGEX_SOLO_LETRAS],
             'parentesco_tutor' => 'nullable|string|max:50',
             'telefono_emergencia' => 'nullable|string|max:20',
             'id_tutor' => 'required|exists:tutor,id_tutor',
-        ]);
+        ], self::MENSAJES_SOLO_LETRAS);
 
         if (array_key_exists('apellido_materno', $data)) {
             $data['apellido_materno'] = $data['apellido_materno'] ?: 'SIN APELLIDO';

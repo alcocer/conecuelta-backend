@@ -13,6 +13,12 @@ use Illuminate\Http\Request;
 
 class CursoController extends Controller
 {
+    private const REGEX_SOLO_LETRAS = 'regex:/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s]+$/u';
+
+    private const MENSAJES_SOLO_LETRAS = [
+        'nombre_curso.regex' => 'El nombre del curso solo debe contener letras.',
+    ];
+
     public function __construct(
         private AccesoService $acceso,
         private RegistroModificacionService $modificaciones,
@@ -122,7 +128,7 @@ class CursoController extends Controller
     private function validarDatos(Request $request): array
     {
         return $request->validate([
-            'nombre_curso' => 'required|string|max:150',
+            'nombre_curso' => ['required', 'string', 'max:150', self::REGEX_SOLO_LETRAS],
             'disciplina_artistica' => 'nullable|string|max:100',
             'id_casa_cultura' => 'required|exists:casa_cultura,id_casa_cultura',
             'id_maestro' => 'required|exists:maestro,id_maestro',
@@ -135,7 +141,7 @@ class CursoController extends Controller
             'cupo_maximo' => 'nullable|integer|min:1',
             'costo_inscripcion' => 'nullable|numeric|min:0',
             'estado' => 'nullable|in:ACTIVO,FINALIZADO,CANCELADO',
-        ]);
+        ], self::MENSAJES_SOLO_LETRAS);
     }
 
     private function opcionesFormulario($usuario): array
