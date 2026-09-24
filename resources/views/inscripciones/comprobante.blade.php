@@ -141,6 +141,11 @@
         "https://www.conecultachiapas.gob.mx/privacidad".
     </p>
 
+    <p class="leyenda">
+        Me hago responsable de respetar el reglamento interno de la casa de la cultura durante el tiempo que me
+        encuentro dentro de las instalaciones.
+    </p>
+
     <p class="pie">Este comprobante avala la inscripción del alumno al taller indicado. Folio {{ $inscripcion->numero_folio }} — generado el {{ now()->format('d/m/Y H:i') }}.</p>
 </body>
 </html>
