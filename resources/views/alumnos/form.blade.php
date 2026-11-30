@@ -66,6 +66,10 @@
                     <input type="text" id="direccion" name="direccion" value="{{ old('direccion', $alumno->usuario->direccion ?? '') }}">
                 </div>
                 <div class="form-grupo">
+                    <label for="referencia">Referencia</label>
+                    <input type="text" id="referencia" name="referencia" value="{{ old('referencia', $alumno->usuario->referencia ?? '') }}" placeholder="Ej. frente a la escuela, casa color azul">
+                </div>
+                <div class="form-grupo">
                     <label for="escolaridad">Escolaridad</label>
                     <input type="text" id="escolaridad" name="escolaridad" value="{{ old('escolaridad', $alumno->escolaridad) }}">
                 </div>

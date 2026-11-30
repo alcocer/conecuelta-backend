@@ -20,6 +20,7 @@ class Tutor extends Model
         'numero',
         'cp',
         'municipio',
+        'referencia',
         'telefono1',
         'email',
         'curp',

@@ -21,6 +21,7 @@ class Usuario extends Authenticatable
         'fecha_nacimiento',
         'genero',
         'direccion',
+        'referencia',
         'telefono',
         'correo_electronico',
         'usuario_login',

@@ -87,6 +87,12 @@
                     <input type="text" id="cp" name="cp" value="{{ old('cp', $tutor->cp) }}">
                 </div>
             </div>
+            <div class="form-fila">
+                <div class="form-grupo">
+                    <label for="referencia">Referencia</label>
+                    <input type="text" id="referencia" name="referencia" value="{{ old('referencia', $tutor->referencia) }}" placeholder="Ej. frente a la escuela, casa color azul">
+                </div>
+            </div>
 
             <button type="submit" class="btn">Guardar</button>
             <a href="{{ route('tutores.index') }}" class="btn btn--secundario">Cancelar</a>

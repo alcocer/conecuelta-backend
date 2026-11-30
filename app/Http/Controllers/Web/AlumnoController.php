@@ -82,6 +82,7 @@ class AlumnoController extends Controller
             'fecha_nacimiento' => 'nullable|date',
             'genero' => 'nullable|in:MASCULINO,FEMENINO,OTRO,PREFIERO NO DECIRLO',
             'direccion' => 'nullable|string|max:255',
+            'referencia' => 'nullable|string|max:255',
             'telefono' => 'nullable|string|max:20',
             'correo_electronico' => 'nullable|email|max:150|unique:usuario,correo_electronico',
             'escolaridad' => 'nullable|string|max:100',
@@ -109,6 +110,7 @@ class AlumnoController extends Controller
                 'fecha_nacimiento' => $data['fecha_nacimiento'] ?? null,
                 'genero' => $data['genero'] ?? null,
                 'direccion' => $data['direccion'] ?? null,
+                'referencia' => $data['referencia'] ?? null,
                 'telefono' => $data['telefono'] ?? null,
                 'correo_electronico' => $data['correo_electronico'] ?? null,
                 'usuario_login' => $this->credenciales->generarLoginUnico($data['nombre'], trim($data['apellido_paterno'].' '.($data['apellido_materno'] ?? ''))),
@@ -167,6 +169,7 @@ class AlumnoController extends Controller
             'apellido_paterno' => ['sometimes', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
             'apellido_materno' => ['nullable', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
             'direccion' => 'nullable|string|max:255',
+            'referencia' => 'nullable|string|max:255',
             'telefono' => 'nullable|string|max:20',
             'correo_electronico' => 'nullable|email|max:150|unique:usuario,correo_electronico,'.$alumno->id_alumno.',id_usuario',
             'curp' => 'required|string|size:18|unique:alumno,curp,'.$alumno->id_alumno.',id_alumno',
@@ -191,7 +194,7 @@ class AlumnoController extends Controller
 
         DB::transaction(function () use ($data, $alumno, $request) {
             $alumno->usuario->update(array_intersect_key($data, array_flip([
-                'nombre', 'apellido_paterno', 'apellido_materno', 'direccion', 'telefono', 'correo_electronico', 'estado',
+                'nombre', 'apellido_paterno', 'apellido_materno', 'direccion', 'referencia', 'telefono', 'correo_electronico', 'estado',
             ])));
 
             $alumno->update(array_intersect_key($data, array_flip([
