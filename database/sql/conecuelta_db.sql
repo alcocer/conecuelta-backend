@@ -276,6 +276,24 @@ CREATE TABLE modificacion (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- =====================================================================
+-- TABLA: concursante
+-- Participantes del concurso literario. Guarda los datos de contacto,
+-- el seudónimo (con el que la obra se evalúa de forma anónima) y la
+-- ruta del archivo del trabajo que sube el concursante.
+-- =====================================================================
+CREATE TABLE concursante (
+    id_concursante       INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    nombre_completo      VARCHAR(255) NOT NULL,
+    direccion            VARCHAR(255) NOT NULL,
+    correo_electronico   VARCHAR(150) NOT NULL,
+    telefono             VARCHAR(20)  NOT NULL,
+    seudonimo            VARCHAR(100) NOT NULL UNIQUE,
+    nombre_obra          VARCHAR(255) NOT NULL,
+    archivo_obra         VARCHAR(255),
+    fecha_registro       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- =====================================================================
 -- Se agrega al final la FK de casa_cultura -> director
 -- (se crea después porque director depende de casa_cultura)
 -- =====================================================================
@@ -291,3 +309,4 @@ CREATE INDEX idx_pago_fecha ON pago(fecha_pago);
 CREATE INDEX idx_inscripcion_fecha ON inscripcion(fecha_inscripcion);
 CREATE INDEX idx_modificacion_usuario ON modificacion(id_usuario);
 CREATE INDEX idx_modificacion_fecha ON modificacion(fecha_hora);
+CREATE INDEX idx_concursante_correo ON concursante(correo_electronico);
