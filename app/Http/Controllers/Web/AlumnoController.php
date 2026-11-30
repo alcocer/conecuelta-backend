@@ -95,6 +95,7 @@ class AlumnoController extends Controller
             'parentesco_tutor' => 'nullable|string|max:50',
             'telefono_emergencia' => 'nullable|string|max:20',
             'id_tutor' => 'required|exists:tutor,id_tutor',
+            'tipo_tutor' => 'nullable|in:FAMILIAR,CONOCIDO',
             'foto' => 'nullable|image|max:5120',
         ], self::MENSAJES_SOLO_LETRAS);
 
@@ -130,6 +131,7 @@ class AlumnoController extends Controller
                 'parentesco_tutor' => $data['parentesco_tutor'] ?? null,
                 'telefono_emergencia' => $data['telefono_emergencia'] ?? null,
                 'id_tutor' => $data['id_tutor'],
+                'tipo_tutor' => $data['tipo_tutor'] ?? null,
             ]);
 
             if ($request->hasFile('foto')) {
@@ -180,6 +182,7 @@ class AlumnoController extends Controller
             'parentesco_tutor' => 'nullable|string|max:50',
             'telefono_emergencia' => 'nullable|string|max:20',
             'id_tutor' => 'required|exists:tutor,id_tutor',
+            'tipo_tutor' => 'nullable|in:FAMILIAR,CONOCIDO',
         ], self::MENSAJES_SOLO_LETRAS);
 
         if (array_key_exists('apellido_materno', $data)) {
@@ -194,7 +197,7 @@ class AlumnoController extends Controller
             $alumno->update(array_intersect_key($data, array_flip([
                 'curp', 'escolaridad', 'ocupacion', 'telefono_1', 'telefono_2', 'padece_enfermedad',
                 'descripcion_enfermedad_alergia', 'grupo_indigena', 'nombre_padre_madre_tutor',
-                'parentesco_tutor', 'telefono_emergencia', 'id_tutor',
+                'parentesco_tutor', 'telefono_emergencia', 'id_tutor', 'tipo_tutor',
             ])));
 
             $this->modificaciones->registrar($request->user(), 'ACTUALIZAR', 'Alumno', "Actualizó los datos del alumno {$alumno->usuario->nombre} {$alumno->usuario->apellido}.");

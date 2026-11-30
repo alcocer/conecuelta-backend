@@ -32,6 +32,7 @@ class Alumno extends Model
         'telefono_emergencia',
         'foto',
         'id_tutor',
+        'tipo_tutor',
     ];
 
     protected function casts(): array

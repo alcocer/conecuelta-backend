@@ -41,6 +41,7 @@
         <div class="card">
             <h2 class="card__titulo">Datos formales del tutor</h2>
             <p><strong>Nombre:</strong> {{ $alumno->tutor->nombre }} {{ $alumno->tutor->apellido_paterno }} {{ $alumno->tutor->apellido_materno }}</p>
+            <p><strong>Tipo de tutor:</strong> {{ $alumno->tipo_tutor ? ucfirst(strtolower($alumno->tipo_tutor)) : '—' }}</p>
             <p><strong>Sexo:</strong> {{ $alumno->tutor->sexo ?: '—' }}</p>
             <p><strong>CURP:</strong> {{ $alumno->tutor->curp ?: '—' }}</p>
             <p><strong>Teléfono:</strong> {{ $alumno->tutor->telefono1 ?: '—' }}</p>

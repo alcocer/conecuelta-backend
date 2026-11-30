@@ -158,6 +158,7 @@ CREATE TABLE alumno (
     telefono_emergencia              VARCHAR(20),
     foto                              VARCHAR(255),
     id_tutor                         INT UNSIGNED NOT NULL,
+    tipo_tutor                       ENUM('FAMILIAR','CONOCIDO'),
     CONSTRAINT fk_alumno_usuario FOREIGN KEY (id_alumno)
         REFERENCES usuario(id_usuario) ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT fk_alumno_tutor FOREIGN KEY (id_tutor)

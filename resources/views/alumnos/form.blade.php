@@ -134,6 +134,14 @@
                         <p class="ayuda">¿El tutor no aparece en la lista? <a href="{{ route('tutores.create') }}">Dar de alta un tutor nuevo</a>.</p>
                     @endif
                 </div>
+                <div class="form-grupo">
+                    <label for="tipo_tutor">Tipo de tutor</label>
+                    <select id="tipo_tutor" name="tipo_tutor">
+                        <option value="">—</option>
+                        <option value="FAMILIAR" @selected(old('tipo_tutor', $alumno->tipo_tutor ?? null) === 'FAMILIAR')>Familiar</option>
+                        <option value="CONOCIDO" @selected(old('tipo_tutor', $alumno->tipo_tutor ?? null) === 'CONOCIDO')>Conocido</option>
+                    </select>
+                </div>
             </div>
 
             @if ($alumno->exists)
