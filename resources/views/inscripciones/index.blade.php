@@ -29,7 +29,7 @@
                         <th>Alumno</th>
                     @endunless
                     <th>Curso</th>
-                    <th>Folio</th>
+                    <th>Casa de cultura</th>
                     <th>Fecha</th>
                     <th>Pagado</th>
                     <th>Situación de pago</th>
@@ -44,7 +44,7 @@
                             <td>{{ $i->alumno->usuario->nombre }} {{ $i->alumno->usuario->apellido }}</td>
                         @endunless
                         <td>{{ $i->curso->nombre_curso }}</td>
-                        <td>{{ $i->numero_folio }}</td>
+                        <td>{{ $i->curso->casaCultura->nombre ?? '—' }}</td>
                         <td>{{ $i->fecha_inscripcion }}</td>
                         <td>${{ number_format($i->monto_pagado, 2) }}</td>
                         <td><span class="badge badge--{{ $i->situacion_pago === 'BECADO' ? 'advertencia' : ($i->situacion_pago === 'DESCUENTO' ? 'inactivo' : 'activo') }}">{{ str_replace('_', ' ', $i->situacion_pago) }}</span></td>
