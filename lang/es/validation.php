@@ -236,6 +236,7 @@ return [
         'semblanza' => 'semblanza',
         'situacion_pago' => 'situación de pago',
         'telefono' => 'teléfono',
+        'telefono1' => 'teléfono',
         'telefono_1' => 'teléfono 1',
         'telefono_2' => 'teléfono 2',
         'telefono_emergencia' => 'teléfono de emergencia',

@@ -62,7 +62,7 @@ class TutorController extends Controller
             'numero' => 'nullable|string|max:20',
             'cp' => 'nullable|string|max:10',
             'municipio' => 'nullable|string|max:100',
-            'telefono1' => 'nullable|string|max:20',
+            'telefono1' => 'nullable|digits:10',
             'email' => 'nullable|email|max:150',
             'curp' => 'nullable|string|size:18|unique:tutor,curp'.($tutor ? ','.$tutor->id_tutor.',id_tutor' : ''),
         ]);

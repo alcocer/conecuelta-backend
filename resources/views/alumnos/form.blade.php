@@ -82,15 +82,15 @@
             <div class="form-fila">
                 <div class="form-grupo">
                     <label for="telefono_1">Teléfono 1</label>
-                    <input type="text" id="telefono_1" name="telefono_1" value="{{ old('telefono_1', $alumno->telefono_1) }}">
+                    <input type="text" id="telefono_1" name="telefono_1" value="{{ old('telefono_1', $alumno->telefono_1) }}" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" title="Debe contener exactamente 10 números" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10)">
                 </div>
                 <div class="form-grupo">
                     <label for="telefono_2">Teléfono 2</label>
-                    <input type="text" id="telefono_2" name="telefono_2" value="{{ old('telefono_2', $alumno->telefono_2) }}">
+                    <input type="text" id="telefono_2" name="telefono_2" value="{{ old('telefono_2', $alumno->telefono_2) }}" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" title="Debe contener exactamente 10 números" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10)">
                 </div>
                 <div class="form-grupo">
                     <label for="telefono_emergencia">En caso de emergencia llamar al</label>
-                    <input type="text" id="telefono_emergencia" name="telefono_emergencia" value="{{ old('telefono_emergencia', $alumno->telefono_emergencia) }}">
+                    <input type="text" id="telefono_emergencia" name="telefono_emergencia" value="{{ old('telefono_emergencia', $alumno->telefono_emergencia) }}" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" title="Debe contener exactamente 10 números" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10)">
                 </div>
             </div>
 

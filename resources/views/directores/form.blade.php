@@ -37,7 +37,7 @@
                 </div>
                 <div class="form-grupo">
                     <label for="telefono">Teléfono</label>
-                    <input type="text" id="telefono" name="telefono" value="{{ old('telefono', $director->usuario->telefono ?? '') }}">
+                    <input type="text" id="telefono" name="telefono" value="{{ old('telefono', $director->usuario->telefono ?? '') }}" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" title="Debe contener exactamente 10 números" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10)">
                 </div>
             </div>
 
