@@ -5,7 +5,7 @@
 @section('contenido')
     <div class="card" style="max-width:720px;margin:0 auto;text-align:center;padding:50px 40px;border-top:6px solid var(--color-secundario);">
         <img src="{{ asset('images/logo-coneculta.png') }}" alt="Consejo Estatal para las Culturas y las Artes de Chiapas" style="max-width:320px;width:100%;height:auto;margin:0 auto 10px;">
-        <p style="letter-spacing:2px;text-transform:uppercase;color:var(--color-texto-suave);font-size:12px;">Sistema de administración de cursos artísticos</p>
+        <p style="letter-spacing:2px;text-transform:uppercase;color:var(--color-texto-suave);font-size:12px;">SIAC · Sistema Integral de Administración Cultural</p>
         <h1 style="color:var(--color-primario-oscuro);margin:18px 0 6px;letter-spacing:2px;">RECONOCIMIENTO</h1>
         <p class="texto-suave">Se otorga el presente reconocimiento a</p>
         <h2 style="margin:10px 0;">{{ $constancia->inscripcion->alumno->usuario->nombre }} {{ $constancia->inscripcion->alumno->usuario->apellido }}</h2>

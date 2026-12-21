@@ -16,7 +16,8 @@
         <aside class="sidebar" id="sidebar">
             <div class="sidebar__marca">
                 <strong>CONECULTA</strong>
-                <span>Cursos artísticos</span>
+                <span class="sidebar__siglas">SIAC</span>
+                <span>Sistema Integral de Administración Cultural</span>
             </div>
 
             <div class="sidebar__usuario">
