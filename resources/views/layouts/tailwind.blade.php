@@ -46,7 +46,8 @@
         }
         .sidebar__marca { @apply px-5 py-[22px] border-b border-white/10; }
         .sidebar__marca strong { @apply block text-[17px] tracking-wide; }
-        .sidebar__marca span { @apply text-xs opacity-75; }
+        .sidebar__marca span { @apply block text-xs opacity-75; }
+        .sidebar__marca .sidebar__siglas { @apply mt-0.5 text-[13px] font-bold tracking-[0.2em] opacity-100 text-secundario; }
 
         .sidebar__usuario { @apply px-5 py-3.5 text-[13px] border-b border-white/10; }
         .sidebar__usuario .rol {

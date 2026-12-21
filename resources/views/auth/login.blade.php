@@ -10,7 +10,7 @@
     <div class="pagina-login">
         <div class="login-caja">
             <img src="{{ asset('images/logo-coneculta.png') }}" alt="Consejo Estatal para las Culturas y las Artes de Chiapas" style="max-width:260px;width:100%;height:auto;margin:0 auto 10px;">
-            <p class="subtitulo">Sistema de administración de cursos artísticos</p>
+            <p class="subtitulo">SIAC · Sistema Integral de Administración Cultural</p>
 
             @if ($errors->any())
                 <div class="alerta alerta--error">
