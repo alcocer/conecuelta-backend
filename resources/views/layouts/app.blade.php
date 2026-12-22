@@ -16,8 +16,8 @@
         <aside class="sidebar" id="sidebar">
             <div class="sidebar__marca">
                 <strong>CONECULTA</strong>
-                <span class="sidebar__siglas">SIAC</span>
-                <span>Sistema Integral de Administración Cultural</span>
+                <span class="sidebar__siglas">SIGREC</span>
+                <span>Sistema Integral de Gestión de Recintos Culturales</span>
             </div>
 
             <div class="sidebar__usuario">
