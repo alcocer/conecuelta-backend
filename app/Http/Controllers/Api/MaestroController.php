@@ -12,13 +12,23 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
+/**
+ * API JSON de maestros, incluidos sus documentos (INE, comprobantes, etc.),
+ * que se guardan en el disco privado. El DIRECTOR gestiona los de su casa.
+ */
 class MaestroController extends Controller
 {
+    /**
+     * Recibe por inyección de dependencias los servicios que usa el controlador.
+     */
     public function __construct(
         private AccesoService $acceso,
         private DocumentoMaestroService $documentos,
     ) {}
 
+    /**
+     * Lista los maestros (el DIRECTOR solo los de su casa); filtro opcional por id_casa_cultura.
+     */
     public function index(Request $request)
     {
         $usuario = $request->user();
@@ -35,11 +45,18 @@ class MaestroController extends Controller
         return $query->get();
     }
 
+    /**
+     * Devuelve un maestro con su usuario y su casa de cultura.
+     */
     public function show(Maestro $maestro)
     {
         return $maestro->load(['usuario', 'casaCultura']);
     }
 
+    /**
+     * Crea en una transacción el Usuario (rol MAESTRO) y su fila de maestro, y
+     * después guarda los documentos subidos y sus rutas. Responde 201.
+     */
     public function store(Request $request)
     {
         $data = $request->validate(array_merge([
@@ -69,10 +86,12 @@ class MaestroController extends Controller
             'semblanza' => 'nullable|string',
         ], $this->documentos->reglasValidacion()));
 
+        // Un director solo puede registrar maestros en su casa.
         if (! $this->acceso->puedeAccederCasa($request->user(), $data['id_casa_cultura'])) {
             return response()->json(['message' => 'No puede registrar maestros para una casa de cultura que no dirige.'], 403);
         }
 
+        // Primero se crea el usuario y luego su perfil de maestro con el mismo id.
         $maestro = DB::transaction(function () use ($data) {
             $usuario = Usuario::create([
                 'nombre' => $data['nombre'],
@@ -99,6 +118,7 @@ class MaestroController extends Controller
             ));
         });
 
+        // Los documentos se guardan cuando ya existe el id del maestro (se usa como carpeta).
         $rutas = $this->documentos->guardar($request, $maestro->id_maestro);
 
         if ($rutas) {
@@ -108,12 +128,19 @@ class MaestroController extends Controller
         return response()->json($maestro->load(['usuario', 'casaCultura']), 201);
     }
 
+    /**
+     * Actualiza los datos del usuario y del maestro; reemplaza los documentos que
+     * se envíen (borrando los anteriores). No permite moverlo a otra casa que el
+     * usuario no dirija.
+     */
     public function update(Request $request, Maestro $maestro)
     {
+        // Solo se puede editar a un maestro de una casa a la que se tiene acceso.
         if (! $this->acceso->puedeAccederCasa($request->user(), $maestro->id_casa_cultura)) {
             return response()->json(['message' => 'No tiene permisos sobre este maestro.'], 403);
         }
 
+        // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate(array_merge([
             'nombre' => 'sometimes|string|max:100',
             'apellido_paterno' => 'sometimes|string|max:100',
@@ -136,17 +163,22 @@ class MaestroController extends Controller
             'semblanza' => 'nullable|string',
         ], $this->documentos->reglasValidacion()));
 
+        // Si el apellido materno llega vacío se guarda 'SIN APELLIDO' (la columna es NOT NULL).
         if (array_key_exists('apellido_materno', $data)) {
             $data['apellido_materno'] = $data['apellido_materno'] ?: 'SIN APELLIDO';
         }
 
+        // Si se cambia de casa, la nueva también tiene que ser del usuario.
         if (isset($data['id_casa_cultura']) && ! $this->acceso->puedeAccederCasa($request->user(), $data['id_casa_cultura'])) {
             return response()->json(['message' => 'No puede mover al maestro a una casa de cultura que no dirige.'], 403);
         }
 
+        // Guarda los documentos nuevos (borrando los anteriores) y los quita de $data
+        // para no guardar el archivo subido como si fuera texto.
         $rutas = $this->documentos->reemplazar($request, $maestro);
         $data = array_diff_key($data, array_flip(DocumentoMaestroService::CAMPOS));
 
+        // Se actualizan en una transacción la tabla usuario y la tabla maestro.
         DB::transaction(function () use ($data, $rutas, $maestro) {
             $maestro->usuario->update(array_intersect_key($data, array_flip([
                 'nombre', 'apellido_paterno', 'apellido_materno', 'direccion', 'telefono', 'correo_electronico', 'usuario_login', 'estado',
@@ -164,6 +196,9 @@ class MaestroController extends Controller
         return $maestro->load(['usuario', 'casaCultura']);
     }
 
+    /**
+     * Elimina al maestro (borrando su usuario) y después todos sus documentos del disco.
+     */
     public function destroy(Request $request, Maestro $maestro)
     {
         if (! $this->acceso->puedeAccederCasa($request->user(), $maestro->id_casa_cultura)) {
@@ -183,6 +218,10 @@ class MaestroController extends Controller
         return response()->json(['message' => 'Maestro eliminado']);
     }
 
+    /**
+     * Asigna una nueva contraseña al usuario (se guarda cifrada por el cast
+     * 'hashed' del modelo Usuario) y responde con un mensaje de confirmación.
+     */
     public function restablecerContrasena(Request $request, Maestro $maestro)
     {
         $data = $request->validate([

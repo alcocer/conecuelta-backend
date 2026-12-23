@@ -10,10 +10,20 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
+/**
+ * API JSON de pagos de inscripciones. Cada alta, cambio o baja mantiene al
+ * día inscripcion.monto_pagado dentro de la misma transacción.
+ */
 class PagoController extends Controller
 {
+    /**
+     * Recibe el servicio que decide qué registros puede ver cada rol.
+     */
     public function __construct(private AccesoService $acceso) {}
 
+    /**
+     * Lista los pagos de las inscripciones que el rol puede ver; filtro opcional por id_inscripcion.
+     */
     public function index(Request $request)
     {
         $usuario = $request->user();
@@ -32,6 +42,9 @@ class PagoController extends Controller
         return $query->get();
     }
 
+    /**
+     * Devuelve un pago con su inscripción y el usuario que lo recibió.
+     */
     public function show(Request $request, Pago $pago)
     {
         if (! $this->acceso->puedeAccederInscripcion($request->user(), $pago->inscripcion)) {
@@ -41,8 +54,13 @@ class PagoController extends Controller
         return $pago->load(['inscripcion.alumno.usuario', 'usuarioRecibio']);
     }
 
+    /**
+     * Registra un pago: genera número de recibo si no viene, guarda quién lo
+     * recibe y suma el monto a inscripcion.monto_pagado. Responde 201.
+     */
     public function store(Request $request)
     {
+        // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
             'id_inscripcion' => 'required|exists:inscripcion,id_inscripcion',
             'fecha_pago' => 'required|date',
@@ -53,13 +71,16 @@ class PagoController extends Controller
 
         $inscripcion = Inscripcion::with('curso')->findOrFail($data['id_inscripcion']);
 
+        // Solo se registran pagos de inscripciones a las que se tiene acceso.
         if (! $this->acceso->puedeAccederInscripcion($request->user(), $inscripcion)) {
             return response()->json(['message' => 'No tiene permisos sobre esta inscripción.'], 403);
         }
 
+        // Si no se envía número de recibo, se genera REC-<fecha>-<6 caracteres>.
         $data['numero_recibo'] = $data['numero_recibo'] ?? ('REC-'.date('Ymd').'-'.Str::upper(Str::random(6)));
         $data['id_usuario_recibio'] = $request->user()->id_usuario;
 
+        // El pago y la suma al total pagado de la inscripción van juntos en una transacción.
         $pago = DB::transaction(function () use ($data) {
             $pago = Pago::create($data);
 
@@ -72,6 +93,9 @@ class PagoController extends Controller
         return response()->json($pago->load(['inscripcion', 'usuarioRecibio']), 201);
     }
 
+    /**
+     * Actualiza un pago; si cambia el monto, ajusta monto_pagado con la diferencia.
+     */
     public function update(Request $request, Pago $pago)
     {
         if (! $this->acceso->puedeAccederInscripcion($request->user(), $pago->inscripcion)) {
@@ -97,6 +121,9 @@ class PagoController extends Controller
         return $pago->load(['inscripcion', 'usuarioRecibio']);
     }
 
+    /**
+     * Elimina un pago y resta su monto de inscripcion.monto_pagado.
+     */
     public function destroy(Request $request, Pago $pago)
     {
         if (! $this->acceso->puedeAccederInscripcion($request->user(), $pago->inscripcion)) {

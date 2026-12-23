@@ -6,6 +6,10 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * Middleware 'oculto': oculta temporalmente una sección completa según
+ * config/visibilidad.php.
+ */
 class OcultarSeccion
 {
     /**

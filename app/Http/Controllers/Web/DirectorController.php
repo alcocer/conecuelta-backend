@@ -12,13 +12,24 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Panel web de directores (solo ADMINISTRADOR). Garantiza que cada casa de
+ * cultura tenga como máximo un director activo y anota los cambios en la bitácora.
+ */
 class DirectorController extends Controller
 {
+    /**
+     * Recibe el servicio de bitácora y el que valida y asigna la casa de
+     * cultura del director.
+     */
     public function __construct(
         private RegistroModificacionService $modificaciones,
         private AsignacionDirectorService $asignacion,
     ) {}
 
+    /**
+     * Muestra la lista de directores con su casa de cultura.
+     */
     public function index()
     {
         $directores = Director::with(['usuario', 'casaCultura'])->get();
@@ -26,6 +37,9 @@ class DirectorController extends Controller
         return view('directores.index', compact('directores'));
     }
 
+    /**
+     * Muestra el formulario vacío de director con las casas de cultura.
+     */
     public function create()
     {
         $casas = CasaCultura::orderBy('nombre')->get();
@@ -33,8 +47,14 @@ class DirectorController extends Controller
         return view('directores.form', ['director' => new Director, 'casas' => $casas]);
     }
 
+    /**
+     * Comprueba que la casa no tenga otro director activo y crea en una
+     * transacción el Usuario (rol DIRECTOR) y su fila de director; lo deja como
+     * director de la casa y lo anota en la bitácora.
+     */
     public function store(Request $request)
     {
+        // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
             'nombre' => 'required|string|max:100',
             'apellido_paterno' => 'required|string|max:100',
@@ -50,8 +70,10 @@ class DirectorController extends Controller
         ]);
 
         DB::transaction(function () use ($data, $request) {
+            // Bloquea la casa y rechaza el alta si ya tiene otro director activo.
             $this->asignacion->exigirCasaSinOtroDirectorActivo((int) $data['id_casa_cultura']);
 
+            // Primero se crea el usuario y luego su perfil de director con el mismo id.
             $usuario = Usuario::create([
                 'nombre' => $data['nombre'],
                 'apellido_paterno' => $data['apellido_paterno'],
@@ -72,6 +94,7 @@ class DirectorController extends Controller
                 'numero_nombramiento' => $data['numero_nombramiento'] ?? null,
             ]);
 
+            // La casa queda apuntando a su nuevo director.
             $casa = CasaCultura::where('id_casa_cultura', $data['id_casa_cultura'])->first();
             $casa?->update(['id_director' => $usuario->id_usuario]);
 
@@ -81,6 +104,9 @@ class DirectorController extends Controller
         return redirect()->route('directores.index')->with('exito', 'Director registrado correctamente.');
     }
 
+    /**
+     * Muestra el formulario de edición del director.
+     */
     public function edit(Director $director)
     {
         $casas = CasaCultura::orderBy('nombre')->get();
@@ -89,8 +115,14 @@ class DirectorController extends Controller
         return view('directores.form', compact('director', 'casas'));
     }
 
+    /**
+     * Guarda los cambios. Si el director va a quedar activo, verifica que la casa
+     * destino no tenga otro director activo; al cambiarlo de casa libera la
+     * anterior. Lo anota en la bitácora.
+     */
     public function update(Request $request, Director $director)
     {
+        // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
             'nombre' => 'sometimes|string|max:100',
             'apellido_paterno' => 'sometimes|string|max:100',
@@ -104,23 +136,28 @@ class DirectorController extends Controller
             'numero_nombramiento' => 'nullable|string|max:50',
         ]);
 
+        // Si el apellido materno llega vacío se guarda 'SIN APELLIDO' (la columna es NOT NULL).
         if (array_key_exists('apellido_materno', $data)) {
             $data['apellido_materno'] = $data['apellido_materno'] ?: 'SIN APELLIDO';
         }
 
         DB::transaction(function () use ($data, $director, $request) {
+            // Valores con los que quedará el director después del cambio.
             $idCasaAnterior = (int) $director->id_casa_cultura;
             $idCasaNueva = (int) ($data['id_casa_cultura'] ?? $idCasaAnterior);
             $estado = ($data['estado'] ?? null) ?: $director->usuario->estado;
             $fechaFinCargo = array_key_exists('fecha_fin_cargo', $data) ? $data['fecha_fin_cargo'] : $director->fecha_fin_cargo;
 
+            // Si seguirá activo, la casa destino no puede tener otro director activo.
             if ($this->asignacion->quedaraActivo($estado, $fechaFinCargo)) {
                 $this->asignacion->exigirCasaSinOtroDirectorActivo($idCasaNueva, $director->id_director);
             }
 
+            // Se separan los campos que van a la tabla usuario y los de la tabla director.
             $director->usuario->update(array_intersect_key($data, array_flip(['nombre', 'apellido_paterno', 'apellido_materno', 'correo_electronico', 'telefono', 'usuario_login', 'estado'])));
             $director->update(array_intersect_key($data, array_flip(['id_casa_cultura', 'fecha_fin_cargo', 'numero_nombramiento'])));
 
+            // Actualiza casa_cultura.id_director y libera la casa anterior si cambió.
             if (isset($data['id_casa_cultura'])) {
                 $this->asignacion->asignarCasa($director, $idCasaAnterior);
             }
@@ -131,6 +168,9 @@ class DirectorController extends Controller
         return redirect()->route('directores.index')->with('exito', 'Director actualizado.');
     }
 
+    /**
+     * Elimina al director (borrando su usuario); si tiene registros asociados muestra el error.
+     */
     public function destroy(Request $request, Director $director)
     {
         $nombreCompleto = trim($director->usuario->nombre.' '.$director->usuario->apellido);
@@ -146,6 +186,9 @@ class DirectorController extends Controller
         return redirect()->route('directores.index')->with('exito', 'Director eliminado.');
     }
 
+    /**
+     * Asigna una nueva contraseña al director y lo anota en la bitácora.
+     */
     public function restablecerContrasena(Request $request, Director $director)
     {
         $data = $request->validate([

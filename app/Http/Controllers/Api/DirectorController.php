@@ -11,22 +11,42 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * API JSON de directores (solo ADMINISTRADOR). Garantiza que cada casa de
+ * cultura tenga como máximo un director activo y mantiene casa_cultura.id_director
+ * sincronizado al asignar o cambiar de casa.
+ */
 class DirectorController extends Controller
 {
+    /**
+     * Recibe el servicio que valida y asigna la casa de cultura del director.
+     */
     public function __construct(private AsignacionDirectorService $asignacion) {}
 
+    /**
+     * Lista los directores con su usuario y su casa de cultura.
+     */
     public function index()
     {
         return Director::with(['usuario', 'casaCultura'])->get();
     }
 
+    /**
+     * Devuelve un director con su usuario y su casa de cultura.
+     */
     public function show(Director $director)
     {
         return $director->load(['usuario', 'casaCultura']);
     }
 
+    /**
+     * Crea el Usuario (rol DIRECTOR) y su fila de director en una transacción,
+     * después de comprobar que la casa no tenga ya otro director activo, y lo deja
+     * como director de esa casa. Responde 201.
+     */
     public function store(Request $request)
     {
+        // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
             'nombre' => 'required|string|max:100',
             'apellido_paterno' => 'required|string|max:100',
@@ -45,8 +65,10 @@ class DirectorController extends Controller
         ]);
 
         $director = DB::transaction(function () use ($data) {
+            // Bloquea la casa y rechaza el alta si ya tiene otro director activo.
             $this->asignacion->exigirCasaSinOtroDirectorActivo((int) $data['id_casa_cultura']);
 
+            // Primero se crea el usuario y luego su perfil de director con el mismo id.
             $usuario = Usuario::create([
                 'nombre' => $data['nombre'],
                 'apellido_paterno' => $data['apellido_paterno'],
@@ -70,6 +92,7 @@ class DirectorController extends Controller
                 'numero_nombramiento' => $data['numero_nombramiento'] ?? null,
             ]);
 
+            // La casa queda apuntando a su nuevo director.
             CasaCultura::where('id_casa_cultura', $data['id_casa_cultura'])
                 ->update(['id_director' => $usuario->id_usuario]);
 
@@ -79,8 +102,14 @@ class DirectorController extends Controller
         return response()->json($director->load(['usuario', 'casaCultura']), 201);
     }
 
+    /**
+     * Actualiza los datos del director. Si va a quedar activo, verifica que la
+     * casa destino no tenga otro director activo; al cambiarlo de casa, libera
+     * la casa anterior (id_director = NULL).
+     */
     public function update(Request $request, Director $director)
     {
+        // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
             'nombre' => 'sometimes|string|max:100',
             'apellido_paterno' => 'sometimes|string|max:100',
@@ -95,20 +124,24 @@ class DirectorController extends Controller
             'numero_nombramiento' => 'nullable|string|max:50',
         ]);
 
+        // Si el apellido materno llega vacío se guarda 'SIN APELLIDO' (la columna es NOT NULL).
         if (array_key_exists('apellido_materno', $data)) {
             $data['apellido_materno'] = $data['apellido_materno'] ?: 'SIN APELLIDO';
         }
 
         DB::transaction(function () use ($data, $director) {
+            // Valores con los que quedará el director después del cambio.
             $idCasaAnterior = (int) $director->id_casa_cultura;
             $idCasaNueva = (int) ($data['id_casa_cultura'] ?? $idCasaAnterior);
             $estado = ($data['estado'] ?? null) ?: $director->usuario->estado;
             $fechaFinCargo = array_key_exists('fecha_fin_cargo', $data) ? $data['fecha_fin_cargo'] : $director->fecha_fin_cargo;
 
+            // Si seguirá activo, la casa destino no puede tener otro director activo.
             if ($this->asignacion->quedaraActivo($estado, $fechaFinCargo)) {
                 $this->asignacion->exigirCasaSinOtroDirectorActivo($idCasaNueva, $director->id_director);
             }
 
+            // Se separan los campos que van a la tabla usuario y los de la tabla director.
             $director->usuario->update(array_intersect_key($data, array_flip([
                 'nombre', 'apellido_paterno', 'apellido_materno', 'direccion', 'telefono', 'correo_electronico', 'usuario_login', 'estado',
             ])));
@@ -117,6 +150,7 @@ class DirectorController extends Controller
                 'id_casa_cultura', 'fecha_fin_cargo', 'numero_nombramiento',
             ])));
 
+            // Actualiza casa_cultura.id_director y libera la casa anterior si cambió.
             if (isset($data['id_casa_cultura'])) {
                 $this->asignacion->asignarCasa($director, $idCasaAnterior);
             }
@@ -125,6 +159,9 @@ class DirectorController extends Controller
         return $director->load(['usuario', 'casaCultura']);
     }
 
+    /**
+     * Elimina al director borrando su usuario; responde 409 si tiene registros asociados.
+     */
     public function destroy(Director $director)
     {
         try {
@@ -138,6 +175,10 @@ class DirectorController extends Controller
         return response()->json(['message' => 'Director eliminado']);
     }
 
+    /**
+     * Asigna una nueva contraseña al usuario (se guarda cifrada por el cast
+     * 'hashed' del modelo Usuario) y responde con un mensaje de confirmación.
+     */
     public function restablecerContrasena(Request $request, Director $director)
     {
         $data = $request->validate([

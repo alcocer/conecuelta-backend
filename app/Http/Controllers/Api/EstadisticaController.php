@@ -14,53 +14,88 @@ use Illuminate\Support\Facades\DB;
  */
 class EstadisticaController extends Controller
 {
+    /**
+     * Recibe el servicio que decide qué registros puede ver cada rol.
+     */
     public function __construct(private AccesoService $acceso) {}
 
+    /**
+     * Totales generales del sistema (procedimiento sp_estadisticas_generales). Solo ADMINISTRADOR.
+     */
     public function generales()
     {
         return $this->llamarProcedimiento('CALL sp_estadisticas_generales()')[0][0] ?? [];
     }
 
+    /**
+     * Total recaudado por casa de cultura (vista vw_recaudacion_por_casa).
+     */
     public function recaudacionPorCasa(Request $request)
     {
         return $this->consultaVistaPorCasa($request, 'vw_recaudacion_por_casa');
     }
 
+    /**
+     * Recaudación por casa y periodo (vista vw_recaudacion_por_casa_periodo).
+     */
     public function recaudacionPorCasaPeriodo(Request $request)
     {
         return $this->consultaVistaPorCasa($request, 'vw_recaudacion_por_casa_periodo');
     }
 
+    /**
+     * Alumnos con inscripción activa por casa (vista vw_alumnos_activos_por_casa).
+     */
     public function alumnosActivosPorCasa(Request $request)
     {
         return $this->consultaVistaPorCasa($request, 'vw_alumnos_activos_por_casa');
     }
 
+    /**
+     * Número de cursos por casa (vista vw_cursos_por_casa).
+     */
     public function cursosPorCasa(Request $request)
     {
         return $this->consultaVistaPorCasa($request, 'vw_cursos_por_casa');
     }
 
+    /**
+     * Constancias emitidas por casa (vista vw_constancias_por_casa).
+     */
     public function constanciasPorCasa(Request $request)
     {
         return $this->consultaVistaPorCasa($request, 'vw_constancias_por_casa');
     }
 
+    /**
+     * Maestros por casa (vista vw_maestros_por_casa).
+     */
     public function maestrosPorCasa(Request $request)
     {
         return $this->consultaVistaPorCasa($request, 'vw_maestros_por_casa');
     }
 
+    /**
+     * Alumnos por disciplina artística, a nivel global (vista vw_alumnos_por_disciplina).
+     */
     public function alumnosPorDisciplina()
     {
         return DB::select('SELECT * FROM vw_alumnos_por_disciplina');
     }
 
+    /**
+     * Alumnos por grupo indígena, a nivel global (vista vw_alumnos_por_grupo_indigena).
+     */
     public function alumnosPorGrupoIndigena()
     {
         return DB::select('SELECT * FROM vw_alumnos_por_grupo_indigena');
     }
 
+    /**
+     * Porcentaje de asistencia por curso. El ADMINISTRADOR ve todos; los demás
+     * roles solo los cursos que les permite AccesoService (los ids van como
+     * parámetros, nunca concatenados).
+     */
     public function asistenciaPorCurso(Request $request)
     {
         $usuario = $request->user();
@@ -81,6 +116,9 @@ class EstadisticaController extends Controller
         return DB::select("SELECT * FROM vw_asistencia_por_curso WHERE id_curso IN ($placeholders)", $idsCurso->all());
     }
 
+    /**
+     * Recaudación entre dos fechas (sp_recaudacion_por_rango_fechas); al DIRECTOR solo le llega su casa.
+     */
     public function recaudacionPorRangoFechas(Request $request)
     {
         $data = $request->validate([
@@ -96,6 +134,9 @@ class EstadisticaController extends Controller
         return $this->filtrarPorCasaSiDirector($request->user(), $filas);
     }
 
+    /**
+     * Recaudación mes por mes de un año (sp_recaudacion_mensual); al DIRECTOR solo le llega su casa.
+     */
     public function recaudacionMensual(Request $request)
     {
         $data = $request->validate([
@@ -110,6 +151,11 @@ class EstadisticaController extends Controller
         return $this->filtrarPorCasaSiDirector($request->user(), $filas);
     }
 
+    /**
+     * Resumen completo de una casa (sp_estadisticas_casa): datos de la casa,
+     * cursos por estado, alumnos activos, maestros, recaudación y constancias.
+     * El DIRECTOR solo puede pedir la suya.
+     */
     public function estadisticasCasa(Request $request, int $idCasa)
     {
         if (! $this->acceso->puedeAccederCasa($request->user(), $idCasa)) {
@@ -128,6 +174,10 @@ class EstadisticaController extends Controller
         ];
     }
 
+    /**
+     * Cursos con más inscritos (sp_top_cursos_mas_inscritos). El DIRECTOR siempre
+     * queda limitado a su casa; el límite por defecto es 5.
+     */
     public function topCursos(Request $request)
     {
         $data = $request->validate([
@@ -169,6 +219,10 @@ class EstadisticaController extends Controller
         return DB::select("SELECT * FROM {$vista} WHERE id_casa_cultura = ?", [$idCasa]);
     }
 
+    /**
+     * Si el usuario es DIRECTOR, deja solo las filas de su casa de cultura;
+     * para otros roles devuelve las filas sin cambios.
+     */
     private function filtrarPorCasaSiDirector($usuario, array $filas): array
     {
         if ($usuario->rol !== 'DIRECTOR') {

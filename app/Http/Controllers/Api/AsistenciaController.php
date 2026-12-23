@@ -9,10 +9,20 @@ use App\Services\AccesoService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 
+/**
+ * API JSON de asistencia: un registro por inscripción y fecha de clase,
+ * marcado como presente o ausente. El acceso se decide por la inscripción.
+ */
 class AsistenciaController extends Controller
 {
+    /**
+     * Recibe el servicio que decide qué registros puede ver cada rol.
+     */
     public function __construct(private AccesoService $acceso) {}
 
+    /**
+     * Lista los registros de asistencia que el rol permite ver; se puede filtrar por id_inscripcion.
+     */
     public function index(Request $request)
     {
         $usuario = $request->user();
@@ -31,8 +41,13 @@ class AsistenciaController extends Controller
         return $query->orderBy('fecha_clase')->get();
     }
 
+    /**
+     * Registra la asistencia de una inscripción en una fecha. Responde 409 si ya
+     * existe un registro para esa inscripción y fecha.
+     */
     public function store(Request $request)
     {
+        // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
             'id_inscripcion' => 'required|exists:inscripcion,id_inscripcion',
             'fecha_clase' => 'required|date',
@@ -41,10 +56,12 @@ class AsistenciaController extends Controller
 
         $inscripcion = Inscripcion::with('curso')->findOrFail($data['id_inscripcion']);
 
+        // Solo se puede registrar asistencia de inscripciones a las que se tiene acceso.
         if (! $this->acceso->puedeAccederInscripcion($request->user(), $inscripcion)) {
             return response()->json(['message' => 'No tiene permisos sobre esta inscripción.'], 403);
         }
 
+        // El error 1062 (clave duplicada) indica que ya hay asistencia para esa inscripción y fecha.
         try {
             $asistencia = Asistencia::create($data);
         } catch (QueryException $e) {
@@ -65,6 +82,7 @@ class AsistenciaController extends Controller
      */
     public function storeMasiva(Request $request)
     {
+        // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
             'fecha_clase' => 'required|date',
             'asistencias' => 'required|array|min:1',
@@ -76,6 +94,7 @@ class AsistenciaController extends Controller
         $idsInscripcion = collect($data['asistencias'])->pluck('id_inscripcion')->unique();
         $inscripciones = Inscripcion::with('curso')->whereIn('id_inscripcion', $idsInscripcion)->get();
 
+        // Antes de guardar nada, se comprueba el acceso a cada una de las inscripciones.
         foreach ($inscripciones as $inscripcion) {
             if (! $this->acceso->puedeAccederInscripcion($usuario, $inscripcion)) {
                 return response()->json([
@@ -86,6 +105,7 @@ class AsistenciaController extends Controller
 
         $resultados = [];
 
+        // Crea el registro de cada inscripción y fecha, o lo actualiza si ya existía.
         foreach ($data['asistencias'] as $item) {
             $resultados[] = Asistencia::updateOrCreate(
                 [
@@ -101,6 +121,9 @@ class AsistenciaController extends Controller
         return response()->json($resultados, 201);
     }
 
+    /**
+     * Cambia un registro de asistencia a presente o ausente.
+     */
     public function update(Request $request, Asistencia $asistencia)
     {
         if (! $this->acceso->puedeAccederInscripcion($request->user(), $asistencia->inscripcion)) {
@@ -116,6 +139,9 @@ class AsistenciaController extends Controller
         return $asistencia;
     }
 
+    /**
+     * Elimina un registro de asistencia.
+     */
     public function destroy(Request $request, Asistencia $asistencia)
     {
         if (! $this->acceso->puedeAccederInscripcion($request->user(), $asistencia->inscripcion)) {

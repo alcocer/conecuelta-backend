@@ -8,20 +8,36 @@ use App\Services\AccesoService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 
+/**
+ * API JSON de casas de cultura. El ADMINISTRADOR las gestiona todas; el
+ * DIRECTOR solo puede consultar y editar la suya.
+ */
 class CasaCulturaController extends Controller
 {
+    /**
+     * Recibe el servicio que decide qué registros puede ver cada rol.
+     */
     public function __construct(private AccesoService $acceso) {}
 
+    /**
+     * Lista las casas de cultura con su director.
+     */
     public function index()
     {
         return CasaCultura::with('director.usuario')->get();
     }
 
+    /**
+     * Devuelve una casa de cultura con su director.
+     */
     public function show(CasaCultura $casaCultura)
     {
         return $casaCultura->load('director.usuario');
     }
 
+    /**
+     * Valida y crea una casa de cultura (con su logotipo opcional). Responde 201.
+     */
     public function store(Request $request)
     {
         $data = $request->validate([
@@ -41,6 +57,9 @@ class CasaCulturaController extends Controller
         return response()->json($casaCultura, 201);
     }
 
+    /**
+     * Actualiza los datos de la casa (y reemplaza el logotipo si se envía uno nuevo).
+     */
     public function update(Request $request, CasaCultura $casaCultura)
     {
         if (! $this->acceso->puedeAccederCasa($request->user(), $casaCultura->id_casa_cultura)) {
@@ -64,6 +83,10 @@ class CasaCulturaController extends Controller
         return $casaCultura;
     }
 
+    /**
+     * Elimina la casa de cultura. Si tiene cursos, maestros o director asignado
+     * responde 409 explicando cuál de ellos lo impide.
+     */
     public function destroy(CasaCultura $casaCultura)
     {
         if ($motivo = $this->motivoNoEliminable($casaCultura)) {
@@ -87,16 +110,19 @@ class CasaCulturaController extends Controller
     {
         $bloqueos = [];
 
+        // Cursos de la casa.
         $cursos = \App\Models\Curso::where('id_casa_cultura', $casaCultura->id_casa_cultura)->count();
         if ($cursos > 0) {
             $bloqueos[] = "tiene {$cursos} curso(s) asociado(s)";
         }
 
+        // Maestros asignados a la casa.
         $maestros = \App\Models\Maestro::where('id_casa_cultura', $casaCultura->id_casa_cultura)->count();
         if ($maestros > 0) {
             $bloqueos[] = "tiene {$maestros} maestro(s) asociado(s)";
         }
 
+        // Director asignado a la casa.
         $director = \App\Models\Director::where('id_casa_cultura', $casaCultura->id_casa_cultura)->first();
         if ($director) {
             $director->loadMissing('usuario');
@@ -104,6 +130,7 @@ class CasaCulturaController extends Controller
             $bloqueos[] = "tiene al director {$nombreDirector} asignado";
         }
 
+        // Sin bloqueos, la casa se puede eliminar.
         if (empty($bloqueos)) {
             return null;
         }

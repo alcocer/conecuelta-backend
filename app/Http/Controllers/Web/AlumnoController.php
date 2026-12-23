@@ -14,6 +14,11 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
+/**
+ * Panel web de alumnos: alta, edición, baja y fotografía. El DIRECTOR ve
+ * los de su casa y el MAESTRO los de sus cursos. Los alumnos no inician
+ * sesión: su login y contraseña se generan al azar.
+ */
 class AlumnoController extends Controller
 {
     private const REGEX_SOLO_LETRAS = 'regex:/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s]+$/u';
@@ -25,12 +30,18 @@ class AlumnoController extends Controller
         'nombre_padre_madre_tutor.regex' => 'El nombre del padre, madre o tutor solo debe contener letras.',
     ];
 
+    /**
+     * Recibe por inyección de dependencias los servicios que usa el controlador.
+     */
     public function __construct(
         private AccesoService $acceso,
         private CredencialesService $credenciales,
         private RegistroModificacionService $modificaciones,
     ) {}
 
+    /**
+     * Muestra la lista de alumnos acotada según el rol.
+     */
     public function index(Request $request)
     {
         $usuario = $request->user();
@@ -54,6 +65,9 @@ class AlumnoController extends Controller
         return view('alumnos.index', compact('alumnos'));
     }
 
+    /**
+     * Muestra la ficha de un alumno con su tutor e inscripciones.
+     */
     public function show(Request $request, Alumno $alumno)
     {
         if (! $this->puedeVer($request->user(), $alumno)) {
@@ -65,6 +79,9 @@ class AlumnoController extends Controller
         return view('alumnos.show', compact('alumno'));
     }
 
+    /**
+     * Muestra el formulario vacío de alumno con la lista de tutores para elegir.
+     */
     public function create()
     {
         $tutores = Tutor::orderBy('nombre')->get();
@@ -72,8 +89,14 @@ class AlumnoController extends Controller
         return view('alumnos.form', ['alumno' => new Alumno, 'tutores' => $tutores]);
     }
 
+    /**
+     * Valida y crea en una transacción el Usuario (rol ALUMNO, con credenciales
+     * aleatorias), la fila de alumno y, si se subió, su fotografía. Lo anota en la
+     * bitácora.
+     */
     public function store(Request $request)
     {
+        // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
             'nombre' => ['required', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
             'apellido_paterno' => ['required', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
@@ -100,6 +123,8 @@ class AlumnoController extends Controller
             'foto' => 'nullable|image|max:5120',
         ], self::MENSAJES_SOLO_LETRAS);
 
+        // Se crean juntos el usuario (con login y contraseña aleatorios, porque el
+        // alumno no inicia sesión), el perfil de alumno y su foto.
         DB::transaction(function () use ($data, $request) {
             $nombreCompleto = trim($data['nombre'].' '.$data['apellido_paterno'].' '.($data['apellido_materno'] ?? ''));
 
@@ -146,6 +171,9 @@ class AlumnoController extends Controller
         return redirect()->route('alumnos.index')->with('exito', 'Alumno registrado correctamente.');
     }
 
+    /**
+     * Muestra el formulario de edición del alumno.
+     */
     public function edit(Request $request, Alumno $alumno)
     {
         if (! $this->puedeGestionar($request->user(), $alumno)) {
@@ -158,12 +186,17 @@ class AlumnoController extends Controller
         return view('alumnos.form', compact('alumno', 'tutores'));
     }
 
+    /**
+     * Guarda los cambios del usuario y del alumno y los anota en la bitácora.
+     */
     public function update(Request $request, Alumno $alumno)
     {
+        // Solo quien puede gestionar al alumno lo puede editar.
         if (! $this->puedeGestionar($request->user(), $alumno)) {
             abort(403, 'No tiene permisos sobre este alumno.');
         }
 
+        // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
             'nombre' => ['sometimes', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
             'apellido_paterno' => ['sometimes', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
@@ -188,10 +221,12 @@ class AlumnoController extends Controller
             'tipo_tutor' => 'nullable|in:FAMILIAR,CONOCIDO',
         ], self::MENSAJES_SOLO_LETRAS);
 
+        // Si el apellido materno llega vacío se guarda 'SIN APELLIDO' (la columna es NOT NULL).
         if (array_key_exists('apellido_materno', $data)) {
             $data['apellido_materno'] = $data['apellido_materno'] ?: 'SIN APELLIDO';
         }
 
+        // Se actualizan en una transacción la tabla usuario y la tabla alumno.
         DB::transaction(function () use ($data, $alumno, $request) {
             $alumno->usuario->update(array_intersect_key($data, array_flip([
                 'nombre', 'apellido_paterno', 'apellido_materno', 'direccion', 'referencia', 'telefono', 'correo_electronico', 'estado',
@@ -209,6 +244,9 @@ class AlumnoController extends Controller
         return redirect()->route('alumnos.index')->with('exito', 'Alumno actualizado.');
     }
 
+    /**
+     * Elimina al alumno (borrando su usuario); si tiene inscripciones muestra el error.\nLo anota en la bitácora.
+     */
     public function destroy(Request $request, Alumno $alumno)
     {
         if (! $this->puedeGestionar($request->user(), $alumno)) {
@@ -228,6 +266,9 @@ class AlumnoController extends Controller
         return redirect()->route('alumnos.index')->with('exito', 'Alumno eliminado.');
     }
 
+    /**
+     * Reemplaza la fotografía del alumno en el disco privado (borra la anterior).
+     */
     public function subirFoto(Request $request, Alumno $alumno)
     {
         if (! $this->puedeGestionar($request->user(), $alumno)) {
@@ -247,6 +288,9 @@ class AlumnoController extends Controller
         return back()->with('exito', 'Fotografía actualizada correctamente.');
     }
 
+    /**
+     * Sirve la fotografía del alumno desde el disco privado, solo a quien puede verlo.
+     */
     public function foto(Request $request, Alumno $alumno)
     {
         if (! $this->puedeVer($request->user(), $alumno)) {
@@ -260,6 +304,11 @@ class AlumnoController extends Controller
         return Storage::disk('local')->response($alumno->foto);
     }
 
+    /**
+     * Indica si el usuario puede ver al alumno: ADMINISTRADOR siempre; DIRECTOR
+     * si el alumno tiene una inscripción en su casa; MAESTRO si está en uno de
+     * sus cursos.
+     */
     private function puedeVer(Usuario $usuario, Alumno $alumno): bool
     {
         if ($usuario->rol === 'ADMINISTRADOR') {
@@ -279,6 +328,10 @@ class AlumnoController extends Controller
         return false;
     }
 
+    /**
+     * Indica si el usuario puede editar o eliminar al alumno: ADMINISTRADOR
+     * siempre; DIRECTOR si el alumno aún no tiene inscripciones o si es de su casa.
+     */
     private function puedeGestionar(Usuario $usuario, Alumno $alumno): bool
     {
         if ($usuario->rol === 'ADMINISTRADOR') {

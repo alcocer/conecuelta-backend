@@ -7,8 +7,15 @@ use App\Models\Modificacion;
 use App\Models\Usuario;
 use Illuminate\Http\Request;
 
+/**
+ * Historial de cambios (bitácora) del sistema; solo lo consulta el ADMINISTRADOR.
+ */
 class ModificacionController extends Controller
 {
+    /**
+     * Muestra la bitácora de la más reciente a la más antigua, con filtros por
+     * usuario y entidad. Pagina de 50 en 50, salvo en modo impresión.
+     */
     public function index(Request $request)
     {
         $query = Modificacion::with('usuario')->orderByDesc('fecha_hora');

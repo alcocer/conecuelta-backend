@@ -12,6 +12,10 @@ use App\Models\Usuario;
  */
 class RegistroModificacionService
 {
+    /**
+     * Agrega un registro a la bitácora con el usuario que hizo el cambio, la
+     * acción (CREAR, ACTUALIZAR o ELIMINAR), la entidad y una descripción.
+     */
     public function registrar(Usuario $usuario, string $accion, string $entidad, string $descripcion): void
     {
         Modificacion::create([

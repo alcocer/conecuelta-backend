@@ -6,6 +6,10 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * Middleware 'role': restringe una ruta a ciertos roles. Responde 403 (en JSON
+ * si la ruta es /api/*).
+ */
 class EnsureRole
 {
     /**

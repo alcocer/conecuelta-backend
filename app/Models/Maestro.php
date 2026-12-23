@@ -5,6 +5,10 @@ namespace App\Models;
 use App\Models\Concerns\SincronizaNombreConUsuario;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Perfil de rol MAESTRO (tabla maestro): contrato, especialidad y rutas de
+ * sus documentos en el disco privado. Su PK es el mismo id_usuario.
+ */
 class Maestro extends Model
 {
     use SincronizaNombreConUsuario;
@@ -38,11 +42,17 @@ class Maestro extends Model
         'carta_compromiso_2',
     ];
 
+    /**
+     * Usuario al que pertenece este perfil (mismo id).
+     */
     public function usuario()
     {
         return $this->belongsTo(Usuario::class, 'id_maestro', 'id_usuario');
     }
 
+    /**
+     * Casa de cultura donde trabaja el maestro.
+     */
     public function casaCultura()
     {
         return $this->belongsTo(CasaCultura::class, 'id_casa_cultura', 'id_casa_cultura');

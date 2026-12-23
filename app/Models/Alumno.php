@@ -5,6 +5,10 @@ namespace App\Models;
 use App\Models\Concerns\SincronizaNombreConUsuario;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Perfil de rol ALUMNO (tabla alumno): datos escolares, de salud, de
+ * emergencia y su tutor. Su PK es el mismo id_usuario de la tabla usuario.
+ */
 class Alumno extends Model
 {
     use SincronizaNombreConUsuario;
@@ -35,6 +39,9 @@ class Alumno extends Model
         'tipo_tutor',
     ];
 
+    /**
+     * Conversión de tipos: padece_enfermedad se maneja como booleano.
+     */
     protected function casts(): array
     {
         return [
@@ -42,16 +49,25 @@ class Alumno extends Model
         ];
     }
 
+    /**
+     * Usuario al que pertenece este perfil (mismo id).
+     */
     public function usuario()
     {
         return $this->belongsTo(Usuario::class, 'id_alumno', 'id_usuario');
     }
 
+    /**
+     * Inscripciones del alumno a cursos.
+     */
     public function inscripciones()
     {
         return $this->hasMany(Inscripcion::class, 'id_alumno', 'id_alumno');
     }
 
+    /**
+     * Tutor (padre, madre o responsable) del alumno.
+     */
     public function tutor()
     {
         return $this->belongsTo(Tutor::class, 'id_tutor', 'id_tutor');

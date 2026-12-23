@@ -1,5 +1,15 @@
 <?php
 
+/*
+ * Rutas de la API JSON (prefijo /api, autenticación con tokens de Sanctum).
+ *
+ * - Públicas: el login y la verificación de constancias por código.
+ * - Las demás exigen un token válido ('auth:sanctum') y un usuario que siga
+ *   activo ('activo'), y se limitan por rol con 'role:...'.
+ * - Los apiResource llevan ->names('api.*') para no chocar con los nombres de
+ *   las rutas web.
+ */
+
 use App\Http\Controllers\Api\AdministradorController;
 use App\Http\Controllers\Api\AlumnoController;
 use App\Http\Controllers\Api\AsistenciaController;

@@ -5,6 +5,10 @@ namespace App\Models;
 use App\Models\Concerns\SincronizaNombreConUsuario;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Perfil de rol ADMINISTRADOR (tabla administrador). Su PK es el mismo
+ * id_usuario de la tabla usuario.
+ */
 class Administrador extends Model
 {
     use SincronizaNombreConUsuario;
@@ -23,6 +27,9 @@ class Administrador extends Model
         'fecha_asignacion',
     ];
 
+    /**
+     * Usuario al que pertenece este perfil (mismo id).
+     */
     public function usuario()
     {
         return $this->belongsTo(Usuario::class, 'id_administrador', 'id_usuario');

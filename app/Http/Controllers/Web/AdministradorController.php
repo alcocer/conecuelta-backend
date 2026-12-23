@@ -11,13 +11,24 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Panel web de administradores (solo ADMINISTRADOR). Cada cambio se
+ * registra en la bitácora.
+ */
 class AdministradorController extends Controller
 {
+    /**
+     * Recibe el servicio de bitácora y el que protege al último administrador
+     * activo.
+     */
     public function __construct(
         private RegistroModificacionService $modificaciones,
         private AdministradorActivoService $administradoresActivos,
     ) {}
 
+    /**
+     * Muestra la lista de administradores.
+     */
     public function index()
     {
         $administradores = Administrador::with('usuario')->get();
@@ -25,13 +36,21 @@ class AdministradorController extends Controller
         return view('administradores.index', compact('administradores'));
     }
 
+    /**
+     * Muestra el formulario vacío para registrar un administrador.
+     */
     public function create()
     {
         return view('administradores.form', ['administrador' => new Administrador]);
     }
 
+    /**
+     * Valida y crea en una transacción el Usuario (rol ADMINISTRADOR) y su fila
+     * de administrador, y lo anota en la bitácora.
+     */
     public function store(Request $request)
     {
+        // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
             'nombre' => 'required|string|max:100',
             'apellido_paterno' => 'required|string|max:100',
@@ -44,6 +63,7 @@ class AdministradorController extends Controller
             'nivel_acceso' => 'nullable|string|max:50',
         ]);
 
+        // Primero se crea el usuario y luego su perfil de administrador con el mismo id.
         DB::transaction(function () use ($data, $request) {
             $usuario = Usuario::create([
                 'nombre' => $data['nombre'],
@@ -70,6 +90,9 @@ class AdministradorController extends Controller
         return redirect()->route('administradores.index')->with('exito', 'Administrador registrado correctamente.');
     }
 
+    /**
+     * Muestra el formulario de edición de un administrador.
+     */
     public function edit(Administrador $administrador)
     {
         $administrador->load('usuario');
@@ -77,8 +100,13 @@ class AdministradorController extends Controller
         return view('administradores.form', compact('administrador'));
     }
 
+    /**
+     * Guarda los cambios del administrador. Si se intenta pasar a INACTIVO a uno
+     * mismo o al último administrador activo, regresa al formulario con el error.
+     */
     public function update(Request $request, Administrador $administrador)
     {
+        // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
             'nombre' => 'sometimes|string|max:100',
             'apellido_paterno' => 'sometimes|string|max:100',
@@ -90,10 +118,13 @@ class AdministradorController extends Controller
             'nivel_acceso' => 'nullable|string|max:50',
         ]);
 
+        // Si el apellido materno llega vacío se guarda 'SIN APELLIDO' (la columna es NOT NULL).
         if (array_key_exists('apellido_materno', $data)) {
             $data['apellido_materno'] = $data['apellido_materno'] ?: 'SIN APELLIDO';
         }
 
+        // Todo va en una transacción para que la revisión del "último administrador
+        // activo" y el cambio sean atómicos.
         $motivo = DB::transaction(function () use ($data, $administrador, $request) {
             if (($data['estado'] ?? null) === 'INACTIVO') {
                 $motivo = $this->administradoresActivos->motivoParaNoDesactivar($administrador, $request->user());
@@ -102,6 +133,7 @@ class AdministradorController extends Controller
                 }
             }
 
+            // Se separan los campos que van a la tabla usuario y los de la tabla administrador.
             $administrador->usuario->update(array_intersect_key($data, array_flip(['nombre', 'apellido_paterno', 'apellido_materno', 'correo_electronico', 'telefono', 'usuario_login', 'estado'])));
             $administrador->update(array_intersect_key($data, array_flip(['nivel_acceso'])));
 
@@ -110,6 +142,7 @@ class AdministradorController extends Controller
             return null;
         });
 
+        // Si había un motivo para no desactivarlo, no se guardó nada: se regresa al formulario.
         if ($motivo !== null) {
             return back()->with('error', $motivo)->withInput();
         }
@@ -117,14 +150,21 @@ class AdministradorController extends Controller
         return redirect()->route('administradores.index')->with('exito', 'Administrador actualizado.');
     }
 
+    /**
+     * Elimina al administrador. No permite eliminarse a sí mismo ni al último
+     * administrador activo; si tiene registros asociados muestra el error.
+     */
     public function destroy(Request $request, Administrador $administrador)
     {
+        // Nadie puede eliminar su propia cuenta.
         if ($administrador->id_administrador === $request->user()->id_usuario) {
             return back()->with('error', 'No puede eliminar su propio usuario.');
         }
 
         $nombreCompleto = trim($administrador->usuario->nombre.' '.$administrador->usuario->apellido);
 
+        // Se revisa y se borra dentro de la misma transacción. Al borrar el usuario,
+        // ON DELETE CASCADE borra también su fila de administrador.
         try {
             $motivo = DB::transaction(function () use ($administrador) {
                 $motivo = $this->administradoresActivos->motivoParaNoEliminar($administrador);
@@ -147,6 +187,9 @@ class AdministradorController extends Controller
         return redirect()->route('administradores.index')->with('exito', 'Administrador eliminado.');
     }
 
+    /**
+     * Asigna una nueva contraseña al administrador y lo anota en la bitácora.
+     */
     public function restablecerContrasena(Request $request, Administrador $administrador)
     {
         $data = $request->validate([

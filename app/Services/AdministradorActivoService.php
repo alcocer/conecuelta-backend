@@ -46,6 +46,11 @@ class AdministradorActivoService
         return $this->esElUltimoActivo($administrador) ? self::MENSAJE_ULTIMO_ACTIVO : null;
     }
 
+    /**
+     * Indica si el administrador es el único administrador activo. Bloquea las
+     * filas consultadas (lockForUpdate) para que dos peticiones simultáneas no
+     * puedan dejar el sistema sin administradores.
+     */
     private function esElUltimoActivo(Administrador $administrador): bool
     {
         // Bloquea a los demás administradores activos para que dos bajas

@@ -11,6 +11,10 @@ use App\Services\RegistroModificacionService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 
+/**
+ * Panel web de cursos (talleres). El DIRECTOR gestiona los de su casa y el
+ * MAESTRO consulta los que imparte.
+ */
 class CursoController extends Controller
 {
     private const REGEX_SOLO_LETRAS = 'regex:/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s]+$/u';
@@ -19,11 +23,18 @@ class CursoController extends Controller
         'nombre_curso.regex' => 'El nombre del curso solo debe contener letras.',
     ];
 
+    /**
+     * Recibe el servicio de alcance por rol y el que registra los cambios
+     * en la bitácora (historial de modificaciones).
+     */
     public function __construct(
         private AccesoService $acceso,
         private RegistroModificacionService $modificaciones,
     ) {}
 
+    /**
+     * Muestra los cursos que el rol puede ver, con filtro opcional por estado.
+     */
     public function index(Request $request)
     {
         $usuario = $request->user();
@@ -39,6 +50,9 @@ class CursoController extends Controller
         return view('cursos.index', compact('cursos'));
     }
 
+    /**
+     * Muestra un curso con su casa, maestro y alumnos inscritos.
+     */
     public function show(Request $request, Curso $curso)
     {
         if (! $this->acceso->puedeAccederCurso($request->user(), $curso)) {
@@ -50,6 +64,9 @@ class CursoController extends Controller
         return view('cursos.show', compact('curso'));
     }
 
+    /**
+     * Muestra el formulario vacío con las casas y maestros que el usuario puede elegir.
+     */
     public function create(Request $request)
     {
         [$casas, $maestros] = $this->opcionesFormulario($request->user());
@@ -57,6 +74,10 @@ class CursoController extends Controller
         return view('cursos.form', ['curso' => new Curso, 'casas' => $casas, 'maestros' => $maestros]);
     }
 
+    /**
+     * Crea el curso si la casa es del usuario y el maestro pertenece a esa casa,
+     * y lo anota en la bitácora.
+     */
     public function store(Request $request)
     {
         $data = $this->validarDatos($request);
@@ -76,6 +97,9 @@ class CursoController extends Controller
         return redirect()->route('cursos.index')->with('exito', 'Curso creado correctamente.');
     }
 
+    /**
+     * Muestra el formulario de edición del curso.
+     */
     public function edit(Request $request, Curso $curso)
     {
         if (! $this->acceso->puedeAccederCurso($request->user(), $curso)) {
@@ -87,6 +111,9 @@ class CursoController extends Controller
         return view('cursos.form', ['curso' => $curso, 'casas' => $casas, 'maestros' => $maestros]);
     }
 
+    /**
+     * Guarda los cambios del curso (sin moverlo a una casa ajena) y los anota en la bitácora.
+     */
     public function update(Request $request, Curso $curso)
     {
         if (! $this->acceso->puedeAccederCurso($request->user(), $curso)) {
@@ -106,6 +133,9 @@ class CursoController extends Controller
         return redirect()->route('cursos.index')->with('exito', 'Curso actualizado.');
     }
 
+    /**
+     * Elimina el curso; si tiene inscripciones muestra el error. Lo anota en la bitácora.
+     */
     public function destroy(Request $request, Curso $curso)
     {
         if (! $this->acceso->puedeAccederCurso($request->user(), $curso)) {
@@ -125,6 +155,9 @@ class CursoController extends Controller
         return redirect()->route('cursos.index')->with('exito', 'Curso eliminado.');
     }
 
+    /**
+     * Reglas de validación comunes a alta y edición (el nombre del curso solo admite letras).
+     */
     private function validarDatos(Request $request): array
     {
         return $request->validate([
@@ -144,6 +177,10 @@ class CursoController extends Controller
         ], self::MENSAJES_SOLO_LETRAS);
     }
 
+    /**
+     * Casas y maestros para los selectores del formulario: el DIRECTOR solo ve
+     * los de su casa; el resto ve todos.
+     */
     private function opcionesFormulario($usuario): array
     {
         if ($usuario->rol === 'DIRECTOR') {

@@ -4,6 +4,10 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Casa de cultura (tabla casa_cultura). id_director apunta al director
+ * asignado actualmente.
+ */
 class CasaCultura extends Model
 {
     protected $table = 'casa_cultura';
@@ -24,6 +28,9 @@ class CasaCultura extends Model
         'id_director',
     ];
 
+    /**
+     * Conversión de tipos: fecha_alta se maneja como fecha.
+     */
     protected function casts(): array
     {
         return [
@@ -31,6 +38,9 @@ class CasaCultura extends Model
         ];
     }
 
+    /**
+     * Director asignado a la casa de cultura.
+     */
     public function director()
     {
         return $this->belongsTo(Director::class, 'id_director', 'id_director');

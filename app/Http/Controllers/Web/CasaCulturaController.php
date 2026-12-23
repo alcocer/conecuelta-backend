@@ -10,13 +10,24 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
+/**
+ * Panel web de casas de cultura. El ADMINISTRADOR las crea y elimina; el
+ * DIRECTOR solo puede editar la suya. El logotipo se guarda en el disco privado.
+ */
 class CasaCulturaController extends Controller
 {
+    /**
+     * Recibe el servicio de alcance por rol y el que registra los cambios
+     * en la bitácora (historial de modificaciones).
+     */
     public function __construct(
         private AccesoService $acceso,
         private RegistroModificacionService $modificaciones,
     ) {}
 
+    /**
+     * Muestra la lista de casas de cultura con su director.
+     */
     public function index()
     {
         $casas = CasaCultura::with('director.usuario')->orderBy('nombre')->get();
@@ -24,6 +35,9 @@ class CasaCulturaController extends Controller
         return view('casas.index', compact('casas'));
     }
 
+    /**
+     * Muestra la ficha de una casa de cultura con su director y sus cursos.
+     */
     public function show(CasaCultura $casaCultura)
     {
         $casaCultura->load('director.usuario');
@@ -32,13 +46,20 @@ class CasaCulturaController extends Controller
         return view('casas.show', compact('casaCultura', 'cursos'));
     }
 
+    /**
+     * Muestra el formulario vacío de casa de cultura.
+     */
     public function create()
     {
         return view('casas.form', ['casaCultura' => new CasaCultura]);
     }
 
+    /**
+     * Valida y crea la casa, guarda su logotipo si se subió y lo anota en la bitácora.
+     */
     public function store(Request $request)
     {
+        // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
             'nombre' => 'required|string|max:150',
             'municipio' => 'nullable|string|max:100',
@@ -52,11 +73,13 @@ class CasaCulturaController extends Controller
             'logotipo' => 'nullable|image|max:5120',
         ]);
 
+        // El logotipo se separa de los datos porque se guarda como archivo.
         $logotipo = $data['logotipo'] ?? null;
         unset($data['logotipo']);
 
         $casaCultura = CasaCultura::create($data);
 
+        // Se guarda en el disco privado, en una carpeta con el id de la casa.
         if ($logotipo) {
             $casaCultura->update(['logotipo' => $logotipo->store('casas/'.$casaCultura->id_casa_cultura, 'local')]);
         }
@@ -66,6 +89,9 @@ class CasaCulturaController extends Controller
         return redirect()->route('casas.index')->with('exito', 'Casa de cultura creada correctamente.');
     }
 
+    /**
+     * Muestra el formulario de edición, solo si el usuario puede acceder a esa casa.
+     */
     public function edit(Request $request, CasaCultura $casaCultura)
     {
         if (! $this->acceso->puedeAccederCasa($request->user(), $casaCultura->id_casa_cultura)) {
@@ -75,12 +101,17 @@ class CasaCulturaController extends Controller
         return view('casas.form', compact('casaCultura'));
     }
 
+    /**
+     * Guarda los cambios de la casa, reemplaza el logotipo si se subió otro y lo anota en la bitácora.
+     */
     public function update(Request $request, CasaCultura $casaCultura)
     {
+        // Un director solo puede editar su propia casa.
         if (! $this->acceso->puedeAccederCasa($request->user(), $casaCultura->id_casa_cultura)) {
             abort(403, 'No tiene permisos sobre esta casa de cultura.');
         }
 
+        // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
             'nombre' => 'required|string|max:150',
             'municipio' => 'nullable|string|max:100',
@@ -94,11 +125,13 @@ class CasaCulturaController extends Controller
             'logotipo' => 'nullable|image|max:5120',
         ]);
 
+        // El logotipo se separa de los datos porque se guarda como archivo.
         $logotipo = $data['logotipo'] ?? null;
         unset($data['logotipo']);
 
         $casaCultura->update($data);
 
+        // Si se subió un logotipo nuevo, se borra el anterior y se guarda el nuevo.
         if ($logotipo) {
             if ($casaCultura->logotipo) {
                 Storage::disk('local')->delete($casaCultura->logotipo);
@@ -112,6 +145,9 @@ class CasaCulturaController extends Controller
         return redirect()->route('casas.index')->with('exito', 'Casa de cultura actualizada.');
     }
 
+    /**
+     * Reemplaza solo el logotipo de la casa (borra el anterior del disco).
+     */
     public function subirLogotipo(Request $request, CasaCultura $casaCultura)
     {
         if (! $this->acceso->puedeAccederCasa($request->user(), $casaCultura->id_casa_cultura)) {
@@ -131,6 +167,9 @@ class CasaCulturaController extends Controller
         return back()->with('exito', 'Logotipo actualizado correctamente.');
     }
 
+    /**
+     * Sirve el logotipo de la casa desde el disco privado, o 404 si no tiene.
+     */
     public function logotipo(CasaCultura $casaCultura)
     {
         if (! $casaCultura->logotipo || ! Storage::disk('local')->exists($casaCultura->logotipo)) {
@@ -140,6 +179,10 @@ class CasaCulturaController extends Controller
         return Storage::disk('local')->response($casaCultura->logotipo);
     }
 
+    /**
+     * Elimina la casa de cultura. Si tiene cursos, maestros o director asignado
+     * explica cuál lo impide; si no, la borra y lo anota en la bitácora.
+     */
     public function destroy(Request $request, CasaCultura $casaCultura)
     {
         if ($motivo = $this->motivoNoEliminable($casaCultura)) {
@@ -167,16 +210,19 @@ class CasaCulturaController extends Controller
     {
         $bloqueos = [];
 
+        // Cursos de la casa.
         $cursos = \App\Models\Curso::where('id_casa_cultura', $casaCultura->id_casa_cultura)->count();
         if ($cursos > 0) {
             $bloqueos[] = "tiene {$cursos} curso(s) asociado(s)";
         }
 
+        // Maestros asignados a la casa.
         $maestros = \App\Models\Maestro::where('id_casa_cultura', $casaCultura->id_casa_cultura)->count();
         if ($maestros > 0) {
             $bloqueos[] = "tiene {$maestros} maestro(s) asociado(s)";
         }
 
+        // Director asignado a la casa.
         $director = \App\Models\Director::where('id_casa_cultura', $casaCultura->id_casa_cultura)->first();
         if ($director) {
             $director->loadMissing('usuario');
@@ -184,6 +230,7 @@ class CasaCulturaController extends Controller
             $bloqueos[] = "tiene al director {$nombreDirector} asignado";
         }
 
+        // Sin bloqueos, la casa se puede eliminar.
         if (empty($bloqueos)) {
             return null;
         }

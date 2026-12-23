@@ -11,6 +11,10 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 
+/**
+ * Inicio y cierre de sesión del panel web, con límite de intentos fallidos
+ * por usuario+IP y por IP.
+ */
 class LoginController extends Controller
 {
     /**
@@ -27,6 +31,9 @@ class LoginController extends Controller
 
     private const SEGUNDOS_IP = 600;
 
+    /**
+     * Muestra el formulario de login, o manda al tablero si ya hay sesión iniciada.
+     */
     public function mostrar()
     {
         if (Auth::check()) {
@@ -36,16 +43,27 @@ class LoginController extends Controller
         return view('auth.login');
     }
 
+    /**
+     * Valida las credenciales (login o correo). Si hay bloqueo por intentos
+     * muestra los segundos que faltan; si son incorrectas suma un intento y dice
+     * cuántos quedan; rechaza usuarios inactivos y directores con cargo vencido.
+     * Si todo es correcto reinicia el contador del usuario, inicia sesión y
+     * regenera la sesión.
+     */
     public function login(Request $request)
     {
+        // Revisa que vengan el login y la contraseña.
         $credenciales = $request->validate([
             'login' => 'required|string',
             'contrasena' => 'required|string',
         ]);
 
+        // Contadores de intentos fallidos: uno por usuario+IP y otro solo por IP
+        // (para frenar a quien prueba muchos usuarios desde la misma IP).
         $claveUsuario = 'login:'.Str::lower($credenciales['login']).'|'.$request->ip();
         $claveIp = 'login-ip:'.$request->ip();
 
+        // Si alguno de los dos contadores llegó al límite, se rechaza sin revisar la contraseña.
         $segundos = $this->segundosDeBloqueo($claveUsuario, $claveIp);
         if ($segundos > 0) {
             return back()->withErrors([
@@ -53,10 +71,12 @@ class LoginController extends Controller
             ])->onlyInput('login');
         }
 
+        // Se puede iniciar sesión con el nombre de usuario o con el correo.
         $usuario = Usuario::where('usuario_login', $credenciales['login'])
             ->orWhere('correo_electronico', $credenciales['login'])
             ->first();
 
+        // Credenciales incorrectas: suma un intento fallido y avisa cuántos quedan.
         if (! $usuario || ! Hash::check($credenciales['contrasena'], $usuario->contrasena)) {
             RateLimiter::hit($claveUsuario, self::SEGUNDOS_USUARIO);
             RateLimiter::hit($claveIp, self::SEGUNDOS_IP);
@@ -66,22 +86,29 @@ class LoginController extends Controller
             ])->onlyInput('login');
         }
 
+        // Un usuario inactivo no puede iniciar sesión.
         if ($usuario->estado !== 'ACTIVO') {
             return back()->withErrors(['login' => 'Este usuario se encuentra inactivo.'])->onlyInput('login');
         }
 
+        // Un director cuyo cargo ya terminó tampoco puede iniciar sesión.
         if ($usuario->rol === 'DIRECTOR' && $usuario->director?->cargoVencido()) {
             return back()->withErrors(['login' => VerificarUsuarioActivo::MENSAJE_CARGO_VENCIDO])->onlyInput('login');
         }
 
+        // Inicio de sesión correcto: se reinicia el contador de ese usuario.
         RateLimiter::clear($claveUsuario);
 
+        // Inicia la sesión y genera un id de sesión nuevo (evita la fijación de sesión).
         Auth::login($usuario, $request->boolean('recordar'));
         $request->session()->regenerate();
 
         return redirect()->intended(route('dashboard'));
     }
 
+    /**
+     * Cierra la sesión, la invalida, regenera el token CSRF y regresa al login.
+     */
     public function logout(Request $request)
     {
         Auth::logout();

@@ -5,6 +5,11 @@ namespace App\Models;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Laravel\Sanctum\HasApiTokens;
 
+/**
+ * Usuario del sistema y modelo de autenticación (tabla usuario). Guarda los
+ * datos comunes y el rol; los datos propios de cada rol están en su tabla
+ * (administrador, director, maestro o alumno) con el mismo id.
+ */
 class Usuario extends Authenticatable
 {
     use HasApiTokens;
@@ -35,6 +40,9 @@ class Usuario extends Authenticatable
         'contrasena',
     ];
 
+    /**
+     * Conversión de tipos: fechas y contraseña cifrada automáticamente al asignarla (hashed).
+     */
     protected function casts(): array
     {
         return [
@@ -44,6 +52,10 @@ class Usuario extends Authenticatable
         ];
     }
 
+    /**
+     * Indica a Laravel que la contraseña está en la columna 'contrasena'
+     * (y no en 'password').
+     */
     public function getAuthPassword(): string
     {
         return $this->contrasena;
@@ -58,26 +70,41 @@ class Usuario extends Authenticatable
         return trim(($this->apellido_paterno ?? '').' '.($this->apellido_materno ?? ''));
     }
 
+    /**
+     * Perfil de administrador, si el usuario tiene ese rol.
+     */
     public function administrador()
     {
         return $this->hasOne(Administrador::class, 'id_administrador', 'id_usuario');
     }
 
+    /**
+     * Perfil de director, si el usuario tiene ese rol.
+     */
     public function director()
     {
         return $this->hasOne(Director::class, 'id_director', 'id_usuario');
     }
 
+    /**
+     * Perfil de maestro, si el usuario tiene ese rol.
+     */
     public function maestro()
     {
         return $this->hasOne(Maestro::class, 'id_maestro', 'id_usuario');
     }
 
+    /**
+     * Perfil de alumno, si el usuario tiene ese rol.
+     */
     public function alumno()
     {
         return $this->hasOne(Alumno::class, 'id_alumno', 'id_usuario');
     }
 
+    /**
+     * Devuelve el perfil que corresponde al rol del usuario, o null si no tiene uno válido.
+     */
     public function perfilRol()
     {
         return match ($this->rol) {

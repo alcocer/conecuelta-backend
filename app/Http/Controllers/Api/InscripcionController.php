@@ -14,8 +14,15 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
+/**
+ * API JSON de inscripciones de alumnos a cursos. Genera el folio y permite
+ * descargar el comprobante en PDF.
+ */
 class InscripcionController extends Controller
 {
+    /**
+     * Recibe el servicio que decide qué registros puede ver cada rol.
+     */
     public function __construct(private AccesoService $acceso) {}
 
     /**
@@ -36,6 +43,9 @@ class InscripcionController extends Controller
         return false;
     }
 
+    /**
+     * Lista las inscripciones visibles para el rol; filtros opcionales por id_alumno, id_curso y estado.
+     */
     public function index(Request $request)
     {
         $query = Inscripcion::with(['alumno.usuario', 'curso.casaCultura']);
@@ -56,6 +66,9 @@ class InscripcionController extends Controller
         return $query->get();
     }
 
+    /**
+     * Devuelve una inscripción con alumno, curso, pagos, asistencias y constancia.
+     */
     public function show(Request $request, Inscripcion $inscripcion)
     {
         if (! $this->acceso->puedeAccederInscripcion($request->user(), $inscripcion)) {
@@ -65,8 +78,15 @@ class InscripcionController extends Controller
         return $inscripcion->load(['alumno.usuario', 'curso.casaCultura', 'pagos', 'asistencias', 'constancia']);
     }
 
+    /**
+     * Inscribe a un alumno en un curso: calcula su edad al inscribirse, pone
+     * valores por defecto y, en una transacción, crea la inscripción con un folio
+     * temporal y lo reemplaza por FOLIO-<año>-<id>. Responde 409 si el alumno ya
+     * estaba inscrito en ese curso.
+     */
     public function store(Request $request)
     {
+        // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
             'id_alumno' => 'required|exists:alumno,id_alumno',
             'id_curso' => 'required|exists:curso,id_curso',
@@ -80,18 +100,24 @@ class InscripcionController extends Controller
         $alumno = Alumno::with('usuario')->findOrFail($data['id_alumno']);
         $curso = Curso::findOrFail($data['id_curso']);
 
+        // Solo puede inscribir quien administra el curso (nunca un alumno).
         if (! $this->acceso->puedeAccederCurso($request->user(), $curso) || $request->user()->rol === 'ALUMNO') {
             return response()->json(['message' => 'No puede inscribir alumnos en un curso que no administra.'], 403);
         }
 
+        // Se guarda la edad que tenía el alumno al momento de inscribirse.
         if ($alumno->usuario && $alumno->usuario->fecha_nacimiento) {
             $data['edad_al_inscribirse'] = $alumno->usuario->fecha_nacimiento->age;
         }
 
+        // Valores por defecto si no se enviaron.
         $data['monto_pagado'] = $data['monto_pagado'] ?? 0;
         $data['estado'] = $data['estado'] ?? 'ACTIVA';
         $data['situacion_pago'] = $data['situacion_pago'] ?? 'PAGO_COMPLETO';
 
+        // El folio definitivo usa el id de la inscripción, así que primero se guarda
+        // con un folio temporal y luego se reemplaza. El error 1062 (duplicado)
+        // indica que el alumno ya estaba inscrito en ese curso.
         try {
             $inscripcion = DB::transaction(function () use ($data, $curso) {
                 $inscripcion = Inscripcion::create($data + ['numero_folio' => 'TEMP-'.Str::random(12)]);
@@ -112,6 +138,9 @@ class InscripcionController extends Controller
         return response()->json($inscripcion->load(['alumno.usuario', 'curso']), 201);
     }
 
+    /**
+     * Actualiza el estado, la situación de pago u otros datos de una inscripción.
+     */
     public function update(Request $request, Inscripcion $inscripcion)
     {
         if (! $this->acceso->puedeAccederInscripcion($request->user(), $inscripcion)) {
@@ -129,6 +158,9 @@ class InscripcionController extends Controller
         return $inscripcion->load(['alumno.usuario', 'curso']);
     }
 
+    /**
+     * Elimina una inscripción (sus asistencias se borran en cascada); responde 409\nsi tiene pagos o constancia.
+     */
     public function destroy(Request $request, Inscripcion $inscripcion)
     {
         if (! $this->acceso->puedeAccederInscripcion($request->user(), $inscripcion)) {
@@ -146,6 +178,9 @@ class InscripcionController extends Controller
         return response()->json(['message' => 'Inscripción eliminada']);
     }
 
+    /**
+     * Genera y muestra en el navegador el comprobante de inscripción en PDF (tamaño carta).
+     */
     public function comprobante(Request $request, Inscripcion $inscripcion)
     {
         $inscripcion->load(['alumno.usuario', 'curso.casaCultura', 'curso.maestro.usuario']);

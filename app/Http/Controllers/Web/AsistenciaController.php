@@ -11,18 +11,31 @@ use App\Services\AccesoService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 
+/**
+ * Panel web de asistencia: consultar, pasar lista por fecha e imprimir la lista en PDF.
+ */
 class AsistenciaController extends Controller
 {
+    /**
+     * Recibe el servicio que decide qué registros puede ver cada rol.
+     */
     public function __construct(private AccesoService $acceso) {}
 
+    /**
+     * Muestra los cursos que el rol puede ver (filtro opcional por maestro) y,
+     * si se elige un curso, su historial de asistencia de la fecha más reciente
+     * a la más antigua.
+     */
     public function index(Request $request)
     {
         $usuario = $request->user();
+        // Cursos que el usuario puede ver, para el selector.
         $cursosQuery = Curso::with(['maestro.usuario', 'casaCultura']);
         $cursos = $this->acceso->filtrarCursosPorRol($cursosQuery, $usuario)->get();
 
         $maestroFiltro = null;
 
+        // Filtro opcional por maestro.
         if ($request->filled('id_maestro')) {
             $maestroFiltro = Maestro::with('usuario')->findOrFail($request->integer('id_maestro'));
             $cursos = $cursos->where('id_maestro', $maestroFiltro->id_maestro)->values();
@@ -31,6 +44,7 @@ class AsistenciaController extends Controller
         $registros = collect();
         $cursoSeleccionado = null;
 
+        // Historial de asistencia del curso elegido, si el usuario tiene acceso a él.
         if ($request->filled('id_curso')) {
             $cursoSeleccionado = Curso::findOrFail($request->integer('id_curso'));
 
@@ -47,17 +61,25 @@ class AsistenciaController extends Controller
         return view('asistencia.index', compact('cursos', 'registros', 'cursoSeleccionado', 'maestroFiltro'));
     }
 
+    /**
+     * Pantalla para pasar lista: con el curso y la fecha elegidos muestra los
+     * alumnos con inscripción activa y marca los que ya tenían asistencia
+     * guardada ese día.
+     */
     public function tomar(Request $request)
     {
         $usuario = $request->user();
+        // Solo los cursos activos que el usuario puede ver.
         $cursosQuery = Curso::where('estado', 'ACTIVO');
         $cursos = $this->acceso->filtrarCursosPorRol($cursosQuery, $usuario)->get();
 
         $curso = null;
         $inscripciones = collect();
+        // Si no se elige fecha, se usa la de hoy.
         $fecha = $request->input('fecha', now()->toDateString());
         $asistenciasPrevias = collect();
 
+        // Con un curso elegido se cargan sus alumnos activos.
         if ($request->filled('id_curso')) {
             $curso = Curso::findOrFail($request->integer('id_curso'));
 
@@ -70,6 +92,7 @@ class AsistenciaController extends Controller
                 ->where('estado', 'ACTIVA')
                 ->get();
 
+            // Asistencia ya guardada ese día, para mostrar las casillas marcadas.
             $asistenciasPrevias = Asistencia::whereIn('id_inscripcion', $inscripciones->pluck('id_inscripcion'))
                 ->where('fecha_clase', $fecha)
                 ->get()
@@ -79,8 +102,13 @@ class AsistenciaController extends Controller
         return view('asistencia.tomar', compact('cursos', 'curso', 'inscripciones', 'fecha', 'asistenciasPrevias'));
     }
 
+    /**
+     * Guarda la lista: por cada inscripción crea o actualiza el registro de esa
+     * fecha como presente o ausente, y regresa a la misma pantalla.
+     */
     public function guardar(Request $request)
     {
+        // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
             'id_curso' => 'required|exists:curso,id_curso',
             'fecha_clase' => 'required|date',
@@ -92,12 +120,15 @@ class AsistenciaController extends Controller
 
         $curso = Curso::findOrFail($data['id_curso']);
 
+        // Solo se guarda la lista de un curso al que se tiene acceso.
         if (! $this->acceso->puedeAccederCurso($request->user(), $curso)) {
             abort(403, 'No tiene permisos sobre este curso.');
         }
 
+        // Ids de las inscripciones marcadas como presentes.
         $presentes = collect($data['presentes'] ?? [])->map(fn ($v) => (int) $v)->all();
 
+        // Cada alumno de la lista queda como presente o ausente en esa fecha (crea o actualiza).
         foreach ($data['inscripciones'] as $idInscripcion) {
             $idInscripcion = (int) $idInscripcion;
 

@@ -4,6 +4,9 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Pago hecho para una inscripción (tabla pago).
+ */
 class Pago extends Model
 {
     protected $table = 'pago';
@@ -19,11 +22,17 @@ class Pago extends Model
         'id_usuario_recibio',
     ];
 
+    /**
+     * Inscripción a la que se aplica el pago.
+     */
     public function inscripcion()
     {
         return $this->belongsTo(Inscripcion::class, 'id_inscripcion', 'id_inscripcion');
     }
 
+    /**
+     * Usuario que recibió y registró el pago.
+     */
     public function usuarioRecibio()
     {
         return $this->belongsTo(Usuario::class, 'id_usuario_recibio', 'id_usuario');

@@ -7,6 +7,10 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
+/**
+ * Perfil de rol DIRECTOR (tabla director): casa que dirige y fechas del
+ * cargo. Su PK es el mismo id_usuario de la tabla usuario.
+ */
 class Director extends Model
 {
     use SincronizaNombreConUsuario;
@@ -27,6 +31,9 @@ class Director extends Model
         'numero_nombramiento',
     ];
 
+    /**
+     * Usuario al que pertenece este perfil (mismo id).
+     */
     public function usuario()
     {
         return $this->belongsTo(Usuario::class, 'id_director', 'id_usuario');
@@ -52,6 +59,9 @@ class Director extends Model
             ->where(fn ($q) => $q->whereNull('fecha_fin_cargo')->orWhereDate('fecha_fin_cargo', '>=', today()));
     }
 
+    /**
+     * Casa de cultura que dirige.
+     */
     public function casaCultura()
     {
         return $this->belongsTo(CasaCultura::class, 'id_casa_cultura', 'id_casa_cultura');

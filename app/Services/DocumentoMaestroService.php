@@ -22,6 +22,9 @@ class DocumentoMaestroService
         'carta_compromiso_2',
     ];
 
+    /**
+     * Reglas de validación de cada documento del maestro: opcional, PDF, JPG o PNG, máximo 5 MB.
+     */
     public function reglasValidacion(): array
     {
         $reglas = [];
@@ -71,6 +74,9 @@ class DocumentoMaestroService
         return $rutas;
     }
 
+    /**
+     * Borra del disco privado todos los documentos del maestro (los campos de CAMPOS).
+     */
     public function eliminarTodos(Maestro $maestro): void
     {
         foreach (self::CAMPOS as $campo) {

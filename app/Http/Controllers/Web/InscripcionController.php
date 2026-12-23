@@ -15,8 +15,16 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
+/**
+ * Panel web de inscripciones de alumnos a cursos, con folio y comprobante
+ * en PDF.
+ */
 class InscripcionController extends Controller
 {
+    /**
+     * Recibe el servicio de alcance por rol y el que registra los cambios
+     * en la bitácora (historial de modificaciones).
+     */
     public function __construct(
         private AccesoService $acceso,
         private RegistroModificacionService $modificaciones,
@@ -40,6 +48,9 @@ class InscripcionController extends Controller
         return false;
     }
 
+    /**
+     * Muestra las inscripciones que el rol puede ver, con filtro opcional por estado.
+     */
     public function index(Request $request)
     {
         $usuario = $request->user();
@@ -55,6 +66,9 @@ class InscripcionController extends Controller
         return view('inscripciones.index', compact('inscripciones'));
     }
 
+    /**
+     * Muestra una inscripción con sus pagos y asistencia, e indica si se puede ver el comprobante.
+     */
     public function show(Request $request, Inscripcion $inscripcion)
     {
         if (! $this->acceso->puedeAccederInscripcion($request->user(), $inscripcion)) {
@@ -67,6 +81,9 @@ class InscripcionController extends Controller
         return view('inscripciones.show', compact('inscripcion', 'puedeVerComprobante'));
     }
 
+    /**
+     * Genera y muestra el comprobante de inscripción en PDF (solo ADMINISTRADOR y el director de la casa).
+     */
     public function comprobante(Request $request, Inscripcion $inscripcion)
     {
         $inscripcion->load(['alumno.usuario', 'curso.casaCultura', 'curso.maestro.usuario']);
@@ -82,6 +99,9 @@ class InscripcionController extends Controller
         return $pdf->stream($nombreArchivo);
     }
 
+    /**
+     * Muestra el formulario con los cursos activos que el usuario puede usar y los alumnos.
+     */
     public function create(Request $request)
     {
         $usuario = $request->user();
@@ -92,8 +112,14 @@ class InscripcionController extends Controller
         return view('inscripciones.form', compact('cursos', 'alumnos'));
     }
 
+    /**
+     * Inscribe al alumno: calcula su edad, crea la inscripción y su folio
+     * FOLIO-<año>-<id> en una transacción, y lo anota en la bitácora. Si ya estaba
+     * inscrito en ese curso muestra el error.
+     */
     public function store(Request $request)
     {
+        // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
             'id_alumno' => 'required|exists:alumno,id_alumno',
             'id_curso' => 'required|exists:curso,id_curso',
@@ -105,17 +131,23 @@ class InscripcionController extends Controller
         $alumno = Alumno::with('usuario')->findOrFail($data['id_alumno']);
         $curso = Curso::findOrFail($data['id_curso']);
 
+        // Solo puede inscribir quien administra el curso (nunca un alumno).
         if (! $this->acceso->puedeAccederCurso($request->user(), $curso) || $request->user()->rol === 'ALUMNO') {
             abort(403, 'No puede inscribir alumnos en un curso que no administra.');
         }
 
+        // Se guarda la edad que tenía el alumno al momento de inscribirse.
         if ($alumno->usuario && $alumno->usuario->fecha_nacimiento) {
             $data['edad_al_inscribirse'] = $alumno->usuario->fecha_nacimiento->age;
         }
 
+        // Una inscripción nueva empieza activa y sin pagos.
         $data['monto_pagado'] = 0;
         $data['estado'] = 'ACTIVA';
 
+        // El folio definitivo usa el id de la inscripción, así que primero se guarda
+        // con un folio temporal y luego se reemplaza. El error 1062 (duplicado)
+        // indica que el alumno ya estaba inscrito en ese curso.
         try {
             $inscripcion = DB::transaction(function () use ($data) {
                 $inscripcion = Inscripcion::create($data + ['numero_folio' => 'TEMP-'.Str::random(12)]);
@@ -136,6 +168,9 @@ class InscripcionController extends Controller
         return redirect()->route('inscripciones.show', $inscripcion)->with('exito', 'Inscripción registrada. Folio: '.$inscripcion->numero_folio);
     }
 
+    /**
+     * Actualiza el estado o la situación de pago de la inscripción y lo anota en la bitácora.
+     */
     public function update(Request $request, Inscripcion $inscripcion)
     {
         if (! $this->acceso->puedeAccederInscripcion($request->user(), $inscripcion)) {
@@ -154,6 +189,9 @@ class InscripcionController extends Controller
         return back()->with('exito', 'Estado de la inscripción actualizado.');
     }
 
+    /**
+     * Elimina la inscripción; si tiene registros asociados muestra el error. Lo anota en la bitácora.
+     */
     public function destroy(Request $request, Inscripcion $inscripcion)
     {
         if (! $this->acceso->puedeAccederInscripcion($request->user(), $inscripcion)) {

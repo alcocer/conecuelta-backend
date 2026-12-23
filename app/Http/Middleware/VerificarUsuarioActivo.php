@@ -21,6 +21,11 @@ class VerificarUsuarioActivo
 
     public const MENSAJE_CARGO_VENCIDO = 'El cargo de este director ya terminó; no puede acceder al sistema.';
 
+    /**
+     * Deja pasar la petición si el usuario sigue activo. Si no, borra todos sus
+     * tokens de Sanctum y cierra su sesión web; responde 401 en la API o
+     * regresa al login con el motivo en el panel web.
+     */
     public function handle(Request $request, Closure $next): Response
     {
         $usuario = $request->user();

@@ -7,18 +7,30 @@ use App\Models\Tutor;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 
+/**
+ * API JSON de tutores (padre, madre o responsable) de los alumnos.
+ */
 class TutorController extends Controller
 {
+    /**
+     * Lista los tutores ordenados por nombre, con el número de alumnos a su cargo.
+     */
     public function index()
     {
         return Tutor::withCount('alumnos')->orderBy('nombre')->get();
     }
 
+    /**
+     * Devuelve un tutor con el número de alumnos a su cargo.
+     */
     public function show(Tutor $tutor)
     {
         return $tutor->loadCount('alumnos');
     }
 
+    /**
+     * Valida y crea un tutor. Responde 201.
+     */
     public function store(Request $request)
     {
         $data = $this->validarDatos($request);
@@ -28,6 +40,9 @@ class TutorController extends Controller
         return response()->json($tutor, 201);
     }
 
+    /**
+     * Valida y actualiza un tutor.
+     */
     public function update(Request $request, Tutor $tutor)
     {
         $data = $this->validarDatos($request, $tutor);
@@ -37,6 +52,9 @@ class TutorController extends Controller
         return $tutor;
     }
 
+    /**
+     * Elimina un tutor; responde 409 si todavía tiene alumnos asociados.
+     */
     public function destroy(Tutor $tutor)
     {
         try {
@@ -50,6 +68,11 @@ class TutorController extends Controller
         return response()->json(['message' => 'Tutor eliminado']);
     }
 
+    /**
+     * Reglas de validación comunes a alta y edición. La CURP debe ser única
+     * (ignorando al propio tutor al editar) y el apellido materno vacío se guarda
+     * como 'SIN APELLIDO'.
+     */
     private function validarDatos(Request $request, ?Tutor $tutor = null): array
     {
         $data = $request->validate([

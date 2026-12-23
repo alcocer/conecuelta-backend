@@ -11,13 +11,25 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * API JSON de alumnos. El DIRECTOR ve los alumnos de su casa (y los recién
+ * registrados sin inscripción), el MAESTRO los de sus cursos.
+ * Los alumnos no inician sesión: su login y contraseña se generan al azar.
+ */
 class AlumnoController extends Controller
 {
+    /**
+     * Recibe por inyección de dependencias los servicios que usa el controlador.
+     */
     public function __construct(
         private AccesoService $acceso,
         private CredencialesService $credenciales,
     ) {}
 
+    /**
+     * Lista los alumnos con su usuario y tutor, acotados según el rol de quien
+     * consulta.
+     */
     public function index(Request $request)
     {
         $usuario = $request->user();
@@ -39,6 +51,9 @@ class AlumnoController extends Controller
         return $query->get();
     }
 
+    /**
+     * Devuelve un alumno con sus datos de usuario y su tutor, si quien consulta tiene acceso.
+     */
     public function show(Request $request, Alumno $alumno)
     {
         if (! $this->puedeVerAlumno($request->user(), $alumno)) {
@@ -48,6 +63,11 @@ class AlumnoController extends Controller
         return $alumno->load(['usuario', 'tutor']);
     }
 
+    /**
+     * Indica si el usuario puede ver al alumno: ADMINISTRADOR siempre; DIRECTOR si
+     * el alumno tiene alguna inscripción en su casa; MAESTRO si está en alguno de
+     * sus cursos.
+     */
     private function puedeVerAlumno(Usuario $usuario, Alumno $alumno): bool
     {
         if (in_array($usuario->rol, ['ADMINISTRADOR'], true)) {
@@ -84,6 +104,10 @@ class AlumnoController extends Controller
         return false;
     }
 
+    /**
+     * Valida los datos y crea en una transacción el Usuario (rol ALUMNO, con login
+     * y contraseña aleatorios) y la fila de alumno con el mismo id. Responde 201.
+     */
     public function store(Request $request)
     {
         $data = $request->validate([
@@ -147,12 +171,17 @@ class AlumnoController extends Controller
         return response()->json($alumno->load(['usuario', 'tutor']), 201);
     }
 
+    /**
+     * Actualiza los datos del usuario y del alumno si quien edita puede gestionarlo.
+     */
     public function update(Request $request, Alumno $alumno)
     {
+        // Solo quien puede gestionar al alumno lo puede editar.
         if (! $this->puedeGestionarAlumno($request->user(), $alumno)) {
             return response()->json(['message' => 'No tiene permisos sobre este alumno.'], 403);
         }
 
+        // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
             'nombre' => 'sometimes|string|max:100',
             'apellido_paterno' => 'sometimes|string|max:100',
@@ -175,10 +204,12 @@ class AlumnoController extends Controller
             'id_tutor' => 'sometimes|exists:tutor,id_tutor',
         ]);
 
+        // Si el apellido materno llega vacío se guarda 'SIN APELLIDO' (la columna es NOT NULL).
         if (array_key_exists('apellido_materno', $data)) {
             $data['apellido_materno'] = $data['apellido_materno'] ?: 'SIN APELLIDO';
         }
 
+        // Se actualizan en una transacción la tabla usuario y la tabla alumno.
         DB::transaction(function () use ($data, $alumno) {
             $alumno->usuario->update(array_intersect_key($data, array_flip([
                 'nombre', 'apellido_paterno', 'apellido_materno', 'direccion', 'telefono', 'correo_electronico', 'estado',
@@ -194,6 +225,10 @@ class AlumnoController extends Controller
         return $alumno->load(['usuario', 'tutor']);
     }
 
+    /**
+     * Elimina al alumno borrando su usuario (cascada a la fila de alumno).
+     * Responde 409 si tiene registros asociados que lo impiden.
+     */
     public function destroy(Request $request, Alumno $alumno)
     {
         if (! $this->puedeGestionarAlumno($request->user(), $alumno)) {

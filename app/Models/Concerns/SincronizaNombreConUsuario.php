@@ -11,6 +11,11 @@ namespace App\Models\Concerns;
  */
 trait SincronizaNombreConUsuario
 {
+    /**
+     * Laravel llama a este método al iniciar el modelo (convención boot<NombreDelTrait>).
+     * Registra el evento "saving", que antes de cada guardado copia el nombre y
+     * los apellidos desde el usuario relacionado.
+     */
     protected static function bootSincronizaNombreConUsuario(): void
     {
         static::saving(function ($modelo) {

@@ -12,13 +12,23 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
+/**
+ * Panel web de constancias (reconocimientos) emitidas al terminar un curso.
+ */
 class ConstanciaController extends Controller
 {
+    /**
+     * Recibe el servicio de alcance por rol y el que registra los cambios
+     * en la bitácora (historial de modificaciones).
+     */
     public function __construct(
         private AccesoService $acceso,
         private RegistroModificacionService $modificaciones,
     ) {}
 
+    /**
+     * Muestra las constancias que el rol puede ver, de la más reciente a la más antigua.
+     */
     public function index(Request $request)
     {
         $usuario = $request->user();
@@ -35,6 +45,9 @@ class ConstanciaController extends Controller
         return view('constancias.index', compact('constancias'));
     }
 
+    /**
+     * Muestra una constancia, solo a quien tiene acceso a su inscripción.
+     */
     public function show(Request $request, Constancia $constancia)
     {
         if (! $this->acceso->puedeAccederInscripcion($request->user(), $constancia->inscripcion)) {
@@ -46,6 +59,9 @@ class ConstanciaController extends Controller
         return view('constancias.show', compact('constancia'));
     }
 
+    /**
+     * Muestra el formulario con las inscripciones visibles que todavía no tienen constancia.
+     */
     public function create(Request $request)
     {
         $usuario = $request->user();
@@ -56,8 +72,14 @@ class ConstanciaController extends Controller
         return view('constancias.form', compact('inscripciones', 'seleccionada'));
     }
 
+    /**
+     * Emite la constancia: genera el código de verificación, guarda quién la firma,
+     * calcula el porcentaje de asistencia y lo anota en la bitácora. Si la
+     * inscripción ya tenía constancia muestra el error.
+     */
     public function store(Request $request)
     {
+        // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
             'id_inscripcion' => 'required|exists:inscripcion,id_inscripcion',
             'fecha_emision' => 'required|date',
@@ -65,17 +87,21 @@ class ConstanciaController extends Controller
 
         $inscripcion = Inscripcion::with('curso')->findOrFail($data['id_inscripcion']);
 
+        // Solo se emiten constancias de inscripciones a las que se tiene acceso.
         if (! $this->acceso->puedeAccederInscripcion($request->user(), $inscripcion)) {
             abort(403, 'No tiene permisos sobre esta inscripción.');
         }
 
+        // Código único con el que cualquiera puede verificar la constancia.
         $data['codigo_verificacion'] = 'CONST-'.date('Y').'-'.Str::upper(Str::random(8));
         $data['firmado_por'] = $request->user()->id_usuario;
 
+        // Porcentaje de asistencia: clases con presente entre el total de clases registradas.
         $total = Asistencia::where('id_inscripcion', $data['id_inscripcion'])->count();
         $presentes = Asistencia::where('id_inscripcion', $data['id_inscripcion'])->where('presente', true)->count();
         $data['porcentaje_asistencia'] = $total > 0 ? round($presentes * 100 / $total, 2) : null;
 
+        // El error 1062 (clave duplicada) indica que la inscripción ya tenía constancia.
         try {
             $constancia = Constancia::create($data);
         } catch (QueryException $e) {
@@ -92,6 +118,9 @@ class ConstanciaController extends Controller
         return redirect()->route('constancias.show', $constancia)->with('exito', 'Reconocimiento emitido correctamente.');
     }
 
+    /**
+     * Elimina una constancia y lo anota en la bitácora.
+     */
     public function destroy(Request $request, Constancia $constancia)
     {
         if (! $this->acceso->puedeAccederInscripcion($request->user(), $constancia->inscripcion)) {

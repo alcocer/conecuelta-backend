@@ -1,5 +1,16 @@
 <?php
 
+/*
+ * Rutas del panel web (vistas Blade con sesión).
+ *
+ * - Las rutas públicas son solo las de inicio de sesión.
+ * - Las demás exigen sesión iniciada ('auth') y un usuario que siga activo
+ *   ('activo'). Cada sección limita además los roles con 'role:...' y se
+ *   puede ocultar temporalmente con 'oculto:<seccion>' (config/visibilidad.php).
+ * - El alcance por registro (qué casa, curso o alumno ve cada quien) lo revisa
+ *   cada controlador con AccesoService.
+ */
+
 use App\Http\Controllers\Web\AdministradorController;
 use App\Http\Controllers\Web\AlumnoController;
 use App\Http\Controllers\Web\AsistenciaController;

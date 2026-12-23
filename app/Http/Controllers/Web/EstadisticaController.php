@@ -8,10 +8,22 @@ use App\Services\AccesoService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Reporte web de estadísticas a partir de las vistas y procedimientos de
+ * conecuelta_estadisticas.sql (ADMINISTRADOR y DIRECTOR).
+ */
 class EstadisticaController extends Controller
 {
+    /**
+     * Recibe el servicio que decide qué registros puede ver cada rol.
+     */
     public function __construct(private AccesoService $acceso) {}
 
+    /**
+     * Arma el reporte: el ADMINISTRADOR ve el general o filtra una casa; el
+     * DIRECTOR siempre ve solo la suya. Incluye recaudación, cursos por casa y
+     * los 5 cursos con más inscritos.
+     */
     public function index(Request $request)
     {
         $usuario = $request->user();

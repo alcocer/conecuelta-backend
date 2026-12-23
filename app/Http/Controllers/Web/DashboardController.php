@@ -10,16 +10,28 @@ use App\Services\AccesoService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Página de inicio del panel con indicadores según el rol del usuario.
+ */
 class DashboardController extends Controller
 {
+    /**
+     * Recibe el servicio que decide qué registros puede ver cada rol.
+     */
     public function __construct(private AccesoService $acceso) {}
 
+    /**
+     * Calcula las tarjetas de indicadores: el ADMINISTRADOR ve totales del
+     * sistema; el DIRECTOR los de su casa; el MAESTRO los de sus cursos y el
+     * ALUMNO los de sus inscripciones.
+     */
     public function index(Request $request)
     {
         $usuario = $request->user();
         $rol = $usuario->rol;
         $stats = [];
 
+        // Administrador: totales de todo el sistema.
         if ($rol === 'ADMINISTRADOR') {
             $stats = [
                 ['etiqueta' => 'Casas de cultura', 'valor' => \App\Models\CasaCultura::count()],
@@ -30,6 +42,7 @@ class DashboardController extends Controller
                 ['etiqueta' => 'Total recaudado', 'valor' => '$'.number_format(DB::table('pago')->sum('monto'), 2).' MXN'],
             ];
         } elseif ($rol === 'DIRECTOR') {
+            // Director: indicadores solo de su casa.
             $idCasa = $this->acceso->casaDelDirector($usuario);
             $cursosQuery = Curso::where('id_casa_cultura', $idCasa);
             $stats = [
@@ -43,6 +56,7 @@ class DashboardController extends Controller
                 ).' MXN'],
             ];
         } elseif ($rol === 'MAESTRO') {
+            // Maestro: indicadores de los cursos que imparte.
             $misCursos = Curso::where('id_maestro', $usuario->id_usuario);
             $stats = [
                 ['etiqueta' => 'Mis cursos', 'valor' => (clone $misCursos)->count()],
@@ -50,6 +64,7 @@ class DashboardController extends Controller
                 ['etiqueta' => 'Alumnos inscritos', 'valor' => Inscripcion::whereHas('curso', fn ($q) => $q->where('id_maestro', $usuario->id_usuario))->distinct('id_alumno')->count('id_alumno')],
             ];
         } elseif ($rol === 'ALUMNO') {
+            // Alumno: indicadores de sus propias inscripciones.
             $misInscripciones = Inscripcion::where('id_alumno', $usuario->id_usuario);
             $stats = [
                 ['etiqueta' => 'Mis inscripciones', 'valor' => (clone $misInscripciones)->count()],

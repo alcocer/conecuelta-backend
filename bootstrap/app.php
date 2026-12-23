@@ -1,5 +1,10 @@
 <?php
 
+/*
+ * Arranque de la aplicación: archivos de rutas, middleware (alias, proxies de
+ * confianza, redirección de invitados) y manejo de errores de la API.
+ */
+
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -12,6 +17,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Nombres cortos de los middleware propios para usarlos en las rutas:
+        // role:ROL1,ROL2 (EnsureRole), oculto:<seccion> (OcultarSeccion) y
+        // activo (VerificarUsuarioActivo).
         $middleware->alias([
             'role' => \App\Http\Middleware\EnsureRole::class,
             'oculto' => \App\Http\Middleware\OcultarSeccion::class,

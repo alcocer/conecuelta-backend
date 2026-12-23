@@ -10,6 +10,9 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
+/**
+ * Panel web de tutores (padre, madre o responsable) de los alumnos.
+ */
 class TutorController extends Controller
 {
     private const REGEX_SOLO_LETRAS = 'regex:/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s]+$/u';
@@ -20,8 +23,14 @@ class TutorController extends Controller
         'apellido_materno.regex' => 'El apellido materno solo debe contener letras.',
     ];
 
+    /**
+     * Recibe el servicio de bitácora.
+     */
     public function __construct(private RegistroModificacionService $modificaciones) {}
 
+    /**
+     * Muestra la lista de tutores.
+     */
     public function index()
     {
         $tutores = Tutor::withCount('alumnos')->orderBy('nombre')->get();
@@ -29,6 +38,9 @@ class TutorController extends Controller
         return view('tutores.index', compact('tutores'));
     }
 
+    /**
+     * Muestra la ficha de un tutor con sus alumnos.
+     */
     public function show(Tutor $tutor)
     {
         $tutor->load(['alumnos.usuario']);
@@ -36,6 +48,9 @@ class TutorController extends Controller
         return view('tutores.show', compact('tutor'));
     }
 
+    /**
+     * Busca alumnos por nombre, apellidos o CURP para ver quién es su tutor.
+     */
     public function buscarAlumno(Request $request)
     {
         $termino = $request->query('q');
@@ -55,11 +70,17 @@ class TutorController extends Controller
         return view('tutores.buscar-alumno', compact('alumnos', 'termino'));
     }
 
+    /**
+     * Muestra el formulario vacío de tutor.
+     */
     public function create()
     {
         return view('tutores.form', ['tutor' => new Tutor]);
     }
 
+    /**
+     * Valida y crea el tutor, guarda su foto si se subió y lo anota en la bitácora.
+     */
     public function store(Request $request)
     {
         $data = $this->validarDatos($request);
@@ -75,11 +96,17 @@ class TutorController extends Controller
         return redirect()->route('tutores.index')->with('exito', 'Tutor registrado correctamente.');
     }
 
+    /**
+     * Muestra el formulario de edición del tutor.
+     */
     public function edit(Tutor $tutor)
     {
         return view('tutores.form', compact('tutor'));
     }
 
+    /**
+     * Guarda los cambios del tutor y los anota en la bitácora.
+     */
     public function update(Request $request, Tutor $tutor)
     {
         $data = $this->validarDatos($request, $tutor);
@@ -91,6 +118,9 @@ class TutorController extends Controller
         return redirect()->route('tutores.index')->with('exito', 'Tutor actualizado.');
     }
 
+    /**
+     * Elimina al tutor; si todavía tiene alumnos muestra el error. Lo anota en la bitácora.
+     */
     public function destroy(Request $request, Tutor $tutor)
     {
         $nombreCompleto = trim("{$tutor->nombre} {$tutor->apellido_paterno} {$tutor->apellido_materno}");
@@ -106,6 +136,9 @@ class TutorController extends Controller
         return redirect()->route('tutores.index')->with('exito', 'Tutor eliminado.');
     }
 
+    /**
+     * Reemplaza la fotografía del tutor en el disco privado (borra la anterior).
+     */
     public function subirFoto(Request $request, Tutor $tutor)
     {
         $request->validate([
@@ -121,6 +154,9 @@ class TutorController extends Controller
         return back()->with('exito', 'Fotografía actualizada correctamente.');
     }
 
+    /**
+     * Sirve la fotografía del tutor desde el disco privado, o 404 si no tiene.
+     */
     public function foto(Tutor $tutor)
     {
         if (! $tutor->foto || ! Storage::disk('local')->exists($tutor->foto)) {
@@ -130,6 +166,11 @@ class TutorController extends Controller
         return Storage::disk('local')->response($tutor->foto);
     }
 
+    /**
+     * Reglas de validación comunes a alta y edición. La CURP debe ser única
+     * (ignorando al propio tutor al editar) y el apellido materno vacío se guarda
+     * como 'SIN APELLIDO'.
+     */
     private function validarDatos(Request $request, ?Tutor $tutor = null): array
     {
         $data = $request->validate([
