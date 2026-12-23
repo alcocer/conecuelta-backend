@@ -23,7 +23,9 @@ Route::get('/login', [LoginController::class, 'mostrar'])->name('login')->middle
 Route::post('/login', [LoginController::class, 'login'])->name('login.intentar')->middleware('guest');
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout')->middleware('auth');
 
-Route::middleware('auth')->group(function () {
+// Todo lo autenticado exige además que el usuario siga ACTIVO (y, si es
+// DIRECTOR, que su cargo no haya vencido); si no, se cierra su sesión.
+Route::middleware(['auth', 'activo'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     // -------------------------------------------------------------

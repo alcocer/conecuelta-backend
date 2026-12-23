@@ -15,6 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => \App\Http\Middleware\EnsureRole::class,
             'oculto' => \App\Http\Middleware\OcultarSeccion::class,
+            'activo' => \App\Http\Middleware\VerificarUsuarioActivo::class,
         ]);
 
         // Producción está detrás del proxy de Cloudflare: solo se confía en

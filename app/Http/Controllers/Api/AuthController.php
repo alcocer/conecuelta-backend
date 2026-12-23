@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\VerificarUsuarioActivo;
 use App\Models\Usuario;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -66,6 +67,12 @@ class AuthController extends Controller
         if ($usuario->estado !== 'ACTIVO') {
             return response()->json([
                 'message' => 'El usuario se encuentra inactivo',
+            ], 403);
+        }
+
+        if ($usuario->rol === 'DIRECTOR' && $usuario->director?->cargoVencido()) {
+            return response()->json([
+                'message' => VerificarUsuarioActivo::MENSAJE_CARGO_VENCIDO,
             ], 403);
         }
 

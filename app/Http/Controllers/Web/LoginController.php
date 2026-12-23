@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\VerificarUsuarioActivo;
 use App\Models\Usuario;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -67,6 +68,10 @@ class LoginController extends Controller
 
         if ($usuario->estado !== 'ACTIVO') {
             return back()->withErrors(['login' => 'Este usuario se encuentra inactivo.'])->onlyInput('login');
+        }
+
+        if ($usuario->rol === 'DIRECTOR' && $usuario->director?->cargoVencido()) {
+            return back()->withErrors(['login' => VerificarUsuarioActivo::MENSAJE_CARGO_VENCIDO])->onlyInput('login');
         }
 
         RateLimiter::clear($claveUsuario);

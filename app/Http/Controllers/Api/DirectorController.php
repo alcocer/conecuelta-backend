@@ -6,12 +6,15 @@ use App\Http\Controllers\Controller;
 use App\Models\CasaCultura;
 use App\Models\Director;
 use App\Models\Usuario;
+use App\Services\AsignacionDirectorService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class DirectorController extends Controller
 {
+    public function __construct(private AsignacionDirectorService $asignacion) {}
+
     public function index()
     {
         return Director::with(['usuario', 'casaCultura'])->get();
@@ -42,6 +45,8 @@ class DirectorController extends Controller
         ]);
 
         $director = DB::transaction(function () use ($data) {
+            $this->asignacion->exigirCasaSinOtroDirectorActivo((int) $data['id_casa_cultura']);
+
             $usuario = Usuario::create([
                 'nombre' => $data['nombre'],
                 'apellido_paterno' => $data['apellido_paterno'],
@@ -95,6 +100,15 @@ class DirectorController extends Controller
         }
 
         DB::transaction(function () use ($data, $director) {
+            $idCasaAnterior = (int) $director->id_casa_cultura;
+            $idCasaNueva = (int) ($data['id_casa_cultura'] ?? $idCasaAnterior);
+            $estado = ($data['estado'] ?? null) ?: $director->usuario->estado;
+            $fechaFinCargo = array_key_exists('fecha_fin_cargo', $data) ? $data['fecha_fin_cargo'] : $director->fecha_fin_cargo;
+
+            if ($this->asignacion->quedaraActivo($estado, $fechaFinCargo)) {
+                $this->asignacion->exigirCasaSinOtroDirectorActivo($idCasaNueva, $director->id_director);
+            }
+
             $director->usuario->update(array_intersect_key($data, array_flip([
                 'nombre', 'apellido_paterno', 'apellido_materno', 'direccion', 'telefono', 'correo_electronico', 'usuario_login', 'estado',
             ])));
@@ -104,8 +118,7 @@ class DirectorController extends Controller
             ])));
 
             if (isset($data['id_casa_cultura'])) {
-                CasaCultura::where('id_casa_cultura', $data['id_casa_cultura'])
-                    ->update(['id_director' => $director->id_director]);
+                $this->asignacion->asignarCasa($director, $idCasaAnterior);
             }
         });
 

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\Administrador;
 use App\Models\Usuario;
+use App\Services\AdministradorActivoService;
 use App\Services\RegistroModificacionService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -12,7 +13,10 @@ use Illuminate\Support\Facades\DB;
 
 class AdministradorController extends Controller
 {
-    public function __construct(private RegistroModificacionService $modificaciones) {}
+    public function __construct(
+        private RegistroModificacionService $modificaciones,
+        private AdministradorActivoService $administradoresActivos,
+    ) {}
 
     public function index()
     {
@@ -90,12 +94,25 @@ class AdministradorController extends Controller
             $data['apellido_materno'] = $data['apellido_materno'] ?: 'SIN APELLIDO';
         }
 
-        DB::transaction(function () use ($data, $administrador, $request) {
+        $motivo = DB::transaction(function () use ($data, $administrador, $request) {
+            if (($data['estado'] ?? null) === 'INACTIVO') {
+                $motivo = $this->administradoresActivos->motivoParaNoDesactivar($administrador, $request->user());
+                if ($motivo !== null) {
+                    return $motivo;
+                }
+            }
+
             $administrador->usuario->update(array_intersect_key($data, array_flip(['nombre', 'apellido_paterno', 'apellido_materno', 'correo_electronico', 'telefono', 'usuario_login', 'estado'])));
             $administrador->update(array_intersect_key($data, array_flip(['nivel_acceso'])));
 
             $this->modificaciones->registrar($request->user(), 'ACTUALIZAR', 'Administrador', "Actualizó los datos del administrador {$administrador->usuario->nombre} {$administrador->usuario->apellido}.");
+
+            return null;
         });
+
+        if ($motivo !== null) {
+            return back()->with('error', $motivo)->withInput();
+        }
 
         return redirect()->route('administradores.index')->with('exito', 'Administrador actualizado.');
     }
@@ -109,9 +126,20 @@ class AdministradorController extends Controller
         $nombreCompleto = trim($administrador->usuario->nombre.' '.$administrador->usuario->apellido);
 
         try {
-            $administrador->usuario()->delete();
+            $motivo = DB::transaction(function () use ($administrador) {
+                $motivo = $this->administradoresActivos->motivoParaNoEliminar($administrador);
+                if ($motivo === null) {
+                    $administrador->usuario()->delete();
+                }
+
+                return $motivo;
+            });
         } catch (QueryException $e) {
             return back()->with('error', 'No se puede eliminar: el administrador tiene registros asociados.');
+        }
+
+        if ($motivo !== null) {
+            return back()->with('error', $motivo);
         }
 
         $this->modificaciones->registrar($request->user(), 'ELIMINAR', 'Administrador', "Eliminó al administrador {$nombreCompleto}.");

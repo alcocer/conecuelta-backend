@@ -22,8 +22,9 @@ Route::post('/login', [AuthController::class, 'login']);
 Route::middleware(['oculto:constancias', 'throttle:30,1'])
     ->get('/constancias/verificar/{codigo}', [ConstanciaController::class, 'verificar']);
 
-// Rutas protegidas (requieren token de Sanctum)
-Route::middleware('auth:sanctum')->group(function () {
+// Rutas protegidas (requieren token de Sanctum y que el usuario siga ACTIVO;
+// un DIRECTOR con el cargo vencido tampoco entra). Si no, se borran sus tokens.
+Route::middleware(['auth:sanctum', 'activo'])->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
     Route::post('/logout', [AuthController::class, 'logout']);
 

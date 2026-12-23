@@ -5,12 +5,15 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Administrador;
 use App\Models\Usuario;
+use App\Services\AdministradorActivoService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class AdministradorController extends Controller
 {
+    public function __construct(private AdministradorActivoService $administradoresActivos) {}
+
     public function index()
     {
         return Administrador::with('usuario')->get();
@@ -83,7 +86,14 @@ class AdministradorController extends Controller
             $data['apellido_materno'] = $data['apellido_materno'] ?: 'SIN APELLIDO';
         }
 
-        DB::transaction(function () use ($data, $administrador) {
+        $motivo = DB::transaction(function () use ($data, $administrador, $request) {
+            if (($data['estado'] ?? null) === 'INACTIVO') {
+                $motivo = $this->administradoresActivos->motivoParaNoDesactivar($administrador, $request->user());
+                if ($motivo !== null) {
+                    return $motivo;
+                }
+            }
+
             $administrador->usuario->update(array_intersect_key($data, array_flip([
                 'nombre', 'apellido_paterno', 'apellido_materno', 'direccion', 'telefono', 'correo_electronico', 'usuario_login', 'estado',
             ])));
@@ -91,7 +101,13 @@ class AdministradorController extends Controller
             $administrador->update(array_intersect_key($data, array_flip([
                 'nivel_acceso',
             ])));
+
+            return null;
         });
+
+        if ($motivo !== null) {
+            return response()->json(['message' => $motivo], 422);
+        }
 
         return $administrador->load('usuario');
     }
@@ -103,11 +119,22 @@ class AdministradorController extends Controller
         }
 
         try {
-            $administrador->usuario()->delete();
+            $motivo = DB::transaction(function () use ($administrador) {
+                $motivo = $this->administradoresActivos->motivoParaNoEliminar($administrador);
+                if ($motivo === null) {
+                    $administrador->usuario()->delete();
+                }
+
+                return $motivo;
+            });
         } catch (QueryException $e) {
             return response()->json([
                 'message' => 'No se puede eliminar: el administrador tiene registros asociados.',
             ], 409);
+        }
+
+        if ($motivo !== null) {
+            return response()->json(['message' => $motivo], 422);
         }
 
         return response()->json(['message' => 'Administrador eliminado']);

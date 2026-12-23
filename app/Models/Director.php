@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Models\Concerns\SincronizaNombreConUsuario;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 class Director extends Model
 {
@@ -28,6 +30,26 @@ class Director extends Model
     public function usuario()
     {
         return $this->belongsTo(Usuario::class, 'id_director', 'id_usuario');
+    }
+
+    /**
+     * El cargo está vencido si fecha_fin_cargo ya pasó (el último día del
+     * cargo todavía cuenta como vigente).
+     */
+    public function cargoVencido(): bool
+    {
+        return $this->fecha_fin_cargo !== null
+            && Carbon::parse($this->fecha_fin_cargo)->startOfDay()->lt(today());
+    }
+
+    /**
+     * Directores activos: su usuario está ACTIVO y su cargo no ha vencido.
+     */
+    public function scopeActivos(Builder $query): Builder
+    {
+        return $query
+            ->whereHas('usuario', fn ($q) => $q->where('estado', 'ACTIVO'))
+            ->where(fn ($q) => $q->whereNull('fecha_fin_cargo')->orWhereDate('fecha_fin_cargo', '>=', today()));
     }
 
     public function casaCultura()
