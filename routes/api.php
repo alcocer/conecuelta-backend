@@ -15,9 +15,11 @@ use App\Http\Controllers\Api\PagoController;
 use App\Http\Controllers\Api\TutorController;
 use Illuminate\Support\Facades\Route;
 
-// Rutas públicas
+// Rutas públicas. El login limita los intentos fallidos dentro de
+// AuthController; la verificación de constancias admite 30 consultas por
+// minuto por IP.
 Route::post('/login', [AuthController::class, 'login']);
-Route::middleware('oculto:constancias')
+Route::middleware(['oculto:constancias', 'throttle:30,1'])
     ->get('/constancias/verificar/{codigo}', [ConstanciaController::class, 'verificar']);
 
 // Rutas protegidas (requieren token de Sanctum)
