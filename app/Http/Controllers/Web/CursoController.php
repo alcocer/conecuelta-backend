@@ -126,6 +126,11 @@ class CursoController extends Controller
             abort(403, 'No puede mover el curso a una casa de cultura que no dirige.');
         }
 
+        // El maestro tiene que trabajar en la misma casa del curso.
+        if (Maestro::where('id_maestro', $data['id_maestro'])->where('id_casa_cultura', $data['id_casa_cultura'])->doesntExist()) {
+            return back()->withErrors(['id_maestro' => 'Ese maestro no pertenece a la casa de cultura seleccionada.'])->withInput();
+        }
+
         $curso->update($data);
 
         $this->modificaciones->registrar($request->user(), 'ACTUALIZAR', 'Curso', "Actualizó el curso {$curso->nombre_curso}.");

@@ -43,7 +43,10 @@ class DirectorUnicoPorCasaTest extends TestCase
             'nombre' => 'Nuevo',
             'apellido_paterno' => 'Director',
             'usuario_login' => $login,
+            'correo_electronico' => $login.'@prueba.test',
             'contrasena' => 'Correcta-2026',
+            'numero_empleado' => 'EMP-'.$login,
+            'area' => 'Casa de cultura',
             'id_casa_cultura' => $casa->id_casa_cultura,
         ];
     }

@@ -8,10 +8,9 @@
         @if ($casaCultura->logotipo)
             <img src="{{ route('casas.logotipo', $casaCultura) }}" alt="Logotipo de {{ $casaCultura->nombre }}" style="max-width:140px;border-radius:8px;display:block;margin-bottom:12px;">
         @endif
-        <p><strong>Municipio:</strong> {{ $casaCultura->municipio ?: '—' }}</p>
+        <p><strong>Dirección:</strong> {{ $casaCultura->direccionCompleta() ?: '—' }}</p>
+        <p><strong>Referencias:</strong> {{ $casaCultura->referencia ?: '—' }}</p>
         <p><strong>Localidad:</strong> {{ $casaCultura->localidad ?: '—' }}</p>
-        <p><strong>Dirección:</strong> {{ $casaCultura->direccion ?: '—' }}</p>
-        <p><strong>Código postal:</strong> {{ $casaCultura->codigo_postal ?: '—' }}</p>
         <p><strong>Teléfono:</strong> {{ $casaCultura->telefono ?: '—' }}</p>
         <p><strong>Correo electrónico:</strong> {{ $casaCultura->correo ?: '—' }}</p>
         <p><strong>Redes sociales:</strong> {{ $casaCultura->redes_sociales ?: '—' }}</p>

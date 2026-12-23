@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\DireccionService;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -28,6 +29,7 @@ class Tutor extends Model
         'email',
         'curp',
         'foto',
+        'id_casa_cultura',
     ];
 
     /**
@@ -36,5 +38,22 @@ class Tutor extends Model
     public function alumnos()
     {
         return $this->hasMany(Alumno::class, 'id_tutor', 'id_tutor');
+    }
+
+    /**
+     * Casa de cultura a la que pertenece el tutor.
+     */
+    public function casaCultura()
+    {
+        return $this->belongsTo(CasaCultura::class, 'id_casa_cultura', 'id_casa_cultura');
+    }
+
+    /**
+     * Dirección completa armada con sus partes (calle y número, colonia,
+     * municipio y código postal), o "" si no tiene ninguna.
+     */
+    public function direccionCompleta(): string
+    {
+        return DireccionService::armar($this->calle, $this->numero, $this->colonia, $this->municipio, $this->cp);
     }
 }

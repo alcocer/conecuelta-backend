@@ -23,8 +23,8 @@
         <h2 class="card__titulo">Datos del alumno</h2>
         <p><strong>CURP:</strong> {{ $alumno->curp ?: '—' }}</p>
         <p><strong>Escolaridad:</strong> {{ $alumno->escolaridad ?: '—' }}</p>
-        <p><strong>Dirección:</strong> {{ $alumno->usuario->direccion ?: '—' }}</p>
-        <p><strong>Referencia:</strong> {{ $alumno->usuario->referencia ?: '—' }}</p>
+        <p><strong>Dirección:</strong> {{ $alumno->usuario->direccionCompleta() ?: '—' }}</p>
+        <p><strong>Referencias:</strong> {{ $alumno->usuario->referencia ?: '—' }}</p>
         <p><strong>Teléfonos:</strong> {{ $alumno->telefono_1 ?: '—' }} {{ $alumno->telefono_2 ? ' / '.$alumno->telefono_2 : '' }}</p>
         <p><strong>En caso de emergencia llamar a:</strong> {{ $alumno->telefono_emergencia ?: '—' }}</p>
         <p><strong>Grupo indígena:</strong> {{ $alumno->grupo_indigena }}</p>
@@ -47,7 +47,7 @@
             <p><strong>CURP:</strong> {{ $alumno->tutor->curp ?: '—' }}</p>
             <p><strong>Teléfono:</strong> {{ $alumno->tutor->telefono1 ?: '—' }}</p>
             <p><strong>Correo electrónico:</strong> {{ $alumno->tutor->email ?: '—' }}</p>
-            <p><strong>Dirección:</strong> {{ trim(collect([$alumno->tutor->calle, $alumno->tutor->numero, $alumno->tutor->colonia, $alumno->tutor->municipio, $alumno->tutor->cp])->filter()->implode(', ')) ?: '—' }}</p>
+            <p><strong>Dirección:</strong> {{ $alumno->tutor->direccionCompleta() ?: '—' }}</p>
             <p><strong>Referencia:</strong> {{ $alumno->tutor->referencia ?: '—' }}</p>
         </div>
     @endif

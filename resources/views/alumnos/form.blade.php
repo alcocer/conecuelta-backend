@@ -10,6 +10,21 @@
 
             <h3 class="mt-0">Datos del alumno</h3>
 
+            {{-- Solo el administrador elige la casa; el director registra en la suya. --}}
+            @if (auth()->user()->rol === 'ADMINISTRADOR')
+                <div class="form-fila">
+                    <div class="form-grupo">
+                        <label for="id_casa_cultura">Casa de cultura</label>
+                        <select id="id_casa_cultura" name="id_casa_cultura" required>
+                            <option value="">Seleccione una casa</option>
+                            @foreach ($casas ?? [] as $c)
+                                <option value="{{ $c->id_casa_cultura }}" @selected(old('id_casa_cultura', $alumno->id_casa_cultura) == $c->id_casa_cultura)>{{ $c->nombre }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+            @endif
+
             @unless ($alumno->exists)
                 <div class="form-fila">
                     <div class="form-grupo">
@@ -37,7 +52,7 @@
             <div class="form-fila">
                 <div class="form-grupo">
                     <label for="curp">CURP</label>
-                    <input type="text" id="curp" name="curp" value="{{ old('curp', $alumno->curp ?? '') }}" maxlength="18" minlength="18" pattern="[A-Za-z0-9]{18}" title="La CURP debe tener exactamente 18 caracteres" style="text-transform:uppercase;" required>
+                    <input type="text" id="curp" name="curp" value="{{ old('curp', $alumno->curp ?? '') }}" maxlength="18" minlength="18" pattern="[A-Za-z0-9]{18}" title="La CURP debe tener exactamente 18 caracteres" style="text-transform:uppercase;" oninput="this.value = this.value.toUpperCase()" required>
                 </div>
             </div>
 
@@ -60,15 +75,9 @@
                 </div>
             @endunless
 
+            @include('partials.direccion', ['origen' => $alumno->usuario])
+
             <div class="form-fila">
-                <div class="form-grupo">
-                    <label for="direccion">Dirección actual</label>
-                    <input type="text" id="direccion" name="direccion" value="{{ old('direccion', $alumno->usuario->direccion ?? '') }}">
-                </div>
-                <div class="form-grupo">
-                    <label for="referencia">Referencia</label>
-                    <input type="text" id="referencia" name="referencia" value="{{ old('referencia', $alumno->usuario->referencia ?? '') }}" placeholder="Ej. frente a la escuela, casa color azul">
-                </div>
                 <div class="form-grupo">
                     <label for="escolaridad">Escolaridad</label>
                     <input type="text" id="escolaridad" name="escolaridad" value="{{ old('escolaridad', $alumno->escolaridad) }}">

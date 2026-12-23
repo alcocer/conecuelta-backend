@@ -22,6 +22,7 @@ class Inscripcion extends Model
         'edad_al_inscribirse',
         'direccion_actual',
         'monto_pagado',
+        'costo_acordado',
         'estado',
         'situacion_pago',
     ];
@@ -64,5 +65,18 @@ class Inscripcion extends Model
     public function constancia()
     {
         return $this->hasOne(Constancia::class, 'id_inscripcion', 'id_inscripcion');
+    }
+
+    /**
+     * Indica si la inscripción ya está pagada: tiene su pago (en una sola
+     * exhibición) o su costo acordado es 0 (beca completa).
+     */
+    public function estaPagada(): bool
+    {
+        if ((int) round(((float) $this->costo_acordado) * 100) === 0) {
+            return true;
+        }
+
+        return $this->relationLoaded('pagos') ? $this->pagos->isNotEmpty() : $this->pagos()->exists();
     }
 }

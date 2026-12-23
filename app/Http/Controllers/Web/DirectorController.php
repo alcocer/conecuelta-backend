@@ -7,6 +7,9 @@ use App\Models\CasaCultura;
 use App\Models\Director;
 use App\Models\Usuario;
 use App\Services\AsignacionDirectorService;
+use App\Services\DatosLaboralesService;
+use App\Services\DatosPersonalesService;
+use App\Services\DireccionService;
 use App\Services\RegistroModificacionService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -25,6 +28,9 @@ class DirectorController extends Controller
     public function __construct(
         private RegistroModificacionService $modificaciones,
         private AsignacionDirectorService $asignacion,
+        private DatosPersonalesService $datosPersonales,
+        private DireccionService $direccion,
+        private DatosLaboralesService $datosLaborales,
     ) {}
 
     /**
@@ -54,20 +60,28 @@ class DirectorController extends Controller
      */
     public function store(Request $request)
     {
+        // El CURP se recibe sin espacios y en mayúsculas.
+        $this->datosPersonales->normalizarCurp($request);
+
         // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
             'nombre' => 'required|string|max:100',
             'apellido_paterno' => 'required|string|max:100',
             'apellido_materno' => 'nullable|string|max:100',
-            'documento_identidad' => 'nullable|string|max:20|unique:usuario,documento_identidad',
-            'correo_electronico' => 'nullable|email|max:150|unique:usuario,correo_electronico',
+            'curp' => $this->datosPersonales->reglasCurp(false),
+            'correo_electronico' => $this->datosPersonales->reglasCorreoUsuario(),
+            ...$this->direccion->reglas(),
             'telefono' => 'nullable|digits:10',
             'usuario_login' => 'required|string|max:50|unique:usuario,usuario_login',
             'contrasena' => 'required|string|min:6',
             'id_casa_cultura' => 'required|exists:casa_cultura,id_casa_cultura',
             'fecha_inicio_cargo' => 'nullable|date',
             'numero_nombramiento' => 'nullable|string|max:50',
-        ]);
+            ...$this->datosLaborales->reglas('director', 'id_director'),
+        ], $this->datosPersonales->mensajes() + $this->datosLaborales->mensajes());
+
+        // El CURP de administradores y directores se guarda en usuario.documento_identidad.
+        $data = $this->datosPersonales->curpComoDocumento($data);
 
         DB::transaction(function () use ($data, $request) {
             // Bloquea la casa y rechaza el alta si ya tiene otro director activo.
@@ -80,6 +94,7 @@ class DirectorController extends Controller
                 'apellido_materno' => ($data['apellido_materno'] ?? null) ?: 'SIN APELLIDO',
                 'documento_identidad' => $data['documento_identidad'] ?? null,
                 'correo_electronico' => $data['correo_electronico'] ?? null,
+                ...$this->direccion->datosPersona($data),
                 'telefono' => $data['telefono'] ?? null,
                 'usuario_login' => $data['usuario_login'],
                 'contrasena' => $data['contrasena'],
@@ -92,6 +107,8 @@ class DirectorController extends Controller
                 'id_casa_cultura' => $data['id_casa_cultura'],
                 'fecha_inicio_cargo' => $data['fecha_inicio_cargo'] ?? now()->toDateString(),
                 'numero_nombramiento' => $data['numero_nombramiento'] ?? null,
+                'numero_empleado' => $data['numero_empleado'],
+                'area' => $data['area'],
             ]);
 
             // La casa queda apuntando a su nuevo director.
@@ -122,19 +139,28 @@ class DirectorController extends Controller
      */
     public function update(Request $request, Director $director)
     {
+        // El CURP se recibe sin espacios y en mayúsculas.
+        $this->datosPersonales->normalizarCurp($request);
+
         // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
             'nombre' => 'sometimes|string|max:100',
             'apellido_paterno' => 'sometimes|string|max:100',
             'apellido_materno' => 'nullable|string|max:100',
-            'correo_electronico' => 'nullable|email|max:150|unique:usuario,correo_electronico,'.$director->id_director.',id_usuario',
+            'correo_electronico' => $this->datosPersonales->reglasCorreoUsuario($director->usuario),
+            'curp' => $this->datosPersonales->reglasCurp(false, $director->id_director),
+            ...$this->direccion->reglas(),
             'telefono' => 'nullable|digits:10',
             'usuario_login' => 'required|string|max:50|unique:usuario,usuario_login,'.$director->id_director.',id_usuario',
             'estado' => 'nullable|in:ACTIVO,INACTIVO',
             'id_casa_cultura' => 'sometimes|exists:casa_cultura,id_casa_cultura',
             'fecha_fin_cargo' => 'nullable|date',
             'numero_nombramiento' => 'nullable|string|max:50',
-        ]);
+            ...$this->datosLaborales->reglas('director', 'id_director', $director),
+        ], $this->datosPersonales->mensajes() + $this->datosLaborales->mensajes());
+
+        // El CURP de administradores y directores se guarda en usuario.documento_identidad.
+        $data = $this->datosPersonales->curpComoDocumento($data);
 
         // Si el apellido materno llega vacío se guarda 'SIN APELLIDO' (la columna es NOT NULL).
         if (array_key_exists('apellido_materno', $data)) {
@@ -154,8 +180,8 @@ class DirectorController extends Controller
             }
 
             // Se separan los campos que van a la tabla usuario y los de la tabla director.
-            $director->usuario->update(array_intersect_key($data, array_flip(['nombre', 'apellido_paterno', 'apellido_materno', 'correo_electronico', 'telefono', 'usuario_login', 'estado'])));
-            $director->update(array_intersect_key($data, array_flip(['id_casa_cultura', 'fecha_fin_cargo', 'numero_nombramiento'])));
+            $director->usuario->update(array_intersect_key($data, array_flip(['nombre', 'apellido_paterno', 'apellido_materno', 'correo_electronico', 'telefono', 'calle', 'numero', 'colonia', 'municipio', 'cp', 'referencia', 'usuario_login', 'documento_identidad', 'estado'])));
+            $director->update(array_intersect_key($data, array_flip(['id_casa_cultura', 'fecha_fin_cargo', 'numero_nombramiento', 'numero_empleado', 'area'])));
 
             // Actualiza casa_cultura.id_director y libera la casa anterior si cambió.
             if (isset($data['id_casa_cultura'])) {

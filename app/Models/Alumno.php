@@ -37,6 +37,7 @@ class Alumno extends Model
         'foto',
         'id_tutor',
         'tipo_tutor',
+        'id_casa_cultura',
     ];
 
     /**
@@ -71,5 +72,13 @@ class Alumno extends Model
     public function tutor()
     {
         return $this->belongsTo(Tutor::class, 'id_tutor', 'id_tutor');
+    }
+
+    /**
+     * Casa de cultura a la que pertenece el alumno.
+     */
+    public function casaCultura()
+    {
+        return $this->belongsTo(CasaCultura::class, 'id_casa_cultura', 'id_casa_cultura');
     }
 }

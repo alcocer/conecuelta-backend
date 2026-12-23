@@ -10,6 +10,22 @@
     @php
         $rol = auth()->user()->rol;
         $seccionesOcultas = config('visibilidad.ocultas', []);
+        // Permisos por área: un administrador que no es el general solo ve
+        // en el menú las áreas que tiene marcadas.
+        $permisos = app(\App\Services\PermisoAreaService::class);
+        $puede = fn (string $area) => $permisos->tieneArea(auth()->user(), $area);
+        $esGeneral = $permisos->esGeneral(auth()->user());
+        // Secciones del director que el administrador solo consulta: ruta => [área, texto].
+        $consultaAdmin = [
+            'cursos.index' => ['cursos', 'Cursos'],
+            'maestros.index' => ['maestros', 'Maestros'],
+            'tutores.index' => ['tutores', 'Tutores'],
+            'alumnos.index' => ['alumnos', 'Alumnos'],
+            'inscripciones.index' => ['inscripciones', 'Inscripciones'],
+            'pagos.index' => ['pagos', 'Pagos'],
+            'constancias.index' => ['constancias', 'Reconocimientos'],
+            'asistencia.index' => ['asistencia', 'Asistencia'],
+        ];
     @endphp
     <div class="app">
         <div id="sidebar-backdrop" class="sidebar-backdrop hidden" onclick="cerrarMenu()"></div>
@@ -30,10 +46,28 @@
 
                 @if ($rol === 'ADMINISTRADOR')
                     <div class="grupo-titulo">Institución</div>
-                    <a href="{{ route('casas.index') }}" class="{{ request()->routeIs('casas.*') ? 'activo' : '' }}">Casas de cultura</a>
-                    <a href="{{ route('directores.index') }}" class="{{ request()->routeIs('directores.*') ? 'activo' : '' }}">Directores</a>
-                    <a href="{{ route('administradores.index') }}" class="{{ request()->routeIs('administradores.*') ? 'activo' : '' }}">Administradores</a>
-                    <a href="{{ route('modificaciones.index') }}" class="{{ request()->routeIs('modificaciones.*') ? 'activo' : '' }}">Historial de cambios</a>
+                    @if ($puede('casas'))
+                        <a href="{{ route('casas.index') }}" class="{{ request()->routeIs('casas.*') ? 'activo' : '' }}">Casas de cultura</a>
+                    @endif
+                    @if ($puede('directores'))
+                        <a href="{{ route('directores.index') }}" class="{{ request()->routeIs('directores.*') ? 'activo' : '' }}">Directores</a>
+                    @endif
+                    @if ($esGeneral)
+                        <a href="{{ route('administradores.index') }}" class="{{ request()->routeIs('administradores.*') ? 'activo' : '' }}">Administradores</a>
+                    @endif
+                    @if ($puede('modificaciones'))
+                        <a href="{{ route('modificaciones.index') }}" class="{{ request()->routeIs('modificaciones.*') ? 'activo' : '' }}">Historial de cambios</a>
+                    @endif
+
+                    @php
+                        $consultas = array_filter($consultaAdmin, fn ($datos) => $puede($datos[0]) && ! in_array($datos[0], $seccionesOcultas));
+                    @endphp
+                    @if ($consultas)
+                        <div class="grupo-titulo">Consulta</div>
+                        @foreach ($consultas as $ruta => [$area, $texto])
+                            <a href="{{ route($ruta) }}" class="{{ request()->routeIs(\Illuminate\Support\Str::before($ruta, '.').'.*') ? 'activo' : '' }}">{{ $texto }}</a>
+                        @endforeach
+                    @endif
                 @endif
 
                 @if ($rol === 'DIRECTOR')
@@ -80,7 +114,7 @@
                 @endif
 
                 @unless (in_array('estadisticas', $seccionesOcultas))
-                    @if ($rol === 'ADMINISTRADOR')
+                    @if ($rol === 'ADMINISTRADOR' && $puede('estadisticas'))
                         <div class="grupo-titulo">Reportes</div>
                         <a href="{{ route('estadisticas.index') }}" class="{{ request()->routeIs('estadisticas.*') ? 'activo' : '' }}">Estadísticas</a>
                     @elseif ($rol === 'DIRECTOR')

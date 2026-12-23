@@ -6,14 +6,20 @@ use App\Http\Controllers\Controller;
 use App\Models\Administrador;
 use App\Models\Usuario;
 use App\Services\AdministradorActivoService;
+use App\Services\DatosLaboralesService;
+use App\Services\DatosPersonalesService;
+use App\Services\DireccionService;
+use App\Services\PermisoAreaService;
 use App\Services\RegistroModificacionService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Panel web de administradores (solo ADMINISTRADOR). Cada cambio se
- * registra en la bitácora.
+ * Panel web de administradores (solo el administrador general, middleware
+ * 'admin.general'). Al dar de alta o editar a un administrador que no es el
+ * general se eligen sus áreas (permisos). Cada cambio se registra en la
+ * bitácora.
  */
 class AdministradorController extends Controller
 {
@@ -24,6 +30,10 @@ class AdministradorController extends Controller
     public function __construct(
         private RegistroModificacionService $modificaciones,
         private AdministradorActivoService $administradoresActivos,
+        private DatosPersonalesService $datosPersonales,
+        private DireccionService $direccion,
+        private DatosLaboralesService $datosLaborales,
+        private PermisoAreaService $permisos,
     ) {}
 
     /**
@@ -41,7 +51,12 @@ class AdministradorController extends Controller
      */
     public function create()
     {
-        return view('administradores.form', ['administrador' => new Administrador]);
+        return view('administradores.form', [
+            'administrador' => new Administrador,
+            'areas' => PermisoAreaService::AREAS,
+            // Al crear se proponen todas las áreas marcadas.
+            'areasMarcadas' => array_keys(PermisoAreaService::AREAS),
+        ]);
     }
 
     /**
@@ -50,20 +65,30 @@ class AdministradorController extends Controller
      */
     public function store(Request $request)
     {
+        // El CURP se recibe sin espacios y en mayúsculas.
+        $this->datosPersonales->normalizarCurp($request);
+
         // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
             'nombre' => 'required|string|max:100',
             'apellido_paterno' => 'required|string|max:100',
             'apellido_materno' => 'nullable|string|max:100',
-            'documento_identidad' => 'nullable|string|max:20|unique:usuario,documento_identidad',
-            'correo_electronico' => 'nullable|email|max:150|unique:usuario,correo_electronico',
+            'curp' => $this->datosPersonales->reglasCurp(false),
+            'correo_electronico' => $this->datosPersonales->reglasCorreoUsuario(),
+            ...$this->direccion->reglas(),
             'telefono' => 'nullable|digits:10',
             'usuario_login' => 'required|string|max:50|unique:usuario,usuario_login',
             'contrasena' => 'required|string|min:6',
             'nivel_acceso' => 'nullable|string|max:50',
-        ]);
+            ...$this->datosLaborales->reglas('administrador', 'id_administrador'),
+            ...$this->permisos->reglas(),
+        ], $this->datosPersonales->mensajes() + $this->datosLaborales->mensajes());
 
-        // Primero se crea el usuario y luego su perfil de administrador con el mismo id.
+        // El CURP de administradores y directores se guarda en usuario.documento_identidad.
+        $data = $this->datosPersonales->curpComoDocumento($data);
+
+        // Primero se crea el usuario, luego su perfil de administrador con el
+        // mismo id (nunca como general) y por último sus áreas.
         DB::transaction(function () use ($data, $request) {
             $usuario = Usuario::create([
                 'nombre' => $data['nombre'],
@@ -71,6 +96,7 @@ class AdministradorController extends Controller
                 'apellido_materno' => ($data['apellido_materno'] ?? null) ?: 'SIN APELLIDO',
                 'documento_identidad' => $data['documento_identidad'] ?? null,
                 'correo_electronico' => $data['correo_electronico'] ?? null,
+                ...$this->direccion->datosPersona($data),
                 'telefono' => $data['telefono'] ?? null,
                 'usuario_login' => $data['usuario_login'],
                 'contrasena' => $data['contrasena'],
@@ -82,7 +108,11 @@ class AdministradorController extends Controller
                 'id_administrador' => $usuario->id_usuario,
                 'nivel_acceso' => $data['nivel_acceso'] ?? 'TOTAL',
                 'fecha_asignacion' => now()->toDateString(),
+                'numero_empleado' => $data['numero_empleado'],
+                'area' => $data['area'],
             ]);
+
+            $this->permisos->guardarAreas($usuario->id_usuario, $data['areas'] ?? []);
 
             $this->modificaciones->registrar($request->user(), 'CREAR', 'Administrador', "Registró al administrador {$usuario->nombre} {$usuario->apellido}.");
         });
@@ -97,35 +127,54 @@ class AdministradorController extends Controller
     {
         $administrador->load('usuario');
 
-        return view('administradores.form', compact('administrador'));
+        return view('administradores.form', [
+            'administrador' => $administrador,
+            'areas' => PermisoAreaService::AREAS,
+            'areasMarcadas' => $this->permisos->areasDe($administrador->id_administrador),
+        ]);
     }
 
     /**
-     * Guarda los cambios del administrador. Si se intenta pasar a INACTIVO a uno
-     * mismo o al último administrador activo, regresa al formulario con el error.
+     * Guarda los cambios del administrador y, si no es el general, sus áreas.
+     * Si se intenta pasar a INACTIVO al general, a uno mismo o al último
+     * administrador activo, regresa al formulario con el error.
      */
     public function update(Request $request, Administrador $administrador)
     {
+        // El CURP se recibe sin espacios y en mayúsculas.
+        $this->datosPersonales->normalizarCurp($request);
+
         // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
             'nombre' => 'sometimes|string|max:100',
             'apellido_paterno' => 'sometimes|string|max:100',
             'apellido_materno' => 'nullable|string|max:100',
-            'correo_electronico' => 'nullable|email|max:150|unique:usuario,correo_electronico,'.$administrador->id_administrador.',id_usuario',
+            'correo_electronico' => $this->datosPersonales->reglasCorreoUsuario($administrador->usuario),
+            'curp' => $this->datosPersonales->reglasCurp(false, $administrador->id_administrador),
+            ...$this->direccion->reglas(),
             'telefono' => 'nullable|digits:10',
             'usuario_login' => 'required|string|max:50|unique:usuario,usuario_login,'.$administrador->id_administrador.',id_usuario',
             'estado' => 'nullable|in:ACTIVO,INACTIVO',
             'nivel_acceso' => 'nullable|string|max:50',
-        ]);
+            ...$this->datosLaborales->reglas('administrador', 'id_administrador', $administrador),
+            ...$this->permisos->reglas(),
+        ], $this->datosPersonales->mensajes() + $this->datosLaborales->mensajes());
+
+        // El CURP de administradores y directores se guarda en usuario.documento_identidad.
+        $data = $this->datosPersonales->curpComoDocumento($data);
 
         // Si el apellido materno llega vacío se guarda 'SIN APELLIDO' (la columna es NOT NULL).
         if (array_key_exists('apellido_materno', $data)) {
             $data['apellido_materno'] = $data['apellido_materno'] ?: 'SIN APELLIDO';
         }
 
+        // El formulario manda "areas_enviadas" para saber que se mostró el
+        // checklist (si no se marca ninguna casilla, "areas" no llega).
+        $cambiarAreas = ! $administrador->es_general && $request->boolean('areas_enviadas');
+
         // Todo va en una transacción para que la revisión del "último administrador
         // activo" y el cambio sean atómicos.
-        $motivo = DB::transaction(function () use ($data, $administrador, $request) {
+        $motivo = DB::transaction(function () use ($data, $administrador, $request, $cambiarAreas) {
             if (($data['estado'] ?? null) === 'INACTIVO') {
                 $motivo = $this->administradoresActivos->motivoParaNoDesactivar($administrador, $request->user());
                 if ($motivo !== null) {
@@ -134,8 +183,12 @@ class AdministradorController extends Controller
             }
 
             // Se separan los campos que van a la tabla usuario y los de la tabla administrador.
-            $administrador->usuario->update(array_intersect_key($data, array_flip(['nombre', 'apellido_paterno', 'apellido_materno', 'correo_electronico', 'telefono', 'usuario_login', 'estado'])));
-            $administrador->update(array_intersect_key($data, array_flip(['nivel_acceso'])));
+            $administrador->usuario->update(array_intersect_key($data, array_flip(['nombre', 'apellido_paterno', 'apellido_materno', 'correo_electronico', 'telefono', 'calle', 'numero', 'colonia', 'municipio', 'cp', 'referencia', 'usuario_login', 'documento_identidad', 'estado'])));
+            $administrador->update(array_intersect_key($data, array_flip(['nivel_acceso', 'numero_empleado', 'area'])));
+
+            if ($cambiarAreas) {
+                $this->permisos->guardarAreas($administrador->id_administrador, $data['areas'] ?? []);
+            }
 
             $this->modificaciones->registrar($request->user(), 'ACTUALIZAR', 'Administrador', "Actualizó los datos del administrador {$administrador->usuario->nombre} {$administrador->usuario->apellido}.");
 

@@ -23,23 +23,25 @@
                 </div>
             </div>
 
-            @unless ($director->exists)
-                <div class="form-grupo">
-                    <label for="documento_identidad">Documento de identidad</label>
-                    <input type="text" id="documento_identidad" name="documento_identidad" value="{{ old('documento_identidad') }}">
-                </div>
-            @endunless
+            <div class="form-grupo">
+                <label for="curp">CURP</label>
+                <input type="text" id="curp" name="curp" value="{{ old('curp', $director->usuario->documento_identidad ?? '') }}" maxlength="18" minlength="18" pattern="[A-Za-z0-9]{18}" title="La CURP debe tener exactamente 18 caracteres" style="text-transform:uppercase;" oninput="this.value = this.value.toUpperCase()">
+            </div>
+
+            @include('partials.datos-laborales', ['registro' => $director])
 
             <div class="form-fila">
                 <div class="form-grupo">
                     <label for="correo_electronico">Correo electrónico</label>
-                    <input type="email" id="correo_electronico" name="correo_electronico" value="{{ old('correo_electronico', $director->usuario->correo_electronico ?? '') }}">
+                    <input type="email" id="correo_electronico" name="correo_electronico" value="{{ old('correo_electronico', $director->usuario->correo_electronico ?? '') }}" required>
                 </div>
                 <div class="form-grupo">
                     <label for="telefono">Teléfono</label>
                     <input type="text" id="telefono" name="telefono" value="{{ old('telefono', $director->usuario->telefono ?? '') }}" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" title="Debe contener exactamente 10 números" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10)">
                 </div>
             </div>
+
+            @include('partials.direccion', ['origen' => $director->usuario])
 
             @unless ($director->exists)
                 <div class="form-fila">

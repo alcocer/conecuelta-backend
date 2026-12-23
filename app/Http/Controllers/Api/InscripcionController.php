@@ -8,6 +8,7 @@ use App\Models\Curso;
 use App\Models\Inscripcion;
 use App\Models\Usuario;
 use App\Services\AccesoService;
+use App\Services\CobroInscripcionService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -23,7 +24,10 @@ class InscripcionController extends Controller
     /**
      * Recibe el servicio que decide qué registros puede ver cada rol.
      */
-    public function __construct(private AccesoService $acceso) {}
+    public function __construct(
+        private AccesoService $acceso,
+        private CobroInscripcionService $cobro,
+    ) {}
 
     /**
      * El comprobante de inscripción es más restringido que el resto del
@@ -87,14 +91,14 @@ class InscripcionController extends Controller
     public function store(Request $request)
     {
         // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
+        // monto_pagado ya no se recibe: solo lo cambian los pagos.
         $data = $request->validate([
             'id_alumno' => 'required|exists:alumno,id_alumno',
             'id_curso' => 'required|exists:curso,id_curso',
-            'fecha_inscripcion' => 'required|date',
-            'direccion_actual' => 'nullable|string|max:255',
-            'monto_pagado' => 'nullable|numeric|min:0',
+            'fecha_inscripcion' => 'nullable|date',
             'estado' => 'nullable|in:ACTIVA,RETIRADA,COMPLETADA',
             'situacion_pago' => 'nullable|in:PAGO_COMPLETO,BECADO,DESCUENTO',
+            'costo_acordado' => 'nullable|numeric|min:0',
         ]);
 
         $alumno = Alumno::with('usuario')->findOrFail($data['id_alumno']);
@@ -105,15 +109,25 @@ class InscripcionController extends Controller
             return response()->json(['message' => 'No puede inscribir alumnos en un curso que no administra.'], 403);
         }
 
+        // El alumno tiene que ser de la misma casa que el curso (y de la casa del director).
+        if (! $this->acceso->puedeInscribir($request->user(), $alumno, $curso)) {
+            return response()->json(['message' => 'No puede inscribir a un alumno de otra casa de cultura.'], 403);
+        }
+
+        // Valores por defecto si no se enviaron.
+        $data['monto_pagado'] = 0;
+        $data['estado'] = $data['estado'] ?? 'ACTIVA';
+        $data['situacion_pago'] = $data['situacion_pago'] ?? 'PAGO_COMPLETO';
+
+        // Fecha (por defecto el inicio del curso, nunca antes) y costo acordado
+        // según la situación de pago (ver CobroInscripcionService).
+        $data['fecha_inscripcion'] = $this->cobro->fechaInscripcion($curso, $data['fecha_inscripcion'] ?? null);
+        $data['costo_acordado'] = $this->cobro->costoAcordado($curso, $data['situacion_pago'], $data['costo_acordado'] ?? null);
+
         // Se guarda la edad que tenía el alumno al momento de inscribirse.
         if ($alumno->usuario && $alumno->usuario->fecha_nacimiento) {
             $data['edad_al_inscribirse'] = $alumno->usuario->fecha_nacimiento->age;
         }
-
-        // Valores por defecto si no se enviaron.
-        $data['monto_pagado'] = $data['monto_pagado'] ?? 0;
-        $data['estado'] = $data['estado'] ?? 'ACTIVA';
-        $data['situacion_pago'] = $data['situacion_pago'] ?? 'PAGO_COMPLETO';
 
         // El folio definitivo usa el id de la inscripción, así que primero se guarda
         // con un folio temporal y luego se reemplaza. El error 1062 (duplicado)
@@ -139,7 +153,8 @@ class InscripcionController extends Controller
     }
 
     /**
-     * Actualiza el estado, la situación de pago u otros datos de una inscripción.
+     * Actualiza el estado o la situación de pago (con su costo acordado) de una
+     * inscripción. Si ya tiene su pago, el costo acordado no puede cambiar.
      */
     public function update(Request $request, Inscripcion $inscripcion)
     {
@@ -148,10 +163,12 @@ class InscripcionController extends Controller
         }
 
         $data = $request->validate([
-            'direccion_actual' => 'nullable|string|max:255',
             'estado' => 'sometimes|required|in:ACTIVA,RETIRADA,COMPLETADA',
             'situacion_pago' => 'sometimes|required|in:PAGO_COMPLETO,BECADO,DESCUENTO',
+            'costo_acordado' => 'nullable|numeric|min:0',
         ]);
+
+        $data = $this->cobro->datosAlEditar($inscripcion, $data);
 
         $inscripcion->update($data);
 
@@ -159,7 +176,8 @@ class InscripcionController extends Controller
     }
 
     /**
-     * Elimina una inscripción (sus asistencias se borran en cascada); responde 409\nsi tiene pagos o constancia.
+     * Elimina una inscripción (sus asistencias se borran en cascada); responde 409
+     * si tiene pagos o constancia.
      */
     public function destroy(Request $request, Inscripcion $inscripcion)
     {

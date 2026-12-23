@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Middleware\VerificarUsuarioActivo;
+use App\Models\Administrador;
 use App\Services\AdministradorActivoService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -11,7 +12,9 @@ use Tests\TestCase;
 
 /**
  * Regla 4: un administrador no puede desactivarse a sí mismo, y no se puede
- * desactivar ni eliminar al último administrador activo.
+ * desactivar ni eliminar al último administrador activo. Desde la Fase 4 la
+ * sección Administradores es solo del administrador general, que tampoco se
+ * puede desactivar ni eliminar.
  */
 class AdministradorActivoTest extends TestCase
 {
@@ -27,36 +30,49 @@ class AdministradorActivoTest extends TestCase
     }
 
     // ------------------------------------------- No desactivarse a sí mismo
+    //
+    // Quien entra a la sección es el general, y al general lo protege primero
+    // su propia regla.
 
     public function test_web_un_administrador_no_puede_desactivarse_a_si_mismo(): void
     {
-        $yo = $this->crearAdministrador('yo');
+        $yo = $this->crearAdministrador('yo', general: true);
         $this->crearAdministrador('otro');
 
         $this->actingAs($yo)->from('/administradores')
             ->put("/administradores/{$yo->id_usuario}", ['usuario_login' => 'yo', 'estado' => 'INACTIVO'])
             ->assertRedirect('/administradores')
-            ->assertSessionHas('error', AdministradorActivoService::MENSAJE_DESACTIVARSE);
+            ->assertSessionHas('error', AdministradorActivoService::MENSAJE_GENERAL);
 
         $this->assertSame('ACTIVO', $yo->fresh()->estado);
     }
 
     public function test_api_un_administrador_no_puede_desactivarse_a_si_mismo(): void
     {
-        $yo = $this->crearAdministrador('yo');
+        $yo = $this->crearAdministrador('yo', general: true);
         $this->crearAdministrador('otro');
         Sanctum::actingAs($yo);
 
         $this->putJson("/api/administradores/{$yo->id_usuario}", ['estado' => 'INACTIVO'])
             ->assertStatus(422)
-            ->assertJson(['message' => AdministradorActivoService::MENSAJE_DESACTIVARSE]);
+            ->assertJson(['message' => AdministradorActivoService::MENSAJE_GENERAL]);
 
         $this->assertSame('ACTIVO', $yo->fresh()->estado);
     }
 
-    public function test_si_puede_desactivar_a_otro_administrador_cuando_quedan_activos(): void
+    public function test_la_regla_de_no_desactivarse_sigue_en_el_servicio(): void
     {
         $yo = $this->crearAdministrador('yo');
+        $this->crearAdministrador('otro');
+        $administrador = Administrador::find($yo->id_usuario);
+
+        $this->assertSame(AdministradorActivoService::MENSAJE_DESACTIVARSE,
+            app(AdministradorActivoService::class)->motivoParaNoDesactivar($administrador, $yo));
+    }
+
+    public function test_si_puede_desactivar_a_otro_administrador_cuando_quedan_activos(): void
+    {
+        $yo = $this->crearAdministrador('yo', general: true);
         $otro = $this->crearAdministrador('otro');
 
         $this->actingAs($yo)
@@ -79,7 +95,7 @@ class AdministradorActivoTest extends TestCase
     public function test_web_no_se_puede_desactivar_ni_eliminar_al_ultimo_administrador_activo(): void
     {
         $ultimo = $this->crearAdministrador('ultimo');
-        $inactivo = $this->crearAdministrador('inactivo', 'INACTIVO');
+        $inactivo = $this->crearAdministrador('inactivo', 'INACTIVO', general: true);
         $this->withoutMiddleware(VerificarUsuarioActivo::class)->actingAs($inactivo);
 
         $this->from('/administradores')
@@ -96,7 +112,7 @@ class AdministradorActivoTest extends TestCase
     public function test_api_no_se_puede_desactivar_ni_eliminar_al_ultimo_administrador_activo(): void
     {
         $ultimo = $this->crearAdministrador('ultimo');
-        $inactivo = $this->crearAdministrador('inactivo', 'INACTIVO');
+        $inactivo = $this->crearAdministrador('inactivo', 'INACTIVO', general: true);
         $this->withoutMiddleware(VerificarUsuarioActivo::class);
         Sanctum::actingAs($inactivo);
 
@@ -113,7 +129,7 @@ class AdministradorActivoTest extends TestCase
 
     public function test_si_se_puede_eliminar_a_un_administrador_activo_cuando_queda_otro(): void
     {
-        $yo = $this->crearAdministrador('yo');
+        $yo = $this->crearAdministrador('yo', general: true);
         $otro = $this->crearAdministrador('otro');
         Sanctum::actingAs($yo);
 

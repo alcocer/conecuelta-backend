@@ -18,12 +18,15 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // Nombres cortos de los middleware propios para usarlos en las rutas:
-        // role:ROL1,ROL2 (EnsureRole), oculto:<seccion> (OcultarSeccion) y
-        // activo (VerificarUsuarioActivo).
+        // role:ROL1,ROL2 (EnsureRole), oculto:<seccion> (OcultarSeccion),
+        // activo (VerificarUsuarioActivo), area:<clave> (PermisoArea: áreas de
+        // cada administrador) y admin.general (SoloAdministradorGeneral).
         $middleware->alias([
             'role' => \App\Http\Middleware\EnsureRole::class,
             'oculto' => \App\Http\Middleware\OcultarSeccion::class,
             'activo' => \App\Http\Middleware\VerificarUsuarioActivo::class,
+            'area' => \App\Http\Middleware\PermisoArea::class,
+            'admin.general' => \App\Http\Middleware\SoloAdministradorGeneral::class,
         ]);
 
         // Producción está detrás del proxy de Cloudflare: solo se confía en

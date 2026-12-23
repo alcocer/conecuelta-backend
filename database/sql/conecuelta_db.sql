@@ -20,7 +20,12 @@ CREATE TABLE usuario (
     documento_identidad  VARCHAR(20)  UNIQUE,
     fecha_nacimiento     DATE,
     genero               ENUM('MASCULINO','FEMENINO','OTRO','PREFIERO NO DECIRLO'),
-    direccion            VARCHAR(255),
+    direccion            VARCHAR(255) COMMENT 'dirección anterior en una sola línea; ya no se usa (se copió a calle)',
+    calle                VARCHAR(255),
+    numero               VARCHAR(20),
+    colonia              VARCHAR(100),
+    municipio            VARCHAR(100),
+    cp                   VARCHAR(5),
     referencia           VARCHAR(255),
     telefono             VARCHAR(20),
     correo_electronico   VARCHAR(150) UNIQUE,
@@ -41,8 +46,12 @@ CREATE TABLE casa_cultura (
     nombre            VARCHAR(150) NOT NULL,
     municipio         VARCHAR(100),
     localidad         VARCHAR(100),
-    direccion         VARCHAR(255),
+    direccion         VARCHAR(255) COMMENT 'dirección anterior en una sola línea; ya no se usa (se copió a calle)',
+    calle             VARCHAR(255),
+    numero            VARCHAR(20),
+    colonia           VARCHAR(100),
     codigo_postal     VARCHAR(10),
+    referencia        VARCHAR(255),
     telefono          VARCHAR(20),
     redes_sociales    VARCHAR(255),
     correo            VARCHAR(150),
@@ -62,8 +71,24 @@ CREATE TABLE administrador (
     apellido_materno    VARCHAR(100) NOT NULL DEFAULT 'SIN APELLIDO',
     nivel_acceso        VARCHAR(50) DEFAULT 'TOTAL',
     fecha_asignacion    DATE,
+    numero_empleado     VARCHAR(30) NULL COMMENT 'obligatorio en el sistema; NULL solo en registros viejos',
+    area                VARCHAR(150) NULL COMMENT 'área de adscripción; obligatoria en el sistema',
+    es_general          BOOLEAN NOT NULL DEFAULT FALSE COMMENT 'administrador general: todas las áreas y gestiona administradores',
+    CONSTRAINT uq_administrador_numero_empleado UNIQUE (numero_empleado),
     CONSTRAINT fk_admin_usuario FOREIGN KEY (id_administrador)
         REFERENCES usuario(id_usuario) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- =====================================================================
+-- TABLA: administrador_permiso (áreas a las que tiene acceso cada
+-- administrador que no es el general; claves en PermisoAreaService::AREAS)
+-- =====================================================================
+CREATE TABLE administrador_permiso (
+    id_administrador   INT UNSIGNED NOT NULL,
+    area               VARCHAR(50)  NOT NULL,
+    PRIMARY KEY (id_administrador, area),
+    CONSTRAINT fk_permiso_administrador FOREIGN KEY (id_administrador)
+        REFERENCES administrador(id_administrador) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- =====================================================================
@@ -78,6 +103,9 @@ CREATE TABLE director (
     fecha_inicio_cargo    DATE,
     fecha_fin_cargo       DATE NULL,
     numero_nombramiento   VARCHAR(50),
+    numero_empleado       VARCHAR(30) NULL COMMENT 'obligatorio en el sistema; NULL solo en registros viejos',
+    area                  VARCHAR(150) NULL COMMENT 'área de adscripción; obligatoria en el sistema',
+    CONSTRAINT uq_director_numero_empleado UNIQUE (numero_empleado),
     CONSTRAINT fk_director_usuario FOREIGN KEY (id_director)
         REFERENCES usuario(id_usuario) ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT fk_director_casa FOREIGN KEY (id_casa_cultura)
@@ -136,7 +164,10 @@ CREATE TABLE tutor (
     email              VARCHAR(150),
     curp               CHAR(18) UNIQUE,
     foto               VARCHAR(255),
-    fecha_registro     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    id_casa_cultura    INT UNSIGNED NULL COMMENT 'casa de cultura a la que pertenece; NULL solo en registros viejos sin casa deducible',
+    fecha_registro     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_tutor_casa FOREIGN KEY (id_casa_cultura)
+        REFERENCES casa_cultura(id_casa_cultura) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- =====================================================================
@@ -161,10 +192,13 @@ CREATE TABLE alumno (
     foto                              VARCHAR(255),
     id_tutor                         INT UNSIGNED NOT NULL,
     tipo_tutor                       ENUM('FAMILIAR','CONOCIDO'),
+    id_casa_cultura                  INT UNSIGNED NULL COMMENT 'casa de cultura a la que pertenece; NULL solo en registros viejos sin casa deducible',
     CONSTRAINT fk_alumno_usuario FOREIGN KEY (id_alumno)
         REFERENCES usuario(id_usuario) ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT fk_alumno_tutor FOREIGN KEY (id_tutor)
-        REFERENCES tutor(id_tutor) ON DELETE RESTRICT ON UPDATE CASCADE
+        REFERENCES tutor(id_tutor) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_alumno_casa FOREIGN KEY (id_casa_cultura)
+        REFERENCES casa_cultura(id_casa_cultura) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- =====================================================================
@@ -201,8 +235,9 @@ CREATE TABLE inscripcion (
     numero_folio             VARCHAR(30) NOT NULL UNIQUE,
     fecha_inscripcion        DATE NOT NULL,
     edad_al_inscribirse      TINYINT UNSIGNED,
-    direccion_actual         VARCHAR(255),
+    direccion_actual         VARCHAR(255) COMMENT 'ya no se pide en el formulario; se conserva la de registros viejos',
     monto_pagado             DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    costo_acordado           DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT 'lo que se paga en una sola exhibición: el costo del curso, o menos con beca o descuento',
     estado                   ENUM('ACTIVA','RETIRADA','COMPLETADA') NOT NULL DEFAULT 'ACTIVA',
     situacion_pago           ENUM('PAGO_COMPLETO','BECADO','DESCUENTO') NOT NULL DEFAULT 'PAGO_COMPLETO',
     CONSTRAINT fk_inscripcion_alumno FOREIGN KEY (id_alumno)

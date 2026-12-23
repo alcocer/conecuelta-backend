@@ -3,9 +3,16 @@
 namespace Tests\Feature\Concerns;
 
 use App\Models\Administrador;
+use App\Models\Alumno;
 use App\Models\CasaCultura;
+use App\Models\Curso;
 use App\Models\Director;
+use App\Models\Inscripcion;
+use App\Models\Maestro;
+use App\Models\Pago;
+use App\Models\Tutor;
 use App\Models\Usuario;
+use App\Services\PermisoAreaService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
@@ -28,6 +35,9 @@ trait CreaEsquemaDeUsuarios
             $table->date('fecha_nacimiento')->nullable();
             $table->string('genero')->nullable();
             $table->string('direccion')->nullable();
+            foreach (['calle', 'numero', 'colonia', 'municipio', 'cp'] as $columna) {
+                $table->string($columna)->nullable();
+            }
             $table->string('referencia')->nullable();
             $table->string('telefono', 20)->nullable();
             $table->string('correo_electronico', 150)->nullable()->unique();
@@ -46,6 +56,15 @@ trait CreaEsquemaDeUsuarios
             $table->string('apellido_materno', 100)->default('SIN APELLIDO');
             $table->string('nivel_acceso', 50)->nullable();
             $table->date('fecha_asignacion')->nullable();
+            $table->string('numero_empleado', 30)->nullable()->unique();
+            $table->string('area', 150)->nullable();
+            $table->boolean('es_general')->default(false);
+        });
+
+        Schema::create('administrador_permiso', function (Blueprint $table) {
+            $table->unsignedInteger('id_administrador');
+            $table->string('area', 50);
+            $table->primary(['id_administrador', 'area']);
         });
     }
 
@@ -61,6 +80,9 @@ trait CreaEsquemaDeUsuarios
             $table->string('municipio', 100)->nullable();
             $table->string('localidad', 100)->nullable();
             $table->string('direccion')->nullable();
+            foreach (['calle', 'numero', 'colonia', 'referencia'] as $columna) {
+                $table->string($columna)->nullable();
+            }
             $table->string('codigo_postal', 10)->nullable();
             $table->string('telefono', 20)->nullable();
             $table->string('redes_sociales')->nullable();
@@ -80,6 +102,8 @@ trait CreaEsquemaDeUsuarios
             $table->date('fecha_inicio_cargo')->nullable();
             $table->date('fecha_fin_cargo')->nullable();
             $table->string('numero_nombramiento', 50)->nullable();
+            $table->string('numero_empleado', 30)->nullable()->unique();
+            $table->string('area', 150)->nullable();
         });
 
         Schema::create('modificacion', function (Blueprint $table) {
@@ -92,6 +116,188 @@ trait CreaEsquemaDeUsuarios
         });
     }
 
+    /**
+     * Tablas del lado académico (maestros, tutores, alumnos, cursos,
+     * inscripciones, pagos, asistencias y constancias), para las pruebas de
+     * aislamiento entre casas. Requiere crearEsquemaDeCasasYDirectores().
+     */
+    protected function crearEsquemaAcademico(): void
+    {
+        Schema::create('maestro', function (Blueprint $table) {
+            $table->unsignedInteger('id_maestro')->primary();
+            $table->string('nombre', 100);
+            $table->string('apellido_paterno', 100);
+            $table->string('apellido_materno', 100)->default('SIN APELLIDO');
+            $table->unsignedInteger('id_casa_cultura');
+            foreach (['numero_empleado', 'numero_contrato', 'especialidad_artistica', 'formacion_academica', 'tipo_contrato',
+                'fecha_contratacion', 'horas_asignadas', 'curp', 'foto', 'ine_numero', 'ine_documento', 'comprobante_domicilio',
+                'hoja_trayectoria', 'semblanza', 'carta_compromiso_1', 'carta_compromiso_2'] as $columna) {
+                $table->string($columna)->nullable();
+            }
+        });
+
+        Schema::create('tutor', function (Blueprint $table) {
+            $table->increments('id_tutor');
+            $table->string('nombre', 100);
+            $table->string('apellido_paterno', 100);
+            $table->string('apellido_materno', 100)->default('SIN APELLIDO');
+            foreach (['sexo', 'calle', 'colonia', 'numero', 'cp', 'municipio', 'referencia', 'telefono1', 'email', 'foto'] as $columna) {
+                $table->string($columna)->nullable();
+            }
+            $table->string('curp', 18)->nullable()->unique();
+            $table->unsignedInteger('id_casa_cultura')->nullable();
+            $table->dateTime('fecha_registro')->useCurrent();
+        });
+
+        Schema::create('alumno', function (Blueprint $table) {
+            $table->unsignedInteger('id_alumno')->primary();
+            $table->string('nombre', 100);
+            $table->string('apellido_paterno', 100);
+            $table->string('apellido_materno', 100)->default('SIN APELLIDO');
+            $table->string('curp', 18)->unique();
+            foreach (['escolaridad', 'ocupacion', 'telefono_1', 'telefono_2', 'descripcion_enfermedad_alergia',
+                'nombre_padre_madre_tutor', 'parentesco_tutor', 'telefono_emergencia', 'foto', 'tipo_tutor'] as $columna) {
+                $table->string($columna)->nullable();
+            }
+            $table->boolean('padece_enfermedad')->default(false);
+            $table->string('grupo_indigena')->default('NINGUNO');
+            $table->unsignedInteger('id_tutor');
+            $table->unsignedInteger('id_casa_cultura')->nullable();
+        });
+
+        Schema::create('curso', function (Blueprint $table) {
+            $table->increments('id_curso');
+            $table->string('nombre_curso', 150);
+            $table->string('disciplina_artistica')->nullable();
+            $table->unsignedInteger('id_casa_cultura');
+            $table->unsignedInteger('id_maestro');
+            $table->date('fecha_inicio')->nullable();
+            $table->date('fecha_fin')->nullable();
+            $table->string('dias_clase')->nullable();
+            $table->time('hora_inicio')->nullable();
+            $table->time('hora_fin')->nullable();
+            $table->string('periodo')->default('ENERO-JULIO');
+            $table->unsignedSmallInteger('cupo_maximo')->nullable();
+            $table->decimal('costo_inscripcion', 10, 2)->default(0);
+            $table->string('estado')->default('ACTIVO');
+        });
+
+        Schema::create('inscripcion', function (Blueprint $table) {
+            $table->increments('id_inscripcion');
+            $table->unsignedInteger('id_alumno');
+            $table->unsignedInteger('id_curso');
+            $table->string('numero_folio', 30)->unique();
+            $table->date('fecha_inscripcion');
+            $table->unsignedTinyInteger('edad_al_inscribirse')->nullable();
+            $table->string('direccion_actual')->nullable();
+            $table->decimal('monto_pagado', 10, 2)->default(0);
+            $table->decimal('costo_acordado', 10, 2)->default(0);
+            $table->string('estado')->default('ACTIVA');
+            $table->string('situacion_pago')->default('PAGO_COMPLETO');
+            $table->unique(['id_alumno', 'id_curso']);
+        });
+
+        Schema::create('pago', function (Blueprint $table) {
+            $table->increments('id_pago');
+            $table->unsignedInteger('id_inscripcion');
+            $table->date('fecha_pago');
+            $table->decimal('monto', 10, 2);
+            $table->string('metodo_pago')->default('EFECTIVO');
+            $table->string('numero_recibo', 30)->nullable()->unique();
+            $table->unsignedInteger('id_usuario_recibio')->nullable();
+        });
+
+        Schema::create('asistencia', function (Blueprint $table) {
+            $table->increments('id_asistencia');
+            $table->unsignedInteger('id_inscripcion');
+            $table->date('fecha_clase');
+            $table->boolean('presente')->default(false);
+            $table->unique(['id_inscripcion', 'fecha_clase']);
+        });
+
+        Schema::create('constancia', function (Blueprint $table) {
+            $table->increments('id_constancia');
+            $table->unsignedInteger('id_inscripcion')->unique();
+            $table->date('fecha_emision');
+            $table->string('codigo_verificacion', 50)->unique();
+            $table->decimal('porcentaje_asistencia', 5, 2)->nullable();
+            $table->unsignedInteger('firmado_por')->nullable();
+        });
+    }
+
+    protected function crearMaestro(string $login, CasaCultura $casa): Maestro
+    {
+        $usuario = $this->crearUsuario($login, 'Correcta-2026', 'MAESTRO');
+
+        return Maestro::create(['id_maestro' => $usuario->id_usuario, 'id_casa_cultura' => $casa->id_casa_cultura]);
+    }
+
+    protected function crearTutor(string $nombre, ?CasaCultura $casa, ?string $curp = null): Tutor
+    {
+        return Tutor::create([
+            'nombre' => $nombre,
+            'apellido_paterno' => 'Prueba',
+            'curp' => $curp,
+            'id_casa_cultura' => $casa?->id_casa_cultura,
+        ]);
+    }
+
+    protected function crearAlumno(string $nombre, ?CasaCultura $casa, Tutor $tutor, string $curp): Alumno
+    {
+        $usuario = new Usuario;
+        $usuario->forceFill([
+            'nombre' => $nombre,
+            'apellido_paterno' => 'Prueba',
+            'usuario_login' => strtolower($nombre).'-alumno',
+            'contrasena' => 'Correcta-2026',
+            'rol' => 'ALUMNO',
+        ])->save();
+
+        return Alumno::create([
+            'id_alumno' => $usuario->id_usuario,
+            'curp' => $curp,
+            'id_tutor' => $tutor->id_tutor,
+            'id_casa_cultura' => $casa?->id_casa_cultura,
+        ]);
+    }
+
+    protected function crearCurso(string $nombre, CasaCultura $casa, Maestro $maestro, float $costo = 500): Curso
+    {
+        return Curso::create([
+            'nombre_curso' => $nombre,
+            'id_casa_cultura' => $casa->id_casa_cultura,
+            'id_maestro' => $maestro->id_maestro,
+            'periodo' => 'ENERO-JULIO',
+            'costo_inscripcion' => $costo,
+            'estado' => 'ACTIVO',
+        ]);
+    }
+
+    /**
+     * Inscripción de prueba; el costo acordado es el del curso salvo que se indique otro.
+     */
+    protected function crearInscripcion(Alumno $alumno, Curso $curso, string $folio, string $situacion = 'PAGO_COMPLETO', ?float $costoAcordado = null): Inscripcion
+    {
+        return Inscripcion::create([
+            'id_alumno' => $alumno->id_alumno,
+            'id_curso' => $curso->id_curso,
+            'numero_folio' => $folio,
+            'fecha_inscripcion' => '2026-01-15',
+            'situacion_pago' => $situacion,
+            'costo_acordado' => $costoAcordado ?? $curso->costo_inscripcion,
+        ]);
+    }
+
+    protected function crearPago(Inscripcion $inscripcion, float $monto, string $recibo): Pago
+    {
+        return Pago::create([
+            'id_inscripcion' => $inscripcion->id_inscripcion,
+            'fecha_pago' => '2026-01-15',
+            'monto' => $monto,
+            'numero_recibo' => $recibo,
+        ]);
+    }
+
     protected function crearUsuario(string $login, string $contrasena, string $rol = 'ADMINISTRADOR', string $estado = 'ACTIVO'): Usuario
     {
         $usuario = new Usuario;
@@ -99,6 +305,7 @@ trait CreaEsquemaDeUsuarios
             'nombre' => 'Prueba',
             'apellido_paterno' => ucfirst($login),
             'usuario_login' => $login,
+            'correo_electronico' => $login.'@prueba.test',
             'contrasena' => $contrasena,
             'rol' => $rol,
             'estado' => $estado,
@@ -107,10 +314,22 @@ trait CreaEsquemaDeUsuarios
         return $usuario;
     }
 
-    protected function crearAdministrador(string $login, string $estado = 'ACTIVO'): Usuario
+    /**
+     * Administrador de prueba. Por defecto no es el general y tiene todas las
+     * áreas (como los administradores que ya existían al migrar); $areas
+     * permite darle solo algunas.
+     */
+    protected function crearAdministrador(string $login, string $estado = 'ACTIVO', bool $general = false, ?array $areas = null): Usuario
     {
         $usuario = $this->crearUsuario($login, 'Correcta-2026', 'ADMINISTRADOR', $estado);
-        Administrador::create(['id_administrador' => $usuario->id_usuario, 'nivel_acceso' => 'TOTAL']);
+        $administrador = Administrador::create([
+            'id_administrador' => $usuario->id_usuario,
+            'nivel_acceso' => 'TOTAL',
+            'numero_empleado' => 'EMP-'.strtoupper($login),
+            'area' => 'Área de prueba',
+        ]);
+        $administrador->forceFill(['es_general' => $general])->save();
+        app(PermisoAreaService::class)->guardarAreas($usuario->id_usuario, $areas ?? array_keys(PermisoAreaService::AREAS));
 
         return $usuario;
     }
@@ -128,6 +347,8 @@ trait CreaEsquemaDeUsuarios
             'id_casa_cultura' => $casa->id_casa_cultura,
             'fecha_inicio_cargo' => '2026-01-01',
             'fecha_fin_cargo' => $fechaFinCargo,
+            'numero_empleado' => 'EMP-'.strtoupper($login),
+            'area' => 'Área de prueba',
         ]);
         $casa->update(['id_director' => $usuario->id_usuario]);
 

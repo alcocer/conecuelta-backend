@@ -29,6 +29,8 @@ class Director extends Model
         'fecha_inicio_cargo',
         'fecha_fin_cargo',
         'numero_nombramiento',
+        'numero_empleado',
+        'area',
     ];
 
     /**

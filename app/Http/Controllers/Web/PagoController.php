@@ -6,14 +6,16 @@ use App\Http\Controllers\Controller;
 use App\Models\Inscripcion;
 use App\Models\Pago;
 use App\Services\AccesoService;
+use App\Services\CobroInscripcionService;
 use App\Services\RegistroModificacionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Panel web de pagos de inscripciones. Cada alta o baja actualiza
- * inscripcion.monto_pagado en la misma transacción.
+ * Panel web de pagos de inscripciones. Cada inscripción se paga en una sola
+ * exhibición, por su costo acordado (ver CobroInscripcionService). Cada alta o
+ * baja actualiza inscripcion.monto_pagado en la misma transacción.
  */
 class PagoController extends Controller
 {
@@ -24,6 +26,7 @@ class PagoController extends Controller
     public function __construct(
         private AccesoService $acceso,
         private RegistroModificacionService $modificaciones,
+        private CobroInscripcionService $cobro,
     ) {}
 
     /**
@@ -46,14 +49,18 @@ class PagoController extends Controller
     }
 
     /**
-     * Muestra el formulario con las inscripciones visibles que no están retiradas.
+     * Muestra el formulario con las inscripciones visibles, no retiradas, que
+     * todavía no están pagadas (sin pago y con costo acordado mayor que 0).
      */
     public function create(Request $request)
     {
         $usuario = $request->user();
         $inscripcionesQuery = Inscripcion::with(['alumno.usuario', 'curso']);
         $inscripciones = $this->acceso->filtrarInscripcionesPorRol($inscripcionesQuery, $usuario)
-            ->where('estado', '!=', 'RETIRADA')->get();
+            ->where('estado', '!=', 'RETIRADA')
+            ->where('costo_acordado', '>', 0)
+            ->whereDoesntHave('pagos')
+            ->get();
 
         $seleccionada = $request->integer('id_inscripcion');
 
@@ -61,8 +68,9 @@ class PagoController extends Controller
     }
 
     /**
-     * Registra el pago (con número de recibo y quién lo recibe), suma el monto a
-     * la inscripción y lo anota en la bitácora.
+     * Registra el pago único de la inscripción (con número de recibo y quién lo
+     * recibe): el monto debe ser exactamente el costo acordado y no puede
+     * haber otro pago. Lo suma a la inscripción y lo anota en la bitácora.
      */
     public function store(Request $request)
     {
@@ -85,8 +93,12 @@ class PagoController extends Controller
         $data['numero_recibo'] = 'REC-'.date('Ymd').'-'.Str::upper(Str::random(6));
         $data['id_usuario_recibio'] = $request->user()->id_usuario;
 
-        // El pago, la suma al total pagado de la inscripción y la bitácora van juntos.
+        // La revisión (inscripción bloqueada para que no entren dos pagos a la
+        // vez), el pago, la suma al total pagado y la bitácora van juntos.
         DB::transaction(function () use ($data, $request, $inscripcion) {
+            $bloqueada = Inscripcion::whereKey($inscripcion->id_inscripcion)->lockForUpdate()->first();
+            $this->cobro->validarPagoNuevo($bloqueada, $data['monto']);
+
             Pago::create($data);
             Inscripcion::where('id_inscripcion', $data['id_inscripcion'])->increment('monto_pagado', $data['monto']);
 

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\DireccionService;
+use App\Services\PermisoAreaService;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Laravel\Sanctum\HasApiTokens;
 
@@ -26,6 +28,11 @@ class Usuario extends Authenticatable
         'fecha_nacimiento',
         'genero',
         'direccion',
+        'calle',
+        'numero',
+        'colonia',
+        'municipio',
+        'cp',
         'referencia',
         'telefono',
         'correo_electronico',
@@ -114,5 +121,31 @@ class Usuario extends Authenticatable
             'ALUMNO' => $this->alumno,
             default => null,
         };
+    }
+
+    /**
+     * Dirección completa armada con sus partes (calle y número, colonia,
+     * municipio y código postal), o "" si no tiene ninguna.
+     */
+    public function direccionCompleta(): string
+    {
+        return DireccionService::armar($this->calle, $this->numero, $this->colonia, $this->municipio, $this->cp);
+    }
+
+    /**
+     * Indica si puede usar un área del sistema (permisos por área de los
+     * administradores; a los demás roles no los restringe). Ver PermisoAreaService.
+     */
+    public function tieneArea(string $area): bool
+    {
+        return app(PermisoAreaService::class)->tieneArea($this, $area);
+    }
+
+    /**
+     * Indica si es el administrador general.
+     */
+    public function esAdministradorGeneral(): bool
+    {
+        return app(PermisoAreaService::class)->esGeneral($this);
     }
 }

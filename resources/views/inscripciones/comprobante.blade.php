@@ -54,7 +54,7 @@
         </tr>
         <tr>
             <td class="etiqueta">Dirección actual</td>
-            <td colspan="3">{{ $inscripcion->direccion_actual ?: $inscripcion->alumno->usuario->direccion ?: '—' }}</td>
+            <td colspan="3">{{ $inscripcion->direccion_actual ?: $inscripcion->alumno->usuario->direccionCompleta() ?: '—' }}</td>
         </tr>
         <tr>
             <td class="etiqueta">Teléfono 1</td>
@@ -121,6 +121,12 @@
             <td>${{ number_format($inscripcion->curso->costo_inscripcion, 2) }} MXN</td>
             <td class="etiqueta">Situación de pago</td>
             <td>{{ str_replace('_', ' ', $inscripcion->situacion_pago) }}</td>
+        </tr>
+        <tr>
+            <td class="etiqueta">Costo acordado</td>
+            <td>${{ number_format($inscripcion->costo_acordado, 2) }} MXN</td>
+            <td class="etiqueta">Pago</td>
+            <td>{{ $inscripcion->estaPagada() ? 'Pagada' : 'Sin pagar' }}</td>
         </tr>
     </table>
 

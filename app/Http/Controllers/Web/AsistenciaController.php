@@ -37,7 +37,9 @@ class AsistenciaController extends Controller
 
         // Filtro opcional por maestro.
         if ($request->filled('id_maestro')) {
-            $maestroFiltro = Maestro::with('usuario')->findOrFail($request->integer('id_maestro'));
+            // Solo se puede filtrar por un maestro que el usuario puede ver (404 si no).
+            $maestroFiltro = $this->acceso->filtrarMaestrosPorRol(Maestro::with('usuario'), $usuario)
+                ->findOrFail($request->integer('id_maestro'));
             $cursos = $cursos->where('id_maestro', $maestroFiltro->id_maestro)->values();
         }
 
@@ -127,6 +129,14 @@ class AsistenciaController extends Controller
 
         // Ids de las inscripciones marcadas como presentes.
         $presentes = collect($data['presentes'] ?? [])->map(fn ($v) => (int) $v)->all();
+
+        // Todas las inscripciones enviadas tienen que ser de este curso: no se puede
+        // marcar asistencia en inscripciones de otro curso u otra casa.
+        $idsEnviados = collect($data['inscripciones'])->map(fn ($v) => (int) $v)->unique();
+        $idsDelCurso = Inscripcion::where('id_curso', $curso->id_curso)->whereIn('id_inscripcion', $idsEnviados)->count();
+        if ($idsDelCurso !== $idsEnviados->count()) {
+            abort(403, 'No tiene permisos sobre esas inscripciones.');
+        }
 
         // Cada alumno de la lista queda como presente o ausente en esa fecha (crea o actualiza).
         foreach ($data['inscripciones'] as $idInscripcion) {

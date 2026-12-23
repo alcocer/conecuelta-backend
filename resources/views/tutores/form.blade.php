@@ -10,6 +10,21 @@
 
             <h3 class="mt-0">Datos personales</h3>
 
+            {{-- Solo el administrador elige la casa; el director registra en la suya. --}}
+            @if (auth()->user()->rol === 'ADMINISTRADOR')
+                <div class="form-fila">
+                    <div class="form-grupo">
+                        <label for="id_casa_cultura">Casa de cultura</label>
+                        <select id="id_casa_cultura" name="id_casa_cultura" required>
+                            <option value="">Seleccione una casa</option>
+                            @foreach ($casas ?? [] as $c)
+                                <option value="{{ $c->id_casa_cultura }}" @selected(old('id_casa_cultura', $tutor->id_casa_cultura) == $c->id_casa_cultura)>{{ $c->nombre }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+            @endif
+
             @unless ($tutor->exists)
                 <div class="form-fila">
                     <div class="form-grupo">
@@ -47,7 +62,7 @@
                 </div>
                 <div class="form-grupo">
                     <label for="curp">CURP</label>
-                    <input type="text" id="curp" name="curp" value="{{ old('curp', $tutor->curp) }}" maxlength="18" style="text-transform:uppercase;">
+                    <input type="text" id="curp" name="curp" value="{{ old('curp', $tutor->curp) }}" maxlength="18" minlength="18" pattern="[A-Za-z0-9]{18}" title="La CURP debe tener exactamente 18 caracteres" style="text-transform:uppercase;" oninput="this.value = this.value.toUpperCase()">
                 </div>
                 <div class="form-grupo">
                     <label for="telefono1">Teléfono</label>
@@ -58,7 +73,7 @@
             <div class="form-fila">
                 <div class="form-grupo">
                     <label for="email">Correo electrónico</label>
-                    <input type="email" id="email" name="email" value="{{ old('email', $tutor->email) }}">
+                    <input type="email" id="email" name="email" value="{{ old('email', $tutor->email) }}" required>
                 </div>
             </div>
 

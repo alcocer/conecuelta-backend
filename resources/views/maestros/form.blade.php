@@ -27,10 +27,6 @@
             @unless ($maestro->exists)
                 <div class="form-fila">
                     <div class="form-grupo">
-                        <label for="documento_identidad">Documento de identidad</label>
-                        <input type="text" id="documento_identidad" name="documento_identidad" value="{{ old('documento_identidad') }}">
-                    </div>
-                    <div class="form-grupo">
                         <label for="fecha_nacimiento">Fecha de nacimiento</label>
                         <input type="date" id="fecha_nacimiento" name="fecha_nacimiento" value="{{ old('fecha_nacimiento') }}">
                     </div>
@@ -54,18 +50,16 @@
                 </div>
             @endunless
 
+            @include('partials.direccion', ['origen' => $maestro->usuario])
+
             <div class="form-fila">
-                <div class="form-grupo">
-                    <label for="direccion">Dirección</label>
-                    <input type="text" id="direccion" name="direccion" value="{{ old('direccion', $maestro->usuario->direccion ?? '') }}">
-                </div>
                 <div class="form-grupo">
                     <label for="telefono">Teléfono</label>
                     <input type="text" id="telefono" name="telefono" value="{{ old('telefono', $maestro->usuario->telefono ?? '') }}" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" title="Debe contener exactamente 10 números" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10)">
                 </div>
                 <div class="form-grupo">
                     <label for="correo_electronico">Correo electrónico</label>
-                    <input type="email" id="correo_electronico" name="correo_electronico" value="{{ old('correo_electronico', $maestro->usuario->correo_electronico ?? '') }}">
+                    <input type="email" id="correo_electronico" name="correo_electronico" value="{{ old('correo_electronico', $maestro->usuario->correo_electronico ?? '') }}" required>
                 </div>
             </div>
 
@@ -149,7 +143,7 @@
             <div class="form-fila">
                 <div class="form-grupo">
                     <label for="curp">CURP</label>
-                    <input type="text" id="curp" name="curp" maxlength="18" value="{{ old('curp', $maestro->curp) }}">
+                    <input type="text" id="curp" name="curp" value="{{ old('curp', $maestro->curp) }}" maxlength="18" minlength="18" pattern="[A-Za-z0-9]{18}" title="La CURP debe tener exactamente 18 caracteres" style="text-transform:uppercase;" oninput="this.value = this.value.toUpperCase()">
                 </div>
                 <div class="form-grupo">
                     <label for="ine_numero">Clave de elector (INE)</label>

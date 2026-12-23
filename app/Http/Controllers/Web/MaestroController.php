@@ -7,6 +7,8 @@ use App\Models\CasaCultura;
 use App\Models\Maestro;
 use App\Models\Usuario;
 use App\Services\AccesoService;
+use App\Services\DatosPersonalesService;
+use App\Services\DireccionService;
 use App\Services\DocumentoMaestroService;
 use App\Services\RegistroModificacionService;
 use Illuminate\Database\QueryException;
@@ -35,32 +37,30 @@ class MaestroController extends Controller
         private AccesoService $acceso,
         private DocumentoMaestroService $documentos,
         private RegistroModificacionService $modificaciones,
+        private DatosPersonalesService $datosPersonales,
+        private DireccionService $direccion,
     ) {}
 
     /**
-     * Muestra los maestros: el DIRECTOR ve los de su casa y el MAESTRO solo su propio registro.
+     * Muestra los maestros: el DIRECTOR y el ALUMNO ven los de su casa y el MAESTRO
+     * solo su propio registro.
      */
     public function index(Request $request)
     {
-        $usuario = $request->user();
-        $query = Maestro::with(['usuario', 'casaCultura']);
-
-        if ($usuario->rol === 'DIRECTOR') {
-            $query->where('id_casa_cultura', $this->acceso->casaDelDirector($usuario));
-        } elseif ($usuario->rol === 'MAESTRO') {
-            $query->where('id_maestro', $usuario->id_usuario);
-        }
-
-        $maestros = $query->get();
+        $maestros = $this->acceso->filtrarMaestrosPorRol(Maestro::with(['usuario', 'casaCultura']), $request->user())->get();
 
         return view('maestros.index', compact('maestros'));
     }
 
     /**
-     * Muestra la ficha de un maestro con su casa de cultura.
+     * Muestra la ficha de un maestro con su casa de cultura, si el rol puede verlo.
      */
-    public function show(Maestro $maestro)
+    public function show(Request $request, Maestro $maestro)
     {
+        if (! $this->acceso->puedeVerMaestro($request->user(), $maestro)) {
+            abort(403, 'No tiene permisos sobre este maestro.');
+        }
+
         $maestro->load(['usuario', 'casaCultura']);
 
         return view('maestros.show', compact('maestro'));
@@ -84,17 +84,19 @@ class MaestroController extends Controller
      */
     public function store(Request $request)
     {
+        // El CURP se recibe sin espacios y en mayúsculas.
+        $this->datosPersonales->normalizarCurp($request);
+
         // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate(array_merge([
             'nombre' => ['required', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
             'apellido_paterno' => ['required', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
             'apellido_materno' => ['nullable', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
-            'documento_identidad' => 'nullable|string|max:20|unique:usuario,documento_identidad',
             'fecha_nacimiento' => 'nullable|date',
             'genero' => 'nullable|in:MASCULINO,FEMENINO,OTRO,PREFIERO NO DECIRLO',
-            'direccion' => 'nullable|string|max:255',
+            ...$this->direccion->reglas(),
             'telefono' => 'nullable|digits:10',
-            'correo_electronico' => 'nullable|email|max:150|unique:usuario,correo_electronico',
+            'correo_electronico' => $this->datosPersonales->reglasCorreoUsuario(),
             'usuario_login' => 'required|string|max:50|unique:usuario,usuario_login',
             'contrasena' => 'required|string|min:6',
             'id_casa_cultura' => 'required|exists:casa_cultura,id_casa_cultura',
@@ -105,11 +107,11 @@ class MaestroController extends Controller
             'tipo_contrato' => 'nullable|in:INDEPENDIENTE,DE_CONTRATO,INBAL',
             'fecha_contratacion' => 'nullable|date',
             'horas_asignadas' => 'nullable|integer|min:0',
-            'curp' => 'nullable|string|size:18',
+            'curp' => $this->datosPersonales->reglasCurp(false),
             'foto' => 'nullable|image|max:5120',
             'ine_numero' => 'nullable|string|max:20',
             'semblanza' => 'nullable|string',
-        ], $this->documentos->reglasValidacion()), self::MENSAJES_SOLO_LETRAS);
+        ], $this->documentos->reglasValidacion()), self::MENSAJES_SOLO_LETRAS + $this->datosPersonales->mensajes());
 
         // Un director solo puede registrar maestros en su casa.
         if (! $this->acceso->puedeAccederCasa($request->user(), $data['id_casa_cultura'])) {
@@ -122,10 +124,9 @@ class MaestroController extends Controller
                 'nombre' => $data['nombre'],
                 'apellido_paterno' => $data['apellido_paterno'],
                 'apellido_materno' => ($data['apellido_materno'] ?? null) ?: 'SIN APELLIDO',
-                'documento_identidad' => $data['documento_identidad'] ?? null,
                 'fecha_nacimiento' => $data['fecha_nacimiento'] ?? null,
                 'genero' => $data['genero'] ?? null,
-                'direccion' => $data['direccion'] ?? null,
+                ...$this->direccion->datosPersona($data),
                 'telefono' => $data['telefono'] ?? null,
                 'correo_electronico' => $data['correo_electronico'] ?? null,
                 'usuario_login' => $data['usuario_login'],
@@ -189,14 +190,17 @@ class MaestroController extends Controller
             abort(403, 'No tiene permisos sobre este maestro.');
         }
 
+        // El CURP se recibe sin espacios y en mayúsculas.
+        $this->datosPersonales->normalizarCurp($request);
+
         // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate(array_merge([
             'nombre' => ['sometimes', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
             'apellido_paterno' => ['sometimes', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
             'apellido_materno' => ['nullable', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
-            'direccion' => 'nullable|string|max:255',
+            ...$this->direccion->reglas(),
             'telefono' => 'nullable|digits:10',
-            'correo_electronico' => 'nullable|email|max:150|unique:usuario,correo_electronico,'.$maestro->id_maestro.',id_usuario',
+            'correo_electronico' => $this->datosPersonales->reglasCorreoUsuario($maestro->usuario),
             'usuario_login' => 'required|string|max:50|unique:usuario,usuario_login,'.$maestro->id_maestro.',id_usuario',
             'estado' => 'nullable|in:ACTIVO,INACTIVO',
             'id_casa_cultura' => 'sometimes|exists:casa_cultura,id_casa_cultura',
@@ -207,10 +211,10 @@ class MaestroController extends Controller
             'tipo_contrato' => 'nullable|in:INDEPENDIENTE,DE_CONTRATO,INBAL',
             'fecha_contratacion' => 'nullable|date',
             'horas_asignadas' => 'nullable|integer|min:0',
-            'curp' => 'nullable|string|size:18',
+            'curp' => $this->datosPersonales->reglasCurp(false, $maestro->id_maestro),
             'ine_numero' => 'nullable|string|max:20',
             'semblanza' => 'nullable|string',
-        ], $this->documentos->reglasValidacion()), self::MENSAJES_SOLO_LETRAS);
+        ], $this->documentos->reglasValidacion()), self::MENSAJES_SOLO_LETRAS + $this->datosPersonales->mensajes());
 
         // Si el apellido materno llega vacío se guarda 'SIN APELLIDO' (la columna es NOT NULL).
         if (array_key_exists('apellido_materno', $data)) {
@@ -230,7 +234,7 @@ class MaestroController extends Controller
         // Se actualizan en una transacción la tabla usuario y la tabla maestro.
         DB::transaction(function () use ($data, $rutas, $maestro, $request) {
             $maestro->usuario->update(array_intersect_key($data, array_flip([
-                'nombre', 'apellido_paterno', 'apellido_materno', 'direccion', 'telefono', 'correo_electronico', 'usuario_login', 'estado',
+                'nombre', 'apellido_paterno', 'apellido_materno', 'calle', 'numero', 'colonia', 'municipio', 'cp', 'referencia', 'telefono', 'correo_electronico', 'usuario_login', 'estado',
             ])));
 
             $maestro->update(array_merge(
@@ -248,7 +252,8 @@ class MaestroController extends Controller
     }
 
     /**
-     * Elimina al maestro (borrando su usuario) y sus documentos; si tiene cursos\nasignados muestra el error. Lo anota en la bitácora.
+     * Elimina al maestro (borrando su usuario) y sus documentos; si tiene cursos
+     * asignados muestra el error. Lo anota en la bitácora.
      */
     public function destroy(Request $request, Maestro $maestro)
     {
@@ -276,6 +281,11 @@ class MaestroController extends Controller
      */
     public function restablecerContrasena(Request $request, Maestro $maestro)
     {
+        // Un director solo puede restablecer la contraseña de maestros de su casa.
+        if (! $this->acceso->puedeAccederCasa($request->user(), $maestro->id_casa_cultura)) {
+            abort(403, 'No tiene permisos sobre este maestro.');
+        }
+
         $data = $request->validate([
             'contrasena' => 'required|string|min:6|confirmed',
         ]);
@@ -312,8 +322,12 @@ class MaestroController extends Controller
     /**
      * Sirve la fotografía del maestro desde el disco privado, o 404 si no tiene.
      */
-    public function foto(Maestro $maestro)
+    public function foto(Request $request, Maestro $maestro)
     {
+        if (! $this->acceso->puedeVerMaestro($request->user(), $maestro)) {
+            abort(403, 'No tiene permisos sobre este maestro.');
+        }
+
         if (! $maestro->foto || ! Storage::disk('local')->exists($maestro->foto)) {
             abort(404, 'El maestro no tiene fotografía cargada.');
         }

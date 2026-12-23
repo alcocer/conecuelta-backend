@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\CasaCultura;
 use App\Services\AccesoService;
+use App\Services\DireccionService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 
@@ -17,21 +18,30 @@ class CasaCulturaController extends Controller
     /**
      * Recibe el servicio que decide qué registros puede ver cada rol.
      */
-    public function __construct(private AccesoService $acceso) {}
+    public function __construct(
+        private AccesoService $acceso,
+        private DireccionService $direccion,
+    ) {}
 
     /**
-     * Lista las casas de cultura con su director.
+     * Lista las casas de cultura con su director: el administrador ve todas; los
+     * demás roles solo la casa a la que pertenecen.
      */
-    public function index()
+    public function index(Request $request)
     {
-        return CasaCultura::with('director.usuario')->get();
+        return $this->acceso->filtrarCasasPorRol(CasaCultura::with('director.usuario'), $request->user())->get();
     }
 
     /**
-     * Devuelve una casa de cultura con su director.
+     * Devuelve una casa de cultura con su director, si el usuario pertenece a
+     * esa casa (o es administrador).
      */
-    public function show(CasaCultura $casaCultura)
+    public function show(Request $request, CasaCultura $casaCultura)
     {
+        if (! $this->acceso->puedeVerCasa($request->user(), $casaCultura->id_casa_cultura)) {
+            return response()->json(['message' => 'No tiene permisos sobre esta casa de cultura.'], 403);
+        }
+
         return $casaCultura->load('director.usuario');
     }
 
@@ -42,10 +52,8 @@ class CasaCulturaController extends Controller
     {
         $data = $request->validate([
             'nombre' => 'required|string|max:150',
-            'municipio' => 'nullable|string|max:100',
             'localidad' => 'nullable|string|max:100',
-            'direccion' => 'nullable|string|max:255',
-            'codigo_postal' => 'nullable|string|max:10',
+            ...$this->direccion->reglas('codigo_postal'),
             'telefono' => 'nullable|digits:10',
             'redes_sociales' => 'nullable|string|max:255',
             'correo' => 'nullable|email|max:150',
@@ -68,10 +76,8 @@ class CasaCulturaController extends Controller
 
         $data = $request->validate([
             'nombre' => 'sometimes|required|string|max:150',
-            'municipio' => 'nullable|string|max:100',
             'localidad' => 'nullable|string|max:100',
-            'direccion' => 'nullable|string|max:255',
-            'codigo_postal' => 'nullable|string|max:10',
+            ...$this->direccion->reglas('codigo_postal'),
             'telefono' => 'nullable|digits:10',
             'redes_sociales' => 'nullable|string|max:255',
             'correo' => 'nullable|email|max:150',

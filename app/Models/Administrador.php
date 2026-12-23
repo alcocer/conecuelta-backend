@@ -25,7 +25,20 @@ class Administrador extends Model
         'apellido_materno',
         'nivel_acceso',
         'fecha_asignacion',
+        'numero_empleado',
+        'area',
     ];
+
+    /**
+     * es_general no se asigna desde formularios: solo la migración (o la base)
+     * marca al administrador general.
+     */
+    protected function casts(): array
+    {
+        return [
+            'es_general' => 'boolean',
+        ];
+    }
 
     /**
      * Usuario al que pertenece este perfil (mismo id).

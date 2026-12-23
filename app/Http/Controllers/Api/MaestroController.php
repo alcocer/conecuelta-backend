@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Maestro;
 use App\Models\Usuario;
 use App\Services\AccesoService;
+use App\Services\DatosPersonalesService;
+use App\Services\DireccionService;
 use App\Services\DocumentoMaestroService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -24,19 +26,17 @@ class MaestroController extends Controller
     public function __construct(
         private AccesoService $acceso,
         private DocumentoMaestroService $documentos,
+        private DatosPersonalesService $datosPersonales,
+        private DireccionService $direccion,
     ) {}
 
     /**
-     * Lista los maestros (el DIRECTOR solo los de su casa); filtro opcional por id_casa_cultura.
+     * Lista los maestros que el rol puede ver (el DIRECTOR y el ALUMNO los de su
+     * casa, el MAESTRO solo a sí mismo); filtro opcional por id_casa_cultura.
      */
     public function index(Request $request)
     {
-        $usuario = $request->user();
-        $query = Maestro::with(['usuario', 'casaCultura']);
-
-        if ($usuario->rol === 'DIRECTOR') {
-            $query->where('id_casa_cultura', $this->acceso->casaDelDirector($usuario));
-        }
+        $query = $this->acceso->filtrarMaestrosPorRol(Maestro::with(['usuario', 'casaCultura']), $request->user());
 
         if ($request->filled('id_casa_cultura')) {
             $query->where('id_casa_cultura', $request->id_casa_cultura);
@@ -46,10 +46,14 @@ class MaestroController extends Controller
     }
 
     /**
-     * Devuelve un maestro con su usuario y su casa de cultura.
+     * Devuelve un maestro con su usuario y su casa de cultura, si el rol puede verlo.
      */
-    public function show(Maestro $maestro)
+    public function show(Request $request, Maestro $maestro)
     {
+        if (! $this->acceso->puedeVerMaestro($request->user(), $maestro)) {
+            return response()->json(['message' => 'No tiene permisos sobre este maestro.'], 403);
+        }
+
         return $maestro->load(['usuario', 'casaCultura']);
     }
 
@@ -59,17 +63,19 @@ class MaestroController extends Controller
      */
     public function store(Request $request)
     {
+        // El CURP se recibe sin espacios y en mayúsculas.
+        $this->datosPersonales->normalizarCurp($request);
+
         $data = $request->validate(array_merge([
             // datos de usuario
             'nombre' => 'required|string|max:100',
             'apellido_paterno' => 'required|string|max:100',
             'apellido_materno' => 'nullable|string|max:100',
-            'documento_identidad' => 'nullable|string|max:20|unique:usuario,documento_identidad',
             'fecha_nacimiento' => 'nullable|date',
             'genero' => 'nullable|in:MASCULINO,FEMENINO,OTRO,PREFIERO NO DECIRLO',
-            'direccion' => 'nullable|string|max:255',
+            ...$this->direccion->reglas(),
             'telefono' => 'nullable|digits:10',
-            'correo_electronico' => 'nullable|email|max:150|unique:usuario,correo_electronico',
+            'correo_electronico' => $this->datosPersonales->reglasCorreoUsuario(),
             'usuario_login' => 'required|string|max:50|unique:usuario,usuario_login',
             'contrasena' => 'required|string|min:6',
             // datos específicos de maestro
@@ -81,10 +87,10 @@ class MaestroController extends Controller
             'tipo_contrato' => 'nullable|in:INDEPENDIENTE,DE_CONTRATO,INBAL',
             'fecha_contratacion' => 'nullable|date',
             'horas_asignadas' => 'nullable|integer|min:0',
-            'curp' => 'nullable|string|size:18',
+            'curp' => $this->datosPersonales->reglasCurp(false),
             'ine_numero' => 'nullable|string|max:20',
             'semblanza' => 'nullable|string',
-        ], $this->documentos->reglasValidacion()));
+        ], $this->documentos->reglasValidacion()), $this->datosPersonales->mensajes());
 
         // Un director solo puede registrar maestros en su casa.
         if (! $this->acceso->puedeAccederCasa($request->user(), $data['id_casa_cultura'])) {
@@ -97,10 +103,9 @@ class MaestroController extends Controller
                 'nombre' => $data['nombre'],
                 'apellido_paterno' => $data['apellido_paterno'],
                 'apellido_materno' => ($data['apellido_materno'] ?? null) ?: 'SIN APELLIDO',
-                'documento_identidad' => $data['documento_identidad'] ?? null,
                 'fecha_nacimiento' => $data['fecha_nacimiento'] ?? null,
                 'genero' => $data['genero'] ?? null,
-                'direccion' => $data['direccion'] ?? null,
+                ...$this->direccion->datosPersona($data),
                 'telefono' => $data['telefono'] ?? null,
                 'correo_electronico' => $data['correo_electronico'] ?? null,
                 'usuario_login' => $data['usuario_login'],
@@ -140,14 +145,17 @@ class MaestroController extends Controller
             return response()->json(['message' => 'No tiene permisos sobre este maestro.'], 403);
         }
 
+        // El CURP se recibe sin espacios y en mayúsculas.
+        $this->datosPersonales->normalizarCurp($request);
+
         // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate(array_merge([
             'nombre' => 'sometimes|string|max:100',
             'apellido_paterno' => 'sometimes|string|max:100',
             'apellido_materno' => 'nullable|string|max:100',
-            'direccion' => 'nullable|string|max:255',
+            ...$this->direccion->reglas(),
             'telefono' => 'nullable|digits:10',
-            'correo_electronico' => 'nullable|email|max:150|unique:usuario,correo_electronico,'.$maestro->id_maestro.',id_usuario',
+            'correo_electronico' => $this->datosPersonales->reglasCorreoUsuario($maestro->usuario),
             'usuario_login' => 'sometimes|required|string|max:50|unique:usuario,usuario_login,'.$maestro->id_maestro.',id_usuario',
             'estado' => 'nullable|in:ACTIVO,INACTIVO',
             'id_casa_cultura' => 'sometimes|exists:casa_cultura,id_casa_cultura',
@@ -158,10 +166,10 @@ class MaestroController extends Controller
             'tipo_contrato' => 'nullable|in:INDEPENDIENTE,DE_CONTRATO,INBAL',
             'fecha_contratacion' => 'nullable|date',
             'horas_asignadas' => 'nullable|integer|min:0',
-            'curp' => 'nullable|string|size:18',
+            'curp' => $this->datosPersonales->reglasCurp(false, $maestro->id_maestro),
             'ine_numero' => 'nullable|string|max:20',
             'semblanza' => 'nullable|string',
-        ], $this->documentos->reglasValidacion()));
+        ], $this->documentos->reglasValidacion()), $this->datosPersonales->mensajes());
 
         // Si el apellido materno llega vacío se guarda 'SIN APELLIDO' (la columna es NOT NULL).
         if (array_key_exists('apellido_materno', $data)) {
@@ -181,7 +189,7 @@ class MaestroController extends Controller
         // Se actualizan en una transacción la tabla usuario y la tabla maestro.
         DB::transaction(function () use ($data, $rutas, $maestro) {
             $maestro->usuario->update(array_intersect_key($data, array_flip([
-                'nombre', 'apellido_paterno', 'apellido_materno', 'direccion', 'telefono', 'correo_electronico', 'usuario_login', 'estado',
+                'nombre', 'apellido_paterno', 'apellido_materno', 'calle', 'numero', 'colonia', 'municipio', 'cp', 'referencia', 'telefono', 'correo_electronico', 'usuario_login', 'estado',
             ])));
 
             $maestro->update(array_merge(
@@ -224,6 +232,11 @@ class MaestroController extends Controller
      */
     public function restablecerContrasena(Request $request, Maestro $maestro)
     {
+        // Un director solo puede restablecer la contraseña de maestros de su casa.
+        if (! $this->acceso->puedeAccederCasa($request->user(), $maestro->id_casa_cultura)) {
+            return response()->json(['message' => 'No tiene permisos sobre este maestro.'], 403);
+        }
+
         $data = $request->validate([
             'contrasena' => 'required|string|min:6|confirmed',
         ]);

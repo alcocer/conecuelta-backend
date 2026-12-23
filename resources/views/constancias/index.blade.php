@@ -5,7 +5,7 @@
 @section('contenido')
     <div class="barra-acciones">
         <span class="texto-suave">{{ $constancias->count() }} reconocimiento(s) emitidos</span>
-        @if (in_array(auth()->user()->rol, ['ADMINISTRADOR', 'DIRECTOR']))
+        @if (auth()->user()->rol === 'DIRECTOR')
             <a href="{{ route('constancias.create') }}" class="btn">+ Emitir reconocimiento</a>
         @endif
     </div>
@@ -32,7 +32,7 @@
                         <td>{{ $c->fecha_emision }}</td>
                         <td class="acciones">
                             <a href="{{ route('constancias.show', $c) }}" class="btn btn--secundario btn--pequeno">Ver / imprimir</a>
-                            @if (in_array(auth()->user()->rol, ['ADMINISTRADOR', 'DIRECTOR']))
+                            @if (auth()->user()->rol === 'DIRECTOR')
                                 <form method="POST" action="{{ route('constancias.destroy', $c) }}" onsubmit="return confirm('¿Eliminar este reconocimiento?');">
                                     @csrf @method('DELETE')
                                     <button type="submit" class="btn btn--peligro btn--pequeno">Eliminar</button>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Models\CasaCultura;
 use App\Services\AccesoService;
+use App\Services\DireccionService;
 use App\Services\RegistroModificacionService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -23,23 +24,28 @@ class CasaCulturaController extends Controller
     public function __construct(
         private AccesoService $acceso,
         private RegistroModificacionService $modificaciones,
+        private DireccionService $direccion,
     ) {}
 
     /**
-     * Muestra la lista de casas de cultura con su director.
+     * Muestra la lista de casas de cultura con su director: el administrador ve
+     * todas; los demás roles solo la casa a la que pertenecen.
      */
-    public function index()
+    public function index(Request $request)
     {
-        $casas = CasaCultura::with('director.usuario')->orderBy('nombre')->get();
+        $casas = $this->acceso->filtrarCasasPorRol(CasaCultura::with('director.usuario'), $request->user())->orderBy('nombre')->get();
 
         return view('casas.index', compact('casas'));
     }
 
     /**
-     * Muestra la ficha de una casa de cultura con su director y sus cursos.
+     * Muestra la ficha de una casa de cultura con su director y sus cursos, solo
+     * si el usuario pertenece a esa casa (o es administrador).
      */
-    public function show(CasaCultura $casaCultura)
+    public function show(Request $request, CasaCultura $casaCultura)
     {
+        $this->autorizarConsulta($request, $casaCultura);
+
         $casaCultura->load('director.usuario');
         $cursos = \App\Models\Curso::where('id_casa_cultura', $casaCultura->id_casa_cultura)->get();
 
@@ -62,10 +68,8 @@ class CasaCulturaController extends Controller
         // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
             'nombre' => 'required|string|max:150',
-            'municipio' => 'nullable|string|max:100',
             'localidad' => 'nullable|string|max:100',
-            'direccion' => 'nullable|string|max:255',
-            'codigo_postal' => 'nullable|string|max:10',
+            ...$this->direccion->reglas('codigo_postal'),
             'telefono' => 'nullable|digits:10',
             'redes_sociales' => 'nullable|string|max:255',
             'correo' => 'nullable|email|max:150',
@@ -114,10 +118,8 @@ class CasaCulturaController extends Controller
         // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
             'nombre' => 'required|string|max:150',
-            'municipio' => 'nullable|string|max:100',
             'localidad' => 'nullable|string|max:100',
-            'direccion' => 'nullable|string|max:255',
-            'codigo_postal' => 'nullable|string|max:10',
+            ...$this->direccion->reglas('codigo_postal'),
             'telefono' => 'nullable|digits:10',
             'redes_sociales' => 'nullable|string|max:255',
             'correo' => 'nullable|email|max:150',
@@ -170,8 +172,10 @@ class CasaCulturaController extends Controller
     /**
      * Sirve el logotipo de la casa desde el disco privado, o 404 si no tiene.
      */
-    public function logotipo(CasaCultura $casaCultura)
+    public function logotipo(Request $request, CasaCultura $casaCultura)
     {
+        $this->autorizarConsulta($request, $casaCultura);
+
         if (! $casaCultura->logotipo || ! Storage::disk('local')->exists($casaCultura->logotipo)) {
             abort(404, 'Esta casa de cultura no tiene logotipo cargado.');
         }
@@ -200,6 +204,16 @@ class CasaCulturaController extends Controller
         $this->modificaciones->registrar($request->user(), 'ELIMINAR', 'CasaCultura', "Eliminó la casa de cultura {$nombre}.");
 
         return redirect()->route('casas.index')->with('exito', 'Casa de cultura eliminada.');
+    }
+
+    /**
+     * Responde 403 si la casa no es la del usuario (el administrador ve todas).
+     */
+    private function autorizarConsulta(Request $request, CasaCultura $casaCultura): void
+    {
+        if (! $this->acceso->puedeVerCasa($request->user(), $casaCultura->id_casa_cultura)) {
+            abort(403, 'No tiene permisos sobre esta casa de cultura.');
+        }
     }
 
     /**

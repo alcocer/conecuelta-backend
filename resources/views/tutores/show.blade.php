@@ -19,7 +19,7 @@
         <p><strong>CURP:</strong> {{ $tutor->curp ?: '—' }}</p>
         <p><strong>Teléfono:</strong> {{ $tutor->telefono1 ?: '—' }}</p>
         <p><strong>Correo electrónico:</strong> {{ $tutor->email ?: '—' }}</p>
-        <p><strong>Dirección:</strong> {{ trim(collect([$tutor->calle, $tutor->numero, $tutor->colonia, $tutor->municipio, $tutor->cp])->filter()->implode(', ')) ?: '—' }}</p>
+        <p><strong>Dirección:</strong> {{ $tutor->direccionCompleta() ?: '—' }}</p>
         <p><strong>Referencia:</strong> {{ $tutor->referencia ?: '—' }}</p>
     </div>
 

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\DireccionService;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -19,7 +20,11 @@ class CasaCultura extends Model
         'municipio',
         'localidad',
         'direccion',
+        'calle',
+        'numero',
+        'colonia',
         'codigo_postal',
+        'referencia',
         'telefono',
         'redes_sociales',
         'correo',
@@ -44,5 +49,14 @@ class CasaCultura extends Model
     public function director()
     {
         return $this->belongsTo(Director::class, 'id_director', 'id_director');
+    }
+
+    /**
+     * Dirección completa armada con sus partes (calle y número, colonia,
+     * municipio y código postal), o "" si no tiene ninguna.
+     */
+    public function direccionCompleta(): string
+    {
+        return DireccionService::armar($this->calle, $this->numero, $this->colonia, $this->municipio, $this->codigo_postal);
     }
 }

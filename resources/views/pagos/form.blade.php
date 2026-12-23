@@ -7,16 +7,22 @@
         <form class="form" method="POST" action="{{ route('pagos.store') }}">
             @csrf
 
+            <p class="ayuda texto-suave">Cada inscripción se paga en una sola exhibición, por su costo acordado completo. Solo aparecen las inscripciones que todavía no están pagadas.</p>
+
             <div class="form-grupo">
                 <label for="id_inscripcion">Inscripción</label>
                 <select id="id_inscripcion" name="id_inscripcion" required>
                     <option value="">Seleccione...</option>
                     @foreach ($inscripciones as $i)
-                        <option value="{{ $i->id_inscripcion }}" @selected($seleccionada == $i->id_inscripcion)>
-                            {{ $i->numero_folio }} — {{ $i->alumno->usuario->nombre }} {{ $i->alumno->usuario->apellido }} ({{ $i->curso->nombre_curso }})
+                        <option value="{{ $i->id_inscripcion }}" @selected(old('id_inscripcion', $seleccionada) == $i->id_inscripcion)
+                                data-costo="{{ number_format($i->costo_acordado, 2, '.', '') }}">
+                            {{ $i->numero_folio }} — {{ $i->alumno->usuario->nombre }} {{ $i->alumno->usuario->apellido }} ({{ $i->curso->nombre_curso }}) — ${{ number_format($i->costo_acordado, 2) }}
                         </option>
                     @endforeach
                 </select>
+                @if ($inscripciones->isEmpty())
+                    <p class="ayuda">No hay inscripciones pendientes de pago.</p>
+                @endif
             </div>
 
             <div class="form-fila">
@@ -26,7 +32,8 @@
                 </div>
                 <div class="form-grupo">
                     <label for="monto">Monto (MXN)</label>
-                    <input type="number" step="0.01" id="monto" name="monto" value="{{ old('monto') }}" required>
+                    <input type="number" step="0.01" id="monto" name="monto" value="{{ old('monto') }}" readonly required>
+                    <p class="ayuda">Es el costo acordado de la inscripción; no se puede modificar.</p>
                 </div>
                 <div class="form-grupo">
                     <label for="metodo_pago">Método de pago</label>
@@ -42,4 +49,19 @@
             <a href="{{ route('pagos.index') }}" class="btn btn--secundario">Cancelar</a>
         </form>
     </div>
+
+    <script>
+        // El monto es siempre el costo acordado de la inscripción elegida (el
+        // servidor también lo exige).
+        (function () {
+            const inscripcion = document.getElementById('id_inscripcion');
+            const monto = document.getElementById('monto');
+            function aplicar() {
+                const o = inscripcion.options[inscripcion.selectedIndex];
+                monto.value = o && o.value ? o.dataset.costo : '';
+            }
+            inscripcion.addEventListener('change', aplicar);
+            aplicar();
+        })();
+    </script>
 @endsection

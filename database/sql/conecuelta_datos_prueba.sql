@@ -149,3 +149,52 @@ VALUES
 (1, '2026-07-05', 'CONST-2026-0001', 90.00, 2),
 (2, '2026-07-05', 'CONST-2026-0002', 85.00, 2),
 (4, '2026-07-05', 'CONST-2026-0003', 95.00, 3);
+
+-- =====================================================================
+-- Casa de cultura de tutores y alumnos (aislamiento entre casas): cada
+-- alumno queda en la casa del curso donde está inscrito y cada tutor en
+-- la casa de su alumno.
+-- =====================================================================
+UPDATE alumno a
+JOIN inscripcion i ON i.id_alumno = a.id_alumno
+JOIN curso c ON c.id_curso = i.id_curso
+SET a.id_casa_cultura = c.id_casa_cultura;
+
+UPDATE tutor t
+JOIN alumno a ON a.id_tutor = t.id_tutor
+SET t.id_casa_cultura = a.id_casa_cultura;
+
+-- =====================================================================
+-- Dirección por partes: la dirección capturada en una sola línea pasa a
+-- "calle" (igual que hace la migración en las bases existentes).
+-- =====================================================================
+UPDATE usuario SET calle = direccion WHERE direccion IS NOT NULL AND direccion <> '' AND (calle IS NULL OR calle = '');
+
+UPDATE casa_cultura SET calle = direccion WHERE direccion IS NOT NULL AND direccion <> '' AND (calle IS NULL OR calle = '');
+
+-- =====================================================================
+-- Administrador general, número de empleado y área, y permisos por área.
+-- En los datos de prueba el administrador general es ljimenez (en una base
+-- existente la migración marca al usuario "admin").
+-- =====================================================================
+UPDATE administrador SET es_general = TRUE, numero_empleado = 'EMP-ADM-001', area = 'Dirección de Casas de Cultura' WHERE id_administrador = 1;
+
+UPDATE director SET numero_empleado = 'EMP-DIR-001', area = 'Casa de Cultura Tuxtla' WHERE id_director = 2;
+UPDATE director SET numero_empleado = 'EMP-DIR-002', area = 'Casa de Cultura San Cristóbal' WHERE id_director = 3;
+
+INSERT INTO administrador_permiso (id_administrador, area)
+SELECT a.id_administrador, p.area
+FROM administrador a
+CROSS JOIN (
+    SELECT 'casas' AS area UNION ALL SELECT 'directores' UNION ALL SELECT 'maestros' UNION ALL SELECT 'cursos'
+    UNION ALL SELECT 'tutores' UNION ALL SELECT 'alumnos' UNION ALL SELECT 'inscripciones' UNION ALL SELECT 'pagos'
+    UNION ALL SELECT 'asistencia' UNION ALL SELECT 'constancias' UNION ALL SELECT 'estadisticas' UNION ALL SELECT 'modificaciones'
+) p;
+
+-- =====================================================================
+-- Costo acordado de cada inscripción: el costo de su curso (igual que hace
+-- la migración en las bases existentes).
+-- =====================================================================
+UPDATE inscripcion i
+JOIN curso c ON c.id_curso = i.id_curso
+SET i.costo_acordado = c.costo_inscripcion;

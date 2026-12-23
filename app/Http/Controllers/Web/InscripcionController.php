@@ -8,6 +8,7 @@ use App\Models\Curso;
 use App\Models\Inscripcion;
 use App\Models\Usuario;
 use App\Services\AccesoService;
+use App\Services\CobroInscripcionService;
 use App\Services\RegistroModificacionService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\QueryException;
@@ -28,6 +29,7 @@ class InscripcionController extends Controller
     public function __construct(
         private AccesoService $acceso,
         private RegistroModificacionService $modificaciones,
+        private CobroInscripcionService $cobro,
     ) {}
 
     /**
@@ -54,7 +56,7 @@ class InscripcionController extends Controller
     public function index(Request $request)
     {
         $usuario = $request->user();
-        $query = Inscripcion::with(['alumno.usuario', 'curso.casaCultura']);
+        $query = Inscripcion::with(['alumno.usuario', 'curso.casaCultura', 'pagos']);
         $query = $this->acceso->filtrarInscripcionesPorRol($query, $usuario);
 
         if ($request->filled('estado')) {
@@ -107,7 +109,8 @@ class InscripcionController extends Controller
         $usuario = $request->user();
         $cursosQuery = Curso::with('casaCultura')->where('estado', 'ACTIVO');
         $cursos = $this->acceso->filtrarCursosPorRol($cursosQuery, $usuario)->get();
-        $alumnos = Alumno::with('usuario')->get();
+        // Solo los alumnos de la casa del usuario.
+        $alumnos = $this->acceso->filtrarAlumnosPorRol(Alumno::with('usuario'), $usuario)->get();
 
         return view('inscripciones.form', compact('cursos', 'alumnos'));
     }
@@ -123,9 +126,9 @@ class InscripcionController extends Controller
         $data = $request->validate([
             'id_alumno' => 'required|exists:alumno,id_alumno',
             'id_curso' => 'required|exists:curso,id_curso',
-            'fecha_inscripcion' => 'required|date',
-            'direccion_actual' => 'nullable|string|max:255',
+            'fecha_inscripcion' => 'nullable|date',
             'situacion_pago' => 'required|in:PAGO_COMPLETO,BECADO,DESCUENTO',
+            'costo_acordado' => 'nullable|numeric|min:0',
         ]);
 
         $alumno = Alumno::with('usuario')->findOrFail($data['id_alumno']);
@@ -135,6 +138,16 @@ class InscripcionController extends Controller
         if (! $this->acceso->puedeAccederCurso($request->user(), $curso) || $request->user()->rol === 'ALUMNO') {
             abort(403, 'No puede inscribir alumnos en un curso que no administra.');
         }
+
+        // El alumno tiene que ser de la misma casa que el curso (y de la casa del director).
+        if (! $this->acceso->puedeInscribir($request->user(), $alumno, $curso)) {
+            abort(403, 'No puede inscribir a un alumno de otra casa de cultura.');
+        }
+
+        // Fecha (por defecto el inicio del curso, nunca antes) y costo acordado
+        // según la situación de pago (ver CobroInscripcionService).
+        $data['fecha_inscripcion'] = $this->cobro->fechaInscripcion($curso, $data['fecha_inscripcion'] ?? null);
+        $data['costo_acordado'] = $this->cobro->costoAcordado($curso, $data['situacion_pago'], $data['costo_acordado'] ?? null);
 
         // Se guarda la edad que tenía el alumno al momento de inscribirse.
         if ($alumno->usuario && $alumno->usuario->fecha_nacimiento) {
@@ -169,7 +182,9 @@ class InscripcionController extends Controller
     }
 
     /**
-     * Actualiza el estado o la situación de pago de la inscripción y lo anota en la bitácora.
+     * Actualiza el estado o la situación de pago (con su costo acordado) de la
+     * inscripción y lo anota en la bitácora. Si ya tiene su pago, el costo
+     * acordado no puede cambiar.
      */
     public function update(Request $request, Inscripcion $inscripcion)
     {
@@ -180,7 +195,10 @@ class InscripcionController extends Controller
         $data = $request->validate([
             'estado' => 'sometimes|required|in:ACTIVA,RETIRADA,COMPLETADA',
             'situacion_pago' => 'sometimes|required|in:PAGO_COMPLETO,BECADO,DESCUENTO',
+            'costo_acordado' => 'nullable|numeric|min:0',
         ]);
+
+        $data = $this->cobro->datosAlEditar($inscripcion, $data);
 
         $inscripcion->update($data);
 

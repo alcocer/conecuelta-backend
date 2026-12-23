@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Inscripcion;
 use App\Models\Pago;
 use App\Services\AccesoService;
+use App\Services\CobroInscripcionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -19,7 +20,10 @@ class PagoController extends Controller
     /**
      * Recibe el servicio que decide qué registros puede ver cada rol.
      */
-    public function __construct(private AccesoService $acceso) {}
+    public function __construct(
+        private AccesoService $acceso,
+        private CobroInscripcionService $cobro,
+    ) {}
 
     /**
      * Lista los pagos de las inscripciones que el rol puede ver; filtro opcional por id_inscripcion.
@@ -55,7 +59,9 @@ class PagoController extends Controller
     }
 
     /**
-     * Registra un pago: genera número de recibo si no viene, guarda quién lo
+     * Registra el pago único de una inscripción: el monto debe ser exactamente
+     * su costo acordado y no puede haber otro pago (422 "Esta inscripción ya
+     * está pagada."). Genera número de recibo si no viene, guarda quién lo
      * recibe y suma el monto a inscripcion.monto_pagado. Responde 201.
      */
     public function store(Request $request)
@@ -80,8 +86,12 @@ class PagoController extends Controller
         $data['numero_recibo'] = $data['numero_recibo'] ?? ('REC-'.date('Ymd').'-'.Str::upper(Str::random(6)));
         $data['id_usuario_recibio'] = $request->user()->id_usuario;
 
-        // El pago y la suma al total pagado de la inscripción van juntos en una transacción.
+        // La revisión (inscripción bloqueada para que no entren dos pagos a la
+        // vez), el pago y la suma al total pagado van juntos en una transacción.
         $pago = DB::transaction(function () use ($data) {
+            $bloqueada = Inscripcion::whereKey($data['id_inscripcion'])->lockForUpdate()->first();
+            $this->cobro->validarPagoNuevo($bloqueada, $data['monto']);
+
             $pago = Pago::create($data);
 
             Inscripcion::where('id_inscripcion', $data['id_inscripcion'])
@@ -94,7 +104,9 @@ class PagoController extends Controller
     }
 
     /**
-     * Actualiza un pago; si cambia el monto, ajusta monto_pagado con la diferencia.
+     * Actualiza la fecha o el método de un pago. El monto solo se acepta si es
+     * exactamente el costo acordado (el pago es en una sola exhibición); si
+     * cambia, ajusta monto_pagado con la diferencia.
      */
     public function update(Request $request, Pago $pago)
     {
@@ -107,6 +119,10 @@ class PagoController extends Controller
             'monto' => 'nullable|numeric|min:0.01',
             'metodo_pago' => 'nullable|in:EFECTIVO,TRANSFERENCIA,DEPOSITO',
         ]);
+
+        if (isset($data['monto'])) {
+            $this->cobro->validarMonto($pago->inscripcion, $data['monto']);
+        }
 
         DB::transaction(function () use ($data, $pago) {
             if (isset($data['monto'])) {

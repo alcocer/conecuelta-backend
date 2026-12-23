@@ -31,7 +31,8 @@
                     <th>Curso</th>
                     <th>Casa de cultura</th>
                     <th>Fecha</th>
-                    <th>Pagado</th>
+                    <th>Costo acordado</th>
+                    <th>Pago</th>
                     <th>Situación de pago</th>
                     <th>Estado</th>
                     <th>Acciones</th>
@@ -46,7 +47,8 @@
                         <td>{{ $i->curso->nombre_curso }}</td>
                         <td>{{ $i->curso->casaCultura->nombre ?? '—' }}</td>
                         <td>{{ $i->fecha_inscripcion }}</td>
-                        <td>${{ number_format($i->monto_pagado, 2) }}</td>
+                        <td>${{ number_format($i->costo_acordado, 2) }}</td>
+                        <td><span class="badge badge--{{ $i->estaPagada() ? 'activo' : 'advertencia' }}">{{ $i->estaPagada() ? 'Pagada' : 'Sin pagar' }}</span></td>
                         <td><span class="badge badge--{{ $i->situacion_pago === 'BECADO' ? 'advertencia' : ($i->situacion_pago === 'DESCUENTO' ? 'inactivo' : 'activo') }}">{{ str_replace('_', ' ', $i->situacion_pago) }}</span></td>
                         <td><span class="badge badge--{{ $i->estado === 'COMPLETADA' ? 'activo' : ($i->estado === 'RETIRADA' ? 'error' : 'advertencia') }}">{{ $i->estado }}</span></td>
                         <td class="acciones">
@@ -54,7 +56,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="8" class="vacio">No hay inscripciones para mostrar.</td></tr>
+                    <tr><td colspan="9" class="vacio">No hay inscripciones para mostrar.</td></tr>
                 @endforelse
             </tbody>
         </table>

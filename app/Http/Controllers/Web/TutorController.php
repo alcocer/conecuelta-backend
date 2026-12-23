@@ -4,14 +4,18 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Models\Alumno;
+use App\Models\CasaCultura;
 use App\Models\Tutor;
+use App\Services\AccesoService;
+use App\Services\DatosPersonalesService;
 use App\Services\RegistroModificacionService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Panel web de tutores (padre, madre o responsable) de los alumnos.
+ * Panel web de tutores (padre, madre o responsable) de los alumnos. Cada
+ * tutor pertenece a una casa de cultura y solo lo ve el director de esa casa.
  */
 class TutorController extends Controller
 {
@@ -24,16 +28,21 @@ class TutorController extends Controller
     ];
 
     /**
-     * Recibe el servicio de bitácora.
+     * Recibe el servicio de alcance por rol y el de bitácora.
      */
-    public function __construct(private RegistroModificacionService $modificaciones) {}
+    public function __construct(
+        private AccesoService $acceso,
+        private RegistroModificacionService $modificaciones,
+        private DatosPersonalesService $datosPersonales,
+    ) {}
 
     /**
-     * Muestra la lista de tutores.
+     * Muestra la lista de tutores de la casa del usuario (todas si es administrador).
      */
-    public function index()
+    public function index(Request $request)
     {
-        $tutores = Tutor::withCount('alumnos')->orderBy('nombre')->get();
+        $tutores = $this->acceso->filtrarTutoresPorRol(Tutor::query(), $request->user())
+            ->withCount('alumnos')->orderBy('nombre')->get();
 
         return view('tutores.index', compact('tutores'));
     }
@@ -41,15 +50,20 @@ class TutorController extends Controller
     /**
      * Muestra la ficha de un tutor con sus alumnos.
      */
-    public function show(Tutor $tutor)
+    public function show(Request $request, Tutor $tutor)
     {
-        $tutor->load(['alumnos.usuario']);
+        $this->autorizar($request, $tutor);
+
+        // Solo los alumnos que el usuario puede ver (los de su casa). El filtro
+        // recibe la consulta de la relación (getQuery), no la relación misma.
+        $tutor->load(['alumnos' => fn ($q) => $this->acceso->filtrarAlumnosPorRol($q->getQuery(), $request->user()), 'alumnos.usuario']);
 
         return view('tutores.show', compact('tutor'));
     }
 
     /**
-     * Busca alumnos por nombre, apellidos o CURP para ver quién es su tutor.
+     * Busca, entre los alumnos de la casa del usuario, por nombre, apellidos o
+     * CURP para ver quién es su tutor.
      */
     public function buscarAlumno(Request $request)
     {
@@ -57,13 +71,17 @@ class TutorController extends Controller
         $alumnos = collect();
 
         if ($termino) {
-            $alumnos = Alumno::with(['usuario', 'tutor'])
-                ->whereHas('usuario', function ($q) use ($termino) {
-                    $q->where('nombre', 'like', "%{$termino}%")
-                        ->orWhere('apellido_paterno', 'like', "%{$termino}%")
-                        ->orWhere('apellido_materno', 'like', "%{$termino}%");
+            $alumnos = $this->acceso->filtrarAlumnosPorRol(Alumno::query(), $request->user())
+                ->with(['usuario', 'tutor'])
+                // Las condiciones de búsqueda van agrupadas para que el "o" no
+                // se salte el filtro por casa.
+                ->where(function ($q) use ($termino) {
+                    $q->whereHas('usuario', function ($qq) use ($termino) {
+                        $qq->where('nombre', 'like', "%{$termino}%")
+                            ->orWhere('apellido_paterno', 'like', "%{$termino}%")
+                            ->orWhere('apellido_materno', 'like', "%{$termino}%");
+                    })->orWhere('curp', 'like', "%{$termino}%");
                 })
-                ->orWhere('curp', 'like', "%{$termino}%")
                 ->get();
         }
 
@@ -71,15 +89,16 @@ class TutorController extends Controller
     }
 
     /**
-     * Muestra el formulario vacío de tutor.
+     * Muestra el formulario vacío de tutor (el administrador elige la casa).
      */
-    public function create()
+    public function create(Request $request)
     {
-        return view('tutores.form', ['tutor' => new Tutor]);
+        return view('tutores.form', ['tutor' => new Tutor, 'casas' => $this->casasParaElegir($request)]);
     }
 
     /**
-     * Valida y crea el tutor, guarda su foto si se subió y lo anota en la bitácora.
+     * Valida y crea el tutor en la casa que le corresponde, guarda su foto si se
+     * subió y lo anota en la bitácora.
      */
     public function store(Request $request)
     {
@@ -99,9 +118,11 @@ class TutorController extends Controller
     /**
      * Muestra el formulario de edición del tutor.
      */
-    public function edit(Tutor $tutor)
+    public function edit(Request $request, Tutor $tutor)
     {
-        return view('tutores.form', compact('tutor'));
+        $this->autorizar($request, $tutor);
+
+        return view('tutores.form', ['tutor' => $tutor, 'casas' => $this->casasParaElegir($request)]);
     }
 
     /**
@@ -109,6 +130,8 @@ class TutorController extends Controller
      */
     public function update(Request $request, Tutor $tutor)
     {
+        $this->autorizar($request, $tutor);
+
         $data = $this->validarDatos($request, $tutor);
 
         $tutor->update($data);
@@ -123,6 +146,8 @@ class TutorController extends Controller
      */
     public function destroy(Request $request, Tutor $tutor)
     {
+        $this->autorizar($request, $tutor);
+
         $nombreCompleto = trim("{$tutor->nombre} {$tutor->apellido_paterno} {$tutor->apellido_materno}");
 
         try {
@@ -141,6 +166,8 @@ class TutorController extends Controller
      */
     public function subirFoto(Request $request, Tutor $tutor)
     {
+        $this->autorizar($request, $tutor);
+
         $request->validate([
             'foto' => 'required|image|max:5120',
         ]);
@@ -157,8 +184,10 @@ class TutorController extends Controller
     /**
      * Sirve la fotografía del tutor desde el disco privado, o 404 si no tiene.
      */
-    public function foto(Tutor $tutor)
+    public function foto(Request $request, Tutor $tutor)
     {
+        $this->autorizar($request, $tutor);
+
         if (! $tutor->foto || ! Storage::disk('local')->exists($tutor->foto)) {
             abort(404, 'El tutor no tiene fotografía cargada.');
         }
@@ -167,13 +196,48 @@ class TutorController extends Controller
     }
 
     /**
-     * Reglas de validación comunes a alta y edición. La CURP debe ser única
-     * (ignorando al propio tutor al editar) y el apellido materno vacío se guarda
-     * como 'SIN APELLIDO'.
+     * Responde 403 si el tutor es de otra casa de cultura.
+     */
+    private function autorizar(Request $request, Tutor $tutor): void
+    {
+        if (! $this->acceso->puedeAccederTutor($request->user(), $tutor)) {
+            abort(403, 'No tiene permisos sobre este tutor.');
+        }
+    }
+
+    /**
+     * Casas para el selector del formulario: solo el administrador elige casa;
+     * al director se le asigna la suya sin preguntar.
+     */
+    private function casasParaElegir(Request $request)
+    {
+        return $this->acceso->esAdministrador($request->user())
+            ? CasaCultura::orderBy('nombre')->get(['id_casa_cultura', 'nombre'])
+            : collect();
+    }
+
+    /**
+     * Reglas de validación comunes a alta y edición. Determina la casa del tutor
+     * (la del director, o la que elija el administrador), exige que el CURP no
+     * exista en ningún otro tutor del sistema y guarda 'SIN APELLIDO' si el
+     * apellido materno viene vacío.
      */
     private function validarDatos(Request $request, ?Tutor $tutor = null): array
     {
+        $usuario = $request->user();
+        $esAdmin = $this->acceso->esAdministrador($usuario);
+
+        // El director no elige casa: al crear se usa la suya y al editar se
+        // conserva la del tutor.
+        $idCasa = $tutor && ! $esAdmin
+            ? $tutor->id_casa_cultura
+            : $this->acceso->casaParaNuevoRegistro($usuario, $request->input('id_casa_cultura'));
+
+        // El CURP se recibe sin espacios y en mayúsculas.
+        $this->datosPersonales->normalizarCurp($request);
+
         $data = $request->validate([
+            'id_casa_cultura' => $esAdmin ? 'required|integer|exists:casa_cultura,id_casa_cultura' : 'exclude',
             'nombre' => ['required', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
             'apellido_paterno' => ['required', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
             'apellido_materno' => ['nullable', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
@@ -185,11 +249,12 @@ class TutorController extends Controller
             'municipio' => 'nullable|string|max:100',
             'referencia' => 'nullable|string|max:255',
             'telefono1' => 'nullable|digits:10',
-            'email' => 'nullable|email|max:150',
-            'curp' => 'nullable|string|size:18|unique:tutor,curp'.($tutor ? ','.$tutor->id_tutor.',id_tutor' : ''),
+            'email' => $this->datosPersonales->reglasCorreoTutor($tutor),
+            'curp' => $this->datosPersonales->reglasCurpTutor($this->acceso->reglaCurpUnico('tutor', 'id_tutor', $idCasa === null ? null : (int) $idCasa, $tutor?->id_tutor)),
             'foto' => 'nullable|image|max:5120',
-        ], self::MENSAJES_SOLO_LETRAS);
+        ], self::MENSAJES_SOLO_LETRAS + $this->datosPersonales->mensajes('email'));
 
+        $data['id_casa_cultura'] = $idCasa;
         $data['apellido_materno'] = ($data['apellido_materno'] ?? null) ?: 'SIN APELLIDO';
         unset($data['foto']);
 

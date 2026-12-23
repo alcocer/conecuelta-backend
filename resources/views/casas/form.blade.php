@@ -13,25 +13,12 @@
                 <input type="text" id="nombre" name="nombre" value="{{ old('nombre', $casaCultura->nombre) }}" required>
             </div>
 
-            <div class="form-fila">
-                <div class="form-grupo">
-                    <label for="municipio">Municipio</label>
-                    <input type="text" id="municipio" name="municipio" value="{{ old('municipio', $casaCultura->municipio) }}">
-                </div>
-                <div class="form-grupo">
-                    <label for="localidad">Localidad</label>
-                    <input type="text" id="localidad" name="localidad" value="{{ old('localidad', $casaCultura->localidad) }}">
-                </div>
-            </div>
+            @include('partials.direccion', ['origen' => $casaCultura, 'campoCp' => 'codigo_postal'])
 
             <div class="form-fila">
                 <div class="form-grupo">
-                    <label for="direccion">Dirección</label>
-                    <input type="text" id="direccion" name="direccion" value="{{ old('direccion', $casaCultura->direccion) }}">
-                </div>
-                <div class="form-grupo">
-                    <label for="codigo_postal">Código postal</label>
-                    <input type="text" id="codigo_postal" name="codigo_postal" value="{{ old('codigo_postal', $casaCultura->codigo_postal) }}">
+                    <label for="localidad">Localidad</label>
+                    <input type="text" id="localidad" name="localidad" value="{{ old('localidad', $casaCultura->localidad) }}">
                 </div>
             </div>
 

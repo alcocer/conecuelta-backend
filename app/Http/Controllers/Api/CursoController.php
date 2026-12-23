@@ -126,6 +126,13 @@ class CursoController extends Controller
             return response()->json(['message' => 'No puede mover el curso a una casa de cultura que no dirige.'], 403);
         }
 
+        // El maestro (nuevo o el actual) tiene que trabajar en la casa del curso (nueva o la actual).
+        $idMaestro = $data['id_maestro'] ?? $curso->id_maestro;
+        $idCasa = $data['id_casa_cultura'] ?? $curso->id_casa_cultura;
+        if (Maestro::where('id_maestro', $idMaestro)->where('id_casa_cultura', $idCasa)->doesntExist()) {
+            return response()->json(['message' => 'El maestro seleccionado no pertenece a esa casa de cultura.'], 422);
+        }
+
         $curso->update($data);
 
         return $curso->load(['casaCultura', 'maestro.usuario']);

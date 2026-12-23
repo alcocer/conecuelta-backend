@@ -4,10 +4,13 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Models\Alumno;
+use App\Models\CasaCultura;
 use App\Models\Tutor;
 use App\Models\Usuario;
 use App\Services\AccesoService;
 use App\Services\CredencialesService;
+use App\Services\DatosPersonalesService;
+use App\Services\DireccionService;
 use App\Services\RegistroModificacionService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -37,36 +40,25 @@ class AlumnoController extends Controller
         private AccesoService $acceso,
         private CredencialesService $credenciales,
         private RegistroModificacionService $modificaciones,
+        private DatosPersonalesService $datosPersonales,
+        private DireccionService $direccion,
     ) {}
 
     /**
-     * Muestra la lista de alumnos acotada según el rol.
+     * Muestra la lista de alumnos acotada según el rol: el DIRECTOR ve los
+     * registrados en su casa (tengan o no inscripciones) y el MAESTRO los de
+     * sus cursos.
      */
     public function index(Request $request)
     {
-        $usuario = $request->user();
-        $query = Alumno::with('usuario');
-
-        if ($usuario->rol === 'DIRECTOR') {
-            $idCasa = $this->acceso->casaDelDirector($usuario);
-            // Incluye también a los alumnos recién registrados que aún no
-            // tienen ninguna inscripción (si no, desaparecen de la lista
-            // justo después de crearlos, antes de poder inscribirlos).
-            $query->where(function ($q) use ($idCasa) {
-                $q->whereHas('inscripciones.curso', fn ($qq) => $qq->where('id_casa_cultura', $idCasa))
-                    ->orWhereDoesntHave('inscripciones');
-            });
-        } elseif ($usuario->rol === 'MAESTRO') {
-            $query->whereHas('inscripciones.curso', fn ($q) => $q->where('id_maestro', $usuario->id_usuario));
-        }
-
-        $alumnos = $query->get();
+        $alumnos = $this->acceso->filtrarAlumnosPorRol(Alumno::with('usuario'), $request->user())->get();
 
         return view('alumnos.index', compact('alumnos'));
     }
 
     /**
-     * Muestra la ficha de un alumno con su tutor e inscripciones.
+     * Muestra la ficha de un alumno con su tutor e inscripciones, si es de la casa
+     * del usuario (o, para un maestro, si está en alguno de sus cursos).
      */
     public function show(Request $request, Alumno $alumno)
     {
@@ -80,13 +72,16 @@ class AlumnoController extends Controller
     }
 
     /**
-     * Muestra el formulario vacío de alumno con la lista de tutores para elegir.
+     * Muestra el formulario vacío de alumno con los tutores de la casa del
+     * usuario (el administrador elige además la casa).
      */
-    public function create()
+    public function create(Request $request)
     {
-        $tutores = Tutor::orderBy('nombre')->get();
-
-        return view('alumnos.form', ['alumno' => new Alumno, 'tutores' => $tutores]);
+        return view('alumnos.form', [
+            'alumno' => new Alumno,
+            'tutores' => $this->tutoresParaElegir($request),
+            'casas' => $this->casasParaElegir($request),
+        ]);
     }
 
     /**
@@ -96,16 +91,24 @@ class AlumnoController extends Controller
      */
     public function store(Request $request)
     {
+        // El director registra siempre en su propia casa; el administrador elige.
+        $esAdmin = $this->acceso->esAdministrador($request->user());
+        $idCasa = $this->acceso->casaParaNuevoRegistro($request->user(), $request->input('id_casa_cultura'));
+
+        // El CURP se recibe sin espacios y en mayúsculas.
+        $this->datosPersonales->normalizarCurp($request);
+
         // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
+            'id_casa_cultura' => $esAdmin ? 'required|integer|exists:casa_cultura,id_casa_cultura' : 'exclude',
             'nombre' => ['required', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
             'apellido_paterno' => ['required', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
             'apellido_materno' => ['nullable', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
-            'curp' => 'required|string|size:18|unique:alumno,curp',
+            // Único en todo el sistema (también contra alumnos de otras casas).
+            'curp' => $this->datosPersonales->reglasCurp(true, null, [$this->acceso->reglaCurpUnico('alumno', 'id_alumno', $idCasa)]),
             'fecha_nacimiento' => 'nullable|date',
             'genero' => 'nullable|in:MASCULINO,FEMENINO,OTRO,PREFIERO NO DECIRLO',
-            'direccion' => 'nullable|string|max:255',
-            'referencia' => 'nullable|string|max:255',
+            ...$this->direccion->reglas(),
             'telefono' => 'nullable|digits:10',
             'correo_electronico' => 'nullable|email|max:150|unique:usuario,correo_electronico',
             'escolaridad' => 'nullable|string|max:100',
@@ -118,14 +121,15 @@ class AlumnoController extends Controller
             'nombre_padre_madre_tutor' => ['nullable', 'string', 'max:150', self::REGEX_SOLO_LETRAS],
             'parentesco_tutor' => 'nullable|string|max:50',
             'telefono_emergencia' => 'nullable|digits:10',
-            'id_tutor' => 'required|exists:tutor,id_tutor',
+            // El tutor tiene que ser de la misma casa que el alumno.
+            'id_tutor' => ['required', 'integer', $this->acceso->reglaTutorDeLaCasa($idCasa)],
             'tipo_tutor' => 'nullable|in:FAMILIAR,CONOCIDO',
             'foto' => 'nullable|image|max:5120',
         ], self::MENSAJES_SOLO_LETRAS);
 
         // Se crean juntos el usuario (con login y contraseña aleatorios, porque el
         // alumno no inicia sesión), el perfil de alumno y su foto.
-        DB::transaction(function () use ($data, $request) {
+        DB::transaction(function () use ($data, $request, $idCasa) {
             $nombreCompleto = trim($data['nombre'].' '.$data['apellido_paterno'].' '.($data['apellido_materno'] ?? ''));
 
             $usuario = Usuario::create([
@@ -134,8 +138,7 @@ class AlumnoController extends Controller
                 'apellido_materno' => ($data['apellido_materno'] ?? null) ?: 'SIN APELLIDO',
                 'fecha_nacimiento' => $data['fecha_nacimiento'] ?? null,
                 'genero' => $data['genero'] ?? null,
-                'direccion' => $data['direccion'] ?? null,
-                'referencia' => $data['referencia'] ?? null,
+                ...$this->direccion->datosPersona($data),
                 'telefono' => $data['telefono'] ?? null,
                 'correo_electronico' => $data['correo_electronico'] ?? null,
                 'usuario_login' => $this->credenciales->generarLoginUnico($data['nombre'], trim($data['apellido_paterno'].' '.($data['apellido_materno'] ?? ''))),
@@ -159,6 +162,7 @@ class AlumnoController extends Controller
                 'telefono_emergencia' => $data['telefono_emergencia'] ?? null,
                 'id_tutor' => $data['id_tutor'],
                 'tipo_tutor' => $data['tipo_tutor'] ?? null,
+                'id_casa_cultura' => $idCasa,
             ]);
 
             if ($request->hasFile('foto')) {
@@ -181,9 +185,10 @@ class AlumnoController extends Controller
         }
 
         $alumno->load(['usuario', 'tutor']);
-        $tutores = Tutor::orderBy('nombre')->get();
+        $tutores = $this->tutoresParaElegir($request);
+        $casas = $this->casasParaElegir($request);
 
-        return view('alumnos.form', compact('alumno', 'tutores'));
+        return view('alumnos.form', compact('alumno', 'tutores', 'casas'));
     }
 
     /**
@@ -196,16 +201,23 @@ class AlumnoController extends Controller
             abort(403, 'No tiene permisos sobre este alumno.');
         }
 
+        // El director no puede cambiar la casa del alumno; el administrador sí.
+        $esAdmin = $this->acceso->esAdministrador($request->user());
+        $idCasa = $this->acceso->casaAlEditar($request->user(), $alumno->id_casa_cultura, $request->input('id_casa_cultura'));
+
+        // El CURP se recibe sin espacios y en mayúsculas.
+        $this->datosPersonales->normalizarCurp($request);
+
         // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
+            'id_casa_cultura' => $esAdmin ? 'sometimes|integer|exists:casa_cultura,id_casa_cultura' : 'exclude',
             'nombre' => ['sometimes', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
             'apellido_paterno' => ['sometimes', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
             'apellido_materno' => ['nullable', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
-            'direccion' => 'nullable|string|max:255',
-            'referencia' => 'nullable|string|max:255',
+            ...$this->direccion->reglas(),
             'telefono' => 'nullable|digits:10',
             'correo_electronico' => 'nullable|email|max:150|unique:usuario,correo_electronico,'.$alumno->id_alumno.',id_usuario',
-            'curp' => 'required|string|size:18|unique:alumno,curp,'.$alumno->id_alumno.',id_alumno',
+            'curp' => $this->datosPersonales->reglasCurp(true, $alumno->id_alumno, [$this->acceso->reglaCurpUnico('alumno', 'id_alumno', $idCasa, $alumno->id_alumno)]),
             'estado' => 'nullable|in:ACTIVO,INACTIVO',
             'escolaridad' => 'nullable|string|max:100',
             'ocupacion' => 'nullable|string|max:100',
@@ -217,9 +229,11 @@ class AlumnoController extends Controller
             'nombre_padre_madre_tutor' => ['nullable', 'string', 'max:150', self::REGEX_SOLO_LETRAS],
             'parentesco_tutor' => 'nullable|string|max:50',
             'telefono_emergencia' => 'nullable|digits:10',
-            'id_tutor' => 'required|exists:tutor,id_tutor',
+            'id_tutor' => ['required', 'integer', $this->acceso->reglaTutorDeLaCasa($idCasa)],
             'tipo_tutor' => 'nullable|in:FAMILIAR,CONOCIDO',
         ], self::MENSAJES_SOLO_LETRAS);
+
+        $data['id_casa_cultura'] = $idCasa;
 
         // Si el apellido materno llega vacío se guarda 'SIN APELLIDO' (la columna es NOT NULL).
         if (array_key_exists('apellido_materno', $data)) {
@@ -229,13 +243,13 @@ class AlumnoController extends Controller
         // Se actualizan en una transacción la tabla usuario y la tabla alumno.
         DB::transaction(function () use ($data, $alumno, $request) {
             $alumno->usuario->update(array_intersect_key($data, array_flip([
-                'nombre', 'apellido_paterno', 'apellido_materno', 'direccion', 'referencia', 'telefono', 'correo_electronico', 'estado',
+                'nombre', 'apellido_paterno', 'apellido_materno', 'calle', 'numero', 'colonia', 'municipio', 'cp', 'referencia', 'telefono', 'correo_electronico', 'estado',
             ])));
 
             $alumno->update(array_intersect_key($data, array_flip([
                 'curp', 'escolaridad', 'ocupacion', 'telefono_1', 'telefono_2', 'padece_enfermedad',
                 'descripcion_enfermedad_alergia', 'grupo_indigena', 'nombre_padre_madre_tutor',
-                'parentesco_tutor', 'telefono_emergencia', 'id_tutor', 'tipo_tutor',
+                'parentesco_tutor', 'telefono_emergencia', 'id_tutor', 'tipo_tutor', 'id_casa_cultura',
             ])));
 
             $this->modificaciones->registrar($request->user(), 'ACTUALIZAR', 'Alumno', "Actualizó los datos del alumno {$alumno->usuario->nombre} {$alumno->usuario->apellido}.");
@@ -245,7 +259,8 @@ class AlumnoController extends Controller
     }
 
     /**
-     * Elimina al alumno (borrando su usuario); si tiene inscripciones muestra el error.\nLo anota en la bitácora.
+     * Elimina al alumno (borrando su usuario); si tiene inscripciones muestra el error.
+     * Lo anota en la bitácora.
      */
     public function destroy(Request $request, Alumno $alumno)
     {
@@ -305,43 +320,38 @@ class AlumnoController extends Controller
     }
 
     /**
-     * Indica si el usuario puede ver al alumno: ADMINISTRADOR siempre; DIRECTOR
-     * si el alumno tiene una inscripción en su casa; MAESTRO si está en uno de
-     * sus cursos.
+     * Indica si el usuario puede ver al alumno (regla de AccesoService).
      */
     private function puedeVer(Usuario $usuario, Alumno $alumno): bool
     {
-        if ($usuario->rol === 'ADMINISTRADOR') {
-            return true;
-        }
-
-        if ($usuario->rol === 'DIRECTOR') {
-            $idCasa = $this->acceso->casaDelDirector($usuario);
-
-            return $alumno->inscripciones()->whereHas('curso', fn ($q) => $q->where('id_casa_cultura', $idCasa))->exists();
-        }
-
-        if ($usuario->rol === 'MAESTRO') {
-            return $alumno->inscripciones()->whereHas('curso', fn ($q) => $q->where('id_maestro', $usuario->id_usuario))->exists();
-        }
-
-        return false;
+        return $this->acceso->puedeVerAlumno($usuario, $alumno);
     }
 
     /**
-     * Indica si el usuario puede editar o eliminar al alumno: ADMINISTRADOR
-     * siempre; DIRECTOR si el alumno aún no tiene inscripciones o si es de su casa.
+     * Indica si el usuario puede editar o eliminar al alumno (regla de AccesoService).
      */
     private function puedeGestionar(Usuario $usuario, Alumno $alumno): bool
     {
-        if ($usuario->rol === 'ADMINISTRADOR') {
-            return true;
-        }
+        return $this->acceso->puedeGestionarAlumno($usuario, $alumno);
+    }
 
-        if ($usuario->rol === 'DIRECTOR') {
-            return ! $alumno->inscripciones()->exists() || $this->puedeVer($usuario, $alumno);
-        }
+    /**
+     * Tutores para el selector: solo los de la casa del usuario (todos si es
+     * administrador, que elige la casa en el mismo formulario).
+     */
+    private function tutoresParaElegir(Request $request)
+    {
+        return $this->acceso->filtrarTutoresPorRol(Tutor::query(), $request->user())->orderBy('nombre')->get();
+    }
 
-        return false;
+    /**
+     * Casas para el selector: solo el administrador elige casa; al director se
+     * le asigna la suya sin preguntar.
+     */
+    private function casasParaElegir(Request $request)
+    {
+        return $this->acceso->esAdministrador($request->user())
+            ? CasaCultura::orderBy('nombre')->get(['id_casa_cultura', 'nombre'])
+            : collect();
     }
 }

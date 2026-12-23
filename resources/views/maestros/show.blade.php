@@ -31,6 +31,8 @@
         <p><strong>Horas asignadas:</strong> {{ $maestro->horas_asignadas ?: '—' }}</p>
         <p><strong>Correo:</strong> {{ $maestro->usuario->correo_electronico ?: '—' }}</p>
         <p><strong>Teléfono:</strong> {{ $maestro->usuario->telefono ?: '—' }}</p>
+        <p><strong>Dirección:</strong> {{ $maestro->usuario->direccionCompleta() ?: '—' }}</p>
+        <p><strong>Referencias:</strong> {{ $maestro->usuario->referencia ?: '—' }}</p>
         @if ($maestro->semblanza)
             <p><strong>Semblanza:</strong><br>{{ $maestro->semblanza }}</p>
         @endif
