@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Models\Concerns\SincronizaNombreConUsuario;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * Perfil de rol ALUMNO (tabla alumno): datos escolares, de salud, de
@@ -12,6 +14,53 @@ use Illuminate\Database\Eloquent\Model;
 class Alumno extends Model
 {
     use SincronizaNombreConUsuario;
+
+    /**
+     * Grupos indígenas que se pueden elegir en el formulario: valor guardado
+     * (en mayúsculas, como los datos existentes) => nombre que se muestra.
+     */
+    public const GRUPOS_INDIGENAS = [
+        'NINGUNO' => 'Ninguno',
+        'TSELTAL' => 'Tseltal',
+        'TSOTSIL' => 'Tsotsil',
+        'CHOL' => 'Chol',
+        'ZOQUE' => 'Zoque',
+        'TOJOLABAL' => 'Tojolabal',
+        'MAME' => 'Mame',
+        'KAKCHIQUEL' => 'Kakchiquel',
+        'LACANDÓN' => 'Lacandón',
+        'MOCHO' => 'Mocho',
+        'JACALTECO' => 'Jacalteco',
+        'CHUJ' => 'Chuj',
+        'KANJOBAL' => 'Kanjobal',
+    ];
+
+    /**
+     * Pasa a mayúsculas el grupo indígena recibido (la API puede mandar
+     * "Tsotsil" o "tsotsil") para compararlo con la lista.
+     */
+    public static function normalizarGrupoIndigena(Request $request): void
+    {
+        if (is_string($request->input('grupo_indigena'))) {
+            $valor = mb_strtoupper(trim($request->input('grupo_indigena')));
+            $request->merge(['grupo_indigena' => $valor === '' ? null : $valor]);
+        }
+    }
+
+    /**
+     * Regla de validación: solo un grupo de la lista. Al editar se acepta
+     * también el valor que el alumno ya tenía (registros viejos capturados
+     * como texto libre), para no obligar a cambiarlo.
+     */
+    public static function reglaGrupoIndigena(?string $actual = null): array
+    {
+        $permitidos = array_keys(self::GRUPOS_INDIGENAS);
+        if ($actual !== null && $actual !== '') {
+            $permitidos[] = $actual;
+        }
+
+        return ['nullable', 'string', Rule::in($permitidos)];
+    }
 
     protected $table = 'alumno';
     protected $primaryKey = 'id_alumno';

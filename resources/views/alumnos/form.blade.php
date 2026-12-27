@@ -106,11 +106,29 @@
             <div class="form-fila">
                 <div class="form-grupo">
                     <label for="grupo_indigena">Grupo indígena al que pertenece</label>
-                    <input type="text" id="grupo_indigena" name="grupo_indigena" value="{{ old('grupo_indigena', $alumno->grupo_indigena ?? 'NINGUNO') }}">
+                    @php
+                        $grupoElegido = old('grupo_indigena', $alumno->grupo_indigena ?: 'NINGUNO');
+                        $grupos = \App\Models\Alumno::GRUPOS_INDIGENAS;
+                    @endphp
+                    <select id="grupo_indigena" name="grupo_indigena">
+                        @foreach ($grupos as $valor => $nombre)
+                            <option value="{{ $valor }}" @selected($grupoElegido === $valor)>{{ $nombre }}</option>
+                        @endforeach
+                        {{-- Registro viejo capturado como texto libre: se conserva como opción. --}}
+                        @if ($grupoElegido && ! array_key_exists($grupoElegido, $grupos))
+                            <option value="{{ $grupoElegido }}" selected>{{ $grupoElegido }} (valor anterior)</option>
+                        @endif
+                    </select>
+                    @error('grupo_indigena')<div class="ayuda" style="color:#b91c1c;">{{ $message }}</div>@enderror
                 </div>
                 <div class="form-grupo">
-                    <label><input type="checkbox" name="padece_enfermedad" value="1" style="width:auto;display:inline-block;margin-right:6px;" @checked(old('padece_enfermedad', $alumno->padece_enfermedad))> Padece alguna enfermedad o alergia</label>
-                    <input type="text" name="descripcion_enfermedad_alergia" placeholder="Describir enfermedad o alergia" value="{{ old('descripcion_enfermedad_alergia', $alumno->descripcion_enfermedad_alergia) }}" style="margin-top:8px;">
+                    {{-- La casilla anula el tamaño y relleno que el layout da a todos los input,
+                         para que esta etiqueta mida lo mismo que la de al lado y los dos campos queden alineados. --}}
+                    <label for="descripcion_enfermedad_alergia" class="flex items-center gap-2">
+                        <input type="checkbox" name="padece_enfermedad" value="1" class="!w-4 !h-4 !p-0 !m-0 shrink-0 accent-primario cursor-pointer" @checked(old('padece_enfermedad', $alumno->padece_enfermedad))>
+                        <span>Padece alguna enfermedad o alergia</span>
+                    </label>
+                    <input type="text" id="descripcion_enfermedad_alergia" name="descripcion_enfermedad_alergia" placeholder="Describir enfermedad o alergia" value="{{ old('descripcion_enfermedad_alergia', $alumno->descripcion_enfermedad_alergia) }}">
                 </div>
             </div>
 

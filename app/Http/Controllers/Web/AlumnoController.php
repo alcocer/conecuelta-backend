@@ -97,6 +97,7 @@ class AlumnoController extends Controller
 
         // El CURP se recibe sin espacios y en mayúsculas.
         $this->datosPersonales->normalizarCurp($request);
+        Alumno::normalizarGrupoIndigena($request);
 
         // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
@@ -117,7 +118,7 @@ class AlumnoController extends Controller
             'telefono_2' => 'nullable|digits:10',
             'padece_enfermedad' => 'nullable|boolean',
             'descripcion_enfermedad_alergia' => 'nullable|string|max:255',
-            'grupo_indigena' => 'nullable|string|max:100',
+            'grupo_indigena' => Alumno::reglaGrupoIndigena(),
             'nombre_padre_madre_tutor' => ['nullable', 'string', 'max:150', self::REGEX_SOLO_LETRAS],
             'parentesco_tutor' => 'nullable|string|max:50',
             'telefono_emergencia' => 'nullable|digits:10',
@@ -207,6 +208,7 @@ class AlumnoController extends Controller
 
         // El CURP se recibe sin espacios y en mayúsculas.
         $this->datosPersonales->normalizarCurp($request);
+        Alumno::normalizarGrupoIndigena($request);
 
         // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
@@ -225,7 +227,7 @@ class AlumnoController extends Controller
             'telefono_2' => 'nullable|digits:10',
             'padece_enfermedad' => 'nullable|boolean',
             'descripcion_enfermedad_alergia' => 'nullable|string|max:255',
-            'grupo_indigena' => 'nullable|string|max:100',
+            'grupo_indigena' => Alumno::reglaGrupoIndigena($alumno->grupo_indigena),
             'nombre_padre_madre_tutor' => ['nullable', 'string', 'max:150', self::REGEX_SOLO_LETRAS],
             'parentesco_tutor' => 'nullable|string|max:50',
             'telefono_emergencia' => 'nullable|digits:10',
