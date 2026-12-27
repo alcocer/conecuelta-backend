@@ -10,14 +10,18 @@ namespace App\Services;
  * tabla usuario con el CP en "cp"; la casa de cultura la guarda en su tabla
  * con el CP en "codigo_postal". Todas las partes son opcionales; el mensaje
  * del CP sale de lang/es/validation.php ("código postal").
+ *
+ * El municipio se elige del catálogo (tabla municipio) y se guarda su clave
+ * INEGI en cve_mun; el modelo copia el nombre a la columna "municipio"
+ * (ver Models/Concerns/TieneMunicipio).
  */
 class DireccionService
 {
     /** Columnas de la dirección de una persona (tabla usuario). */
-    public const CAMPOS_PERSONA = ['calle', 'numero', 'colonia', 'municipio', 'cp', 'referencia'];
+    public const CAMPOS_PERSONA = ['calle', 'numero', 'colonia', 'cve_mun', 'cp', 'referencia'];
 
     /** Columnas de la dirección de una casa de cultura. */
-    public const CAMPOS_CASA = ['calle', 'numero', 'colonia', 'municipio', 'codigo_postal', 'referencia'];
+    public const CAMPOS_CASA = ['calle', 'numero', 'colonia', 'cve_mun', 'codigo_postal', 'referencia'];
 
     /**
      * Reglas de validación de la dirección. $campoCp es "cp" para personas y
@@ -29,10 +33,19 @@ class DireccionService
             'calle' => 'nullable|string|max:255',
             'numero' => 'nullable|string|max:20',
             'colonia' => 'nullable|string|max:100',
-            'municipio' => 'nullable|string|max:100',
+            'cve_mun' => self::reglaMunicipio(),
             $campoCp => 'nullable|digits:5',
             'referencia' => 'nullable|string|max:255',
         ];
+    }
+
+    /**
+     * Regla del municipio: opcional, pero si viene debe ser una clave del
+     * catálogo (por ejemplo "101"; la 095 no existe). La usan también los tutores.
+     */
+    public static function reglaMunicipio(): string
+    {
+        return 'nullable|string|size:3|exists:municipio,cve_mun';
     }
 
     /**

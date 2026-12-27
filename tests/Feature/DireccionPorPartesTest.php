@@ -25,7 +25,7 @@ class DireccionPorPartesTest extends TestCase
         'calle' => 'Av. Central Poniente',
         'numero' => '123',
         'colonia' => 'Centro',
-        'municipio' => 'Tuxtla Gutiérrez',
+        'cve_mun' => '101',
         'cp' => '29000',
         'referencia' => 'Frente al parque',
     ];
@@ -74,7 +74,7 @@ class DireccionPorPartesTest extends TestCase
 
         foreach ($paginas as [$usuario, $url]) {
             $respuesta = $this->actingAs($usuario)->get($url)->assertOk();
-            foreach (['calle', 'numero', 'colonia', 'municipio', 'referencia'] as $campo) {
+            foreach (['calle', 'numero', 'colonia', 'cve_mun', 'referencia'] as $campo) {
                 $respuesta->assertSee('name="'.$campo.'"', false);
             }
             $respuesta->assertSee('Número de casa')->assertSee('Referencias')

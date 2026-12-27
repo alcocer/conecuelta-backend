@@ -94,8 +94,7 @@
             </div>
             <div class="form-fila">
                 <div class="form-grupo">
-                    <label for="municipio">Municipio</label>
-                    <input type="text" id="municipio" name="municipio" value="{{ old('municipio', $tutor->municipio) }}">
+                    <x-select-municipio name="cve_mun" :value="$tutor->cve_mun" :anterior="$tutor->municipio" />
                 </div>
                 <div class="form-grupo">
                     <label for="cp">C.P.</label>

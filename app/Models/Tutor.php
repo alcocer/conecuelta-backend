@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\TieneMunicipio;
 use App\Services\DireccionService;
 use Illuminate\Database\Eloquent\Model;
 
@@ -10,6 +11,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class Tutor extends Model
 {
+    use TieneMunicipio;
+
     protected $table = 'tutor';
     protected $primaryKey = 'id_tutor';
     public $timestamps = false;
@@ -23,7 +26,7 @@ class Tutor extends Model
         'colonia',
         'numero',
         'cp',
-        'municipio',
+        'cve_mun',
         'referencia',
         'telefono1',
         'email',
@@ -54,6 +57,6 @@ class Tutor extends Model
      */
     public function direccionCompleta(): string
     {
-        return DireccionService::armar($this->calle, $this->numero, $this->colonia, $this->municipio, $this->cp);
+        return DireccionService::armar($this->calle, $this->numero, $this->colonia, $this->nombre_municipio, $this->cp);
     }
 }

@@ -24,7 +24,7 @@
                 @forelse ($casas as $casa)
                     <tr>
                         <td><a href="{{ route('casas.show', $casa) }}">{{ $casa->nombre }}</a></td>
-                        <td>{{ $casa->municipio }}</td>
+                        <td>{{ $casa->nombre_municipio }}</td>
                         <td>{{ $casa->director?->usuario ? $casa->director->usuario->nombre.' '.$casa->director->usuario->apellido : '—' }}</td>
                         <td class="acciones">
                             <a href="{{ route('casas.show', $casa) }}" class="btn btn--secundario btn--pequeno">Ver</a>

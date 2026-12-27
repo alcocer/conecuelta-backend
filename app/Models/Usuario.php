@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\TieneMunicipio;
 use App\Services\DireccionService;
 use App\Services\PermisoAreaService;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -15,6 +16,7 @@ use Laravel\Sanctum\HasApiTokens;
 class Usuario extends Authenticatable
 {
     use HasApiTokens;
+    use TieneMunicipio;
 
     protected $table = 'usuario';
     protected $primaryKey = 'id_usuario';
@@ -31,7 +33,7 @@ class Usuario extends Authenticatable
         'calle',
         'numero',
         'colonia',
-        'municipio',
+        'cve_mun',
         'cp',
         'referencia',
         'telefono',
@@ -129,7 +131,7 @@ class Usuario extends Authenticatable
      */
     public function direccionCompleta(): string
     {
-        return DireccionService::armar($this->calle, $this->numero, $this->colonia, $this->municipio, $this->cp);
+        return DireccionService::armar($this->calle, $this->numero, $this->colonia, $this->nombre_municipio, $this->cp);
     }
 
     /**

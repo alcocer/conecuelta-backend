@@ -25,8 +25,7 @@
 </div>
 <div class="form-fila">
     <div class="form-grupo">
-        <label for="municipio">Municipio</label>
-        <input type="text" id="municipio" name="municipio" value="{{ $valor('municipio') }}" maxlength="100">
+        <x-select-municipio name="cve_mun" :value="$origen?->cve_mun" :anterior="$origen?->municipio" />
     </div>
     <div class="form-grupo">
         <label for="{{ $campoCp }}">Código postal</label>

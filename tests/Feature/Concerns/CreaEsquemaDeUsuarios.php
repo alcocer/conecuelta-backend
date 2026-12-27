@@ -20,7 +20,8 @@ use Illuminate\Support\Facades\Schema;
  * El esquema real vive en database/sql/ (no en migraciones), así que las
  * pruebas de login crean en SQLite solo las tablas que necesitan: usuario y
  * administrador (para el perfil que devuelve la API). La tabla
- * personal_access_tokens sí sale de la migración de Sanctum (RefreshDatabase).
+ * personal_access_tokens sí sale de la migración de Sanctum (RefreshDatabase),
+ * y el catálogo municipio de la migración 2026_12_26_000006.
  */
 trait CreaEsquemaDeUsuarios
 {
@@ -38,6 +39,7 @@ trait CreaEsquemaDeUsuarios
             foreach (['calle', 'numero', 'colonia', 'municipio', 'cp'] as $columna) {
                 $table->string($columna)->nullable();
             }
+            $table->char('cve_mun', 3)->nullable();
             $table->string('referencia')->nullable();
             $table->string('telefono', 20)->nullable();
             $table->string('correo_electronico', 150)->nullable()->unique();
@@ -78,6 +80,7 @@ trait CreaEsquemaDeUsuarios
             $table->increments('id_casa_cultura');
             $table->string('nombre', 150);
             $table->string('municipio', 100)->nullable();
+            $table->char('cve_mun', 3)->nullable();
             $table->string('localidad', 100)->nullable();
             $table->string('direccion')->nullable();
             foreach (['calle', 'numero', 'colonia', 'referencia'] as $columna) {
@@ -144,6 +147,7 @@ trait CreaEsquemaDeUsuarios
             foreach (['sexo', 'calle', 'colonia', 'numero', 'cp', 'municipio', 'referencia', 'telefono1', 'email', 'foto'] as $columna) {
                 $table->string($columna)->nullable();
             }
+            $table->char('cve_mun', 3)->nullable();
             $table->string('curp', 18)->nullable()->unique();
             $table->unsignedInteger('id_casa_cultura')->nullable();
             $table->dateTime('fecha_registro')->useCurrent();

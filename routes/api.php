@@ -13,6 +13,8 @@
  *   maestros, cursos, tutores, alumnos, inscripciones, pagos, asistencia y
  *   constancias el ADMINISTRADOR solo consulta. Administradores: solo el
  *   administrador general ('admin.general').
+ * - El municipio se manda como cve_mun (clave del catálogo, GET /api/municipios)
+ *   y las respuestas traen cve_mun y nombre_municipio.
  */
 
 use App\Http\Controllers\Api\AdministradorController;
@@ -26,6 +28,7 @@ use App\Http\Controllers\Api\DirectorController;
 use App\Http\Controllers\Api\EstadisticaController;
 use App\Http\Controllers\Api\InscripcionController;
 use App\Http\Controllers\Api\MaestroController;
+use App\Http\Controllers\Api\MunicipioController;
 use App\Http\Controllers\Api\PagoController;
 use App\Http\Controllers\Api\TutorController;
 use Illuminate\Support\Facades\Route;
@@ -42,6 +45,10 @@ Route::middleware(['oculto:constancias', 'throttle:30,1'])
 Route::middleware(['auth:sanctum', 'activo'])->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
     Route::post('/logout', [AuthController::class, 'logout']);
+
+    // Catálogo de municipios de Chiapas: solo lectura, para cualquier
+    // usuario con sesión (las altas y cambios mandan cve_mun).
+    Route::get('/municipios', [MunicipioController::class, 'index'])->name('api.municipios.index');
 
     // ---------------------------------------------------------------
     // Casas de cultura: ADMIN (con el área) ve todas y los demás solo la

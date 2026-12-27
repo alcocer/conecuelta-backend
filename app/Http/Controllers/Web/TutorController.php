@@ -8,6 +8,7 @@ use App\Models\CasaCultura;
 use App\Models\Tutor;
 use App\Services\AccesoService;
 use App\Services\DatosPersonalesService;
+use App\Services\DireccionService;
 use App\Services\RegistroModificacionService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -246,7 +247,7 @@ class TutorController extends Controller
             'colonia' => 'nullable|string|max:100',
             'numero' => 'nullable|string|max:20',
             'cp' => 'nullable|string|max:10',
-            'municipio' => 'nullable|string|max:100',
+            'cve_mun' => DireccionService::reglaMunicipio(),
             'referencia' => 'nullable|string|max:255',
             'telefono1' => 'nullable|digits:10',
             'email' => $this->datosPersonales->reglasCorreoTutor($tutor),

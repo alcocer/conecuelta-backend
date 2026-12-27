@@ -183,7 +183,7 @@ class AdministradorController extends Controller
             }
 
             // Se separan los campos que van a la tabla usuario y los de la tabla administrador.
-            $administrador->usuario->update(array_intersect_key($data, array_flip(['nombre', 'apellido_paterno', 'apellido_materno', 'correo_electronico', 'telefono', 'calle', 'numero', 'colonia', 'municipio', 'cp', 'referencia', 'usuario_login', 'documento_identidad', 'estado'])));
+            $administrador->usuario->update(array_intersect_key($data, array_flip(['nombre', 'apellido_paterno', 'apellido_materno', 'correo_electronico', 'telefono', 'calle', 'numero', 'colonia', 'cve_mun', 'cp', 'referencia', 'usuario_login', 'documento_identidad', 'estado'])));
             $administrador->update(array_intersect_key($data, array_flip(['nivel_acceso', 'numero_empleado', 'area'])));
 
             if ($cambiarAreas) {

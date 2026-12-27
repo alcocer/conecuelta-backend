@@ -10,6 +10,143 @@ CREATE DATABASE IF NOT EXISTS conecuelta_db
 USE conecuelta_db;
 
 -- =====================================================================
+-- TABLA: municipio (catálogo de los 124 municipios de Chiapas, claves INEGI)
+-- Fuente: database/data/municipios-chiapas.txt (la clave 095 no existe).
+-- Se corrigen los nombres de 008 (Ángel Albino Corzo) y 017 (Cintalapa de
+-- Figueroa). También lo llenan la migración 2026_12_26_000006 y MunicipioSeeder.
+-- =====================================================================
+CREATE TABLE municipio (
+    cve_mun   CHAR(3)      NOT NULL PRIMARY KEY COMMENT 'clave INEGI del municipio',
+    nombre    VARCHAR(100) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_spanish_ci;
+
+INSERT INTO municipio (cve_mun, nombre) VALUES
+('001', 'Acacoyagua'),
+('002', 'Acala'),
+('003', 'Acapetahua'),
+('004', 'Altamirano'),
+('005', 'Amatán'),
+('006', 'Amatenango de la Frontera'),
+('007', 'Amatenango del Valle'),
+('008', 'Ángel Albino Corzo'),
+('009', 'Arriaga'),
+('010', 'Bejucal de Ocampo'),
+('011', 'Bella Vista'),
+('012', 'Berriozábal'),
+('013', 'Bochil'),
+('014', 'El Bosque'),
+('015', 'Cacahoatán'),
+('016', 'Catazajá'),
+('017', 'Cintalapa de Figueroa'),
+('018', 'Coapilla'),
+('019', 'Comitán de Domínguez'),
+('020', 'La Concordia'),
+('021', 'Copainalá'),
+('022', 'Chalchihuitán'),
+('023', 'Chamula'),
+('024', 'Chanal'),
+('025', 'Chapultenango'),
+('026', 'Chenalhó'),
+('027', 'Chiapa de Corzo'),
+('028', 'Chiapilla'),
+('029', 'Chicoasén'),
+('030', 'Chicomuselo'),
+('031', 'Chilón'),
+('032', 'Escuintla'),
+('033', 'Francisco León'),
+('034', 'Frontera Comalapa'),
+('035', 'Frontera Hidalgo'),
+('036', 'La Grandeza'),
+('037', 'Huehuetán'),
+('038', 'Huixtán'),
+('039', 'Huitiupán'),
+('040', 'Huixtla'),
+('041', 'La Independencia'),
+('042', 'Ixhuatán'),
+('043', 'Ixtacomitán'),
+('044', 'Ixtapa'),
+('045', 'Ixtapangajoya'),
+('046', 'Jiquipilas'),
+('047', 'Jitotol'),
+('048', 'Juárez'),
+('049', 'Larráinzar'),
+('050', 'La Libertad'),
+('051', 'Mapastepec'),
+('052', 'Las Margaritas'),
+('053', 'Mazapa de Madero'),
+('054', 'Mazatán'),
+('055', 'Metapa'),
+('056', 'Mitontic'),
+('057', 'Motozintla'),
+('058', 'Nicolás Ruíz'),
+('059', 'Ocosingo'),
+('060', 'Ocotepec'),
+('061', 'Ocozocoautla de Espinosa'),
+('062', 'Ostuacán'),
+('063', 'Osumacinta'),
+('064', 'Oxchuc'),
+('065', 'Palenque'),
+('066', 'Pantelhó'),
+('067', 'Pantepec'),
+('068', 'Pichucalco'),
+('069', 'Pijijiapan'),
+('070', 'El Porvenir'),
+('071', 'Villa Comaltitlán'),
+('072', 'Pueblo Nuevo Solistahuacán'),
+('073', 'Rayón'),
+('074', 'Reforma'),
+('075', 'Las Rosas'),
+('076', 'Sabanilla'),
+('077', 'Salto de Agua'),
+('078', 'San Cristóbal de las Casas'),
+('079', 'San Fernando'),
+('080', 'Siltepec'),
+('081', 'Simojovel'),
+('082', 'Sitalá'),
+('083', 'Socoltenango'),
+('084', 'Solosuchiapa'),
+('085', 'Soyaló'),
+('086', 'Suchiapa'),
+('087', 'Suchiate'),
+('088', 'Sunuapa'),
+('089', 'Tapachula'),
+('090', 'Tapalapa'),
+('091', 'Tapilula'),
+('092', 'Tecpatán'),
+('093', 'Tenejapa'),
+('094', 'Teopisca'),
+('096', 'Tila'),
+('097', 'Tonalá'),
+('098', 'Totolapa'),
+('099', 'La Trinitaria'),
+('100', 'Tumbalá'),
+('101', 'Tuxtla Gutiérrez'),
+('102', 'Tuxtla Chico'),
+('103', 'Tuzantán'),
+('104', 'Tzimol'),
+('105', 'Unión Juárez'),
+('106', 'Venustiano Carranza'),
+('107', 'Villa Corzo'),
+('108', 'Villaflores'),
+('109', 'Yajalón'),
+('110', 'San Lucas'),
+('111', 'Zinacantán'),
+('112', 'San Juan Cancuc'),
+('113', 'Aldama'),
+('114', 'Benemérito de las Américas'),
+('115', 'Maravilla Tenejapa'),
+('116', 'Marqués de Comillas'),
+('117', 'Montecristo de Guerrero'),
+('118', 'San Andrés Duraznal'),
+('119', 'Santiago el Pinar'),
+('120', 'Capitán Luis Ángel Vidal'),
+('121', 'Rincón Chamula San Pedro'),
+('122', 'El Parral'),
+('123', 'Emiliano Zapata'),
+('124', 'Mezcalapa'),
+('125', 'Honduras de la Sierra');
+
+-- =====================================================================
 -- TABLA: usuario (datos comunes a los 4 roles)
 -- =====================================================================
 CREATE TABLE usuario (
@@ -25,6 +162,7 @@ CREATE TABLE usuario (
     numero               VARCHAR(20),
     colonia              VARCHAR(100),
     municipio            VARCHAR(100),
+    cve_mun              CHAR(3) COLLATE utf8mb4_spanish_ci NULL COMMENT 'municipio del catálogo (tabla municipio); "municipio" guarda su nombre',
     cp                   VARCHAR(5),
     referencia           VARCHAR(255),
     telefono             VARCHAR(20),
@@ -34,7 +172,9 @@ CREATE TABLE usuario (
     rol                  ENUM('ADMINISTRADOR','DIRECTOR','MAESTRO','ALUMNO') NOT NULL,
     foto                 VARCHAR(255),
     estado               ENUM('ACTIVO','INACTIVO') NOT NULL DEFAULT 'ACTIVO',
-    fecha_registro       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    fecha_registro       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_usuario_municipio FOREIGN KEY (cve_mun)
+        REFERENCES municipio(cve_mun) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- =====================================================================
@@ -45,6 +185,7 @@ CREATE TABLE casa_cultura (
     id_casa_cultura   INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     nombre            VARCHAR(150) NOT NULL,
     municipio         VARCHAR(100),
+    cve_mun           CHAR(3) COLLATE utf8mb4_spanish_ci NULL COMMENT 'municipio del catálogo (tabla municipio); "municipio" guarda su nombre',
     localidad         VARCHAR(100),
     direccion         VARCHAR(255) COMMENT 'dirección anterior en una sola línea; ya no se usa (se copió a calle)',
     calle             VARCHAR(255),
@@ -58,7 +199,9 @@ CREATE TABLE casa_cultura (
     fecha_alta        DATE,
     logotipo          VARCHAR(255),
     id_director       INT UNSIGNED NULL,
-    fecha_registro    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    fecha_registro    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_casa_cultura_municipio FOREIGN KEY (cve_mun)
+        REFERENCES municipio(cve_mun) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- =====================================================================
@@ -159,6 +302,7 @@ CREATE TABLE tutor (
     numero             VARCHAR(20),
     cp                 VARCHAR(10),
     municipio          VARCHAR(100),
+    cve_mun            CHAR(3) COLLATE utf8mb4_spanish_ci NULL COMMENT 'municipio del catálogo (tabla municipio); "municipio" guarda su nombre',
     referencia         VARCHAR(255),
     telefono1          VARCHAR(20),
     email              VARCHAR(150),
@@ -167,7 +311,9 @@ CREATE TABLE tutor (
     id_casa_cultura    INT UNSIGNED NULL COMMENT 'casa de cultura a la que pertenece; NULL solo en registros viejos sin casa deducible',
     fecha_registro     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_tutor_casa FOREIGN KEY (id_casa_cultura)
-        REFERENCES casa_cultura(id_casa_cultura) ON DELETE RESTRICT ON UPDATE CASCADE
+        REFERENCES casa_cultura(id_casa_cultura) ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT fk_tutor_municipio FOREIGN KEY (cve_mun)
+        REFERENCES municipio(cve_mun) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- =====================================================================

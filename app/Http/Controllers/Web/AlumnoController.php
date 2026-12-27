@@ -245,7 +245,7 @@ class AlumnoController extends Controller
         // Se actualizan en una transacción la tabla usuario y la tabla alumno.
         DB::transaction(function () use ($data, $alumno, $request) {
             $alumno->usuario->update(array_intersect_key($data, array_flip([
-                'nombre', 'apellido_paterno', 'apellido_materno', 'calle', 'numero', 'colonia', 'municipio', 'cp', 'referencia', 'telefono', 'correo_electronico', 'estado',
+                'nombre', 'apellido_paterno', 'apellido_materno', 'calle', 'numero', 'colonia', 'cve_mun', 'cp', 'referencia', 'telefono', 'correo_electronico', 'estado',
             ])));
 
             $alumno->update(array_intersect_key($data, array_flip([

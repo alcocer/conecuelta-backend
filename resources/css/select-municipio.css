@@ -1,0 +1,77 @@
+/*
+ * Ajustes de Tom Select para que la lista de municipios se vea como los demás
+ * campos del panel (bordes, color primario y tamaño de letra).
+ */
+.ts-wrapper.single .ts-control,
+.ts-wrapper .ts-control {
+    min-height: 42px;
+    padding: 0.55rem 2rem 0.55rem 0.75rem;
+    border: 1px solid #e2e0dc;
+    border-radius: 0.5rem;
+    background: #fff;
+    font-size: 0.875rem;
+    color: #1f2937;
+    box-shadow: none;
+}
+
+.ts-wrapper.focus .ts-control {
+    border-color: #6b1f2a;
+    box-shadow: 0 0 0 4px rgb(107 31 42 / 0.1);
+}
+
+/* El panel aplica estilos a todos los input; se quitan dentro del buscador. */
+.ts-wrapper .ts-control > input {
+    width: auto;
+    min-width: 4rem;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    font-size: 0.875rem;
+}
+
+.ts-wrapper .ts-control > input:focus {
+    box-shadow: none;
+}
+
+.ts-dropdown {
+    border-color: #e2e0dc;
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+    z-index: 50;
+}
+
+.ts-dropdown .dropdown-input-wrap {
+    padding: 0.5rem;
+    border-bottom: 1px solid #e2e0dc;
+}
+
+.ts-dropdown .dropdown-input {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+}
+
+.ts-dropdown .ts-dropdown-content {
+    max-height: 260px;
+}
+
+.ts-dropdown .option {
+    padding: 0.55rem 0.75rem;
+}
+
+.ts-dropdown .active {
+    background: #f6eef0;
+    color: #4d1620;
+}
+
+.ts-dropdown .no-results {
+    padding: 0.55rem 0.75rem;
+    color: #6b7280;
+}
+
+.ts-wrapper.plugin-clear_button .clear {
+    right: 0.75rem;
+    color: #6b7280;
+}

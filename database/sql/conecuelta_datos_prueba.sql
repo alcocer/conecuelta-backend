@@ -34,10 +34,10 @@ VALUES
 -- =====================================================================
 -- 2. CASAS DE CULTURA (sin id_director todavía, se actualiza después)
 -- =====================================================================
-INSERT INTO casa_cultura (id_casa_cultura, nombre, municipio, direccion, telefono)
+INSERT INTO casa_cultura (id_casa_cultura, nombre, municipio, cve_mun, direccion, telefono)
 VALUES
-(1, 'Casa de la Cultura de Tuxtla Gutiérrez',      'Tuxtla Gutiérrez',        'Av. Central Poniente 123', '9613334501'),
-(2, 'Casa de la Cultura de San Cristóbal de las Casas', 'San Cristóbal de las Casas', 'Calle Real de Guadalupe 45', '9673334502');
+(1, 'Casa de la Cultura de Tuxtla Gutiérrez',      'Tuxtla Gutiérrez',        '101', 'Av. Central Poniente 123', '9613334501'),
+(2, 'Casa de la Cultura de San Cristóbal de las Casas', 'San Cristóbal de las Casas', '078', 'Calle Real de Guadalupe 45', '9673334502');
 
 -- =====================================================================
 -- 3. ADMINISTRADOR

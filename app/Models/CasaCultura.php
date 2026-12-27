@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\TieneMunicipio;
 use App\Services\DireccionService;
 use Illuminate\Database\Eloquent\Model;
 
@@ -11,13 +12,15 @@ use Illuminate\Database\Eloquent\Model;
  */
 class CasaCultura extends Model
 {
+    use TieneMunicipio;
+
     protected $table = 'casa_cultura';
     protected $primaryKey = 'id_casa_cultura';
     public $timestamps = false;
 
     protected $fillable = [
         'nombre',
-        'municipio',
+        'cve_mun',
         'localidad',
         'direccion',
         'calle',
@@ -57,6 +60,6 @@ class CasaCultura extends Model
      */
     public function direccionCompleta(): string
     {
-        return DireccionService::armar($this->calle, $this->numero, $this->colonia, $this->municipio, $this->codigo_postal);
+        return DireccionService::armar($this->calle, $this->numero, $this->colonia, $this->nombre_municipio, $this->codigo_postal);
     }
 }

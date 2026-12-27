@@ -140,7 +140,7 @@ trait ConstruyeEscenario
             $this->enviar('post', '/casas-cultura', [
                 'nombre' => $c['casa'], 'localidad' => $c['token'],
                 'calle' => 'Avenida Central', 'numero' => '10', 'colonia' => 'Centro',
-                'municipio' => $c['token'], 'codigo_postal' => $k === 'a' ? '29000' : '29130',
+                'cve_mun' => $k === 'a' ? '101' : '027', 'codigo_postal' => $k === 'a' ? '29000' : '29130',
                 'telefono' => '9610000001', 'correo' => "casa.{$k}@ejemplo.com", 'fecha_alta' => '2026-01-01',
             ]);
             $idCasa = CasaCultura::where('nombre', $c['casa'])->value('id_casa_cultura');
@@ -263,7 +263,7 @@ trait ConstruyeEscenario
     private function vaciarBase(): void
     {
         $tablas = collect(DB::select("SELECT TABLE_NAME AS t FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'", [self::BASE_PRUEBAS]))
-            ->pluck('t')->reject(fn ($t) => $t === 'migrations');
+            ->pluck('t')->reject(fn ($t) => in_array($t, ['migrations', 'municipio'], true)); // el catálogo de municipios se conserva
 
         DB::statement('SET FOREIGN_KEY_CHECKS = 0');
         foreach ($tablas as $tabla) {

@@ -180,7 +180,7 @@ class DirectorController extends Controller
             }
 
             // Se separan los campos que van a la tabla usuario y los de la tabla director.
-            $director->usuario->update(array_intersect_key($data, array_flip(['nombre', 'apellido_paterno', 'apellido_materno', 'correo_electronico', 'telefono', 'calle', 'numero', 'colonia', 'municipio', 'cp', 'referencia', 'usuario_login', 'documento_identidad', 'estado'])));
+            $director->usuario->update(array_intersect_key($data, array_flip(['nombre', 'apellido_paterno', 'apellido_materno', 'correo_electronico', 'telefono', 'calle', 'numero', 'colonia', 'cve_mun', 'cp', 'referencia', 'usuario_login', 'documento_identidad', 'estado'])));
             $director->update(array_intersect_key($data, array_flip(['id_casa_cultura', 'fecha_fin_cargo', 'numero_nombramiento', 'numero_empleado', 'area'])));
 
             // Actualiza casa_cultura.id_director y libera la casa anterior si cambió.
