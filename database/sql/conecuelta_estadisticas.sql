@@ -1,6 +1,8 @@
 -- =====================================================================
 -- CONECULTA - Vistas y Procedimientos de Estadísticas
--- Ejecutar DESPUÉS de conecuelta_db.sql
+-- Ejecutar DESPUÉS de conecuelta_db.sql. Se puede volver a ejecutar sobre
+-- una base existente: las vistas se reemplazan y los procedimientos se
+-- borran y se crean de nuevo.
 -- =====================================================================
 
 USE conecuelta_db;
@@ -119,6 +121,7 @@ GROUP BY cc.id_casa_cultura, cc.nombre;
 DELIMITER //
 
 -- 1. Recaudación por casa en un rango de fechas (para reportes mensuales/anuales)
+DROP PROCEDURE IF EXISTS sp_recaudacion_por_rango_fechas //
 CREATE PROCEDURE sp_recaudacion_por_rango_fechas(
     IN p_fecha_inicio DATE,
     IN p_fecha_fin DATE
@@ -139,6 +142,7 @@ BEGIN
 END //
 
 -- 2. Recaudación mensual de un año dado, desglosada por casa de cultura
+DROP PROCEDURE IF EXISTS sp_recaudacion_mensual //
 CREATE PROCEDURE sp_recaudacion_mensual(
     IN p_anio INT
 )
@@ -158,14 +162,20 @@ BEGIN
 END //
 
 -- 3. Resumen estadístico completo de una casa de cultura específica
+DROP PROCEDURE IF EXISTS sp_estadisticas_casa //
 CREATE PROCEDURE sp_estadisticas_casa(
     IN p_id_casa INT UNSIGNED
 )
 BEGIN
-    -- Datos generales de la casa
-    SELECT nombre, municipio, departamento
-    FROM casa_cultura
-    WHERE id_casa_cultura = p_id_casa;
+    -- Datos generales de la casa. El municipio sale del catálogo (cve_mun);
+    -- si la casa aún no tiene clave, se usa el texto anterior.
+    SELECT cc.nombre,
+           COALESCE(m.nombre, cc.municipio) AS municipio,
+           cc.cve_mun,
+           cc.localidad
+    FROM casa_cultura cc
+    LEFT JOIN municipio m ON m.cve_mun = cc.cve_mun
+    WHERE cc.id_casa_cultura = p_id_casa;
 
     -- Cursos por estado
     SELECT estado, COUNT(*) AS total
@@ -200,6 +210,7 @@ BEGIN
 END //
 
 -- 4. Top N cursos con más inscripciones (a nivel general o por casa)
+DROP PROCEDURE IF EXISTS sp_top_cursos_mas_inscritos //
 CREATE PROCEDURE sp_top_cursos_mas_inscritos(
     IN p_id_casa INT UNSIGNED,  -- pasar NULL para todas las casas
     IN p_limite INT
@@ -220,6 +231,7 @@ BEGIN
 END //
 
 -- 5. Estadísticas generales de todo el sistema (para el dashboard del ADMINISTRADOR)
+DROP PROCEDURE IF EXISTS sp_estadisticas_generales //
 CREATE PROCEDURE sp_estadisticas_generales()
 BEGIN
     SELECT
