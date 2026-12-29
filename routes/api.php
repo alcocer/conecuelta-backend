@@ -13,6 +13,14 @@
  *   maestros, cursos, tutores, alumnos, inscripciones, pagos, asistencia y
  *   constancias el ADMINISTRADOR solo consulta. Administradores: solo el
  *   administrador general ('admin.general').
+ * - Personas (administradores, directores, maestros, alumnos y tutores):
+ *   DELETE ya no borra, da de baja (pide motivo_baja) y responde 200 con el
+ *   registro; POST .../reactivar las vuelve a ACTIVO. DELETE ...?definitivo=1
+ *   elimina definitivamente y solo lo puede hacer el administrador general
+ *   (403 para cualquier otro). En maestros, alumnos y tutores esa ruta admite
+ *   ADMINISTRADOR y DIRECTOR, y el controlador decide: la baja es del
+ *   DIRECTOR de la casa y la eliminación, del general. GET .../historial:
+ *   ver HistorialPersonaService.
  * - El municipio se manda como cve_mun (clave del catálogo, GET /api/municipios)
  *   y las respuestas traen cve_mun y nombre_municipio.
  */
@@ -30,6 +38,7 @@ use App\Http\Controllers\Api\InscripcionController;
 use App\Http\Controllers\Api\MaestroController;
 use App\Http\Controllers\Api\MunicipioController;
 use App\Http\Controllers\Api\PagoController;
+use App\Http\Controllers\Api\PersonaEstadoController;
 use App\Http\Controllers\Api\TutorController;
 use Illuminate\Support\Facades\Route;
 
@@ -74,6 +83,8 @@ Route::middleware(['auth:sanctum', 'activo'])->group(function () {
         Route::middleware('role:ADMINISTRADOR,DIRECTOR,MAESTRO,ALUMNO')->group(function () {
             Route::get('/cursos', [CursoController::class, 'index']);
             Route::get('/cursos/{curso}', [CursoController::class, 'show']);
+            // Carta compromiso del curso (archivo privado; solo quien ve el curso).
+            Route::get('/cursos/{curso}/carta-compromiso', [CursoController::class, 'cartaCompromiso']);
         });
         Route::middleware('role:DIRECTOR')->group(function () {
             Route::post('/cursos', [CursoController::class, 'store']);
@@ -84,7 +95,8 @@ Route::middleware(['auth:sanctum', 'activo'])->group(function () {
 
     // ---------------------------------------------------------------
     // Inscripciones: listar/ver filtrado por rol; solo DIRECTOR inscribe,
-    // modifica o elimina.
+    // modifica o elimina. Al inscribir puede enviar también el "pago" (si la
+    // sección Pagos está visible).
     // ---------------------------------------------------------------
     Route::middleware(['oculto:inscripciones', 'area:inscripciones'])->group(function () {
         Route::middleware('role:ADMINISTRADOR,DIRECTOR,MAESTRO,ALUMNO')->group(function () {
@@ -158,10 +170,13 @@ Route::middleware(['auth:sanctum', 'activo'])->group(function () {
                 ->only(['index', 'show'])
                 ->parameters(['tutores' => 'tutor'])
                 ->names('api.tutores');
+            Route::delete('/tutores/{id}', [PersonaEstadoController::class, 'baja'])->defaults('tipo', 'tutor')->name('api.tutores.destroy');
+            Route::post('/tutores/{id}/reactivar', [PersonaEstadoController::class, 'reactivar'])->defaults('tipo', 'tutor')->name('api.tutores.reactivar');
+            Route::get('/tutores/{id}/historial', [PersonaEstadoController::class, 'historial'])->defaults('tipo', 'tutor')->name('api.tutores.historial');
         });
         Route::middleware('role:DIRECTOR')->group(function () {
             Route::apiResource('tutores', TutorController::class)
-                ->only(['store', 'update', 'destroy'])
+                ->only(['store', 'update'])
                 ->parameters(['tutores' => 'tutor'])
                 ->names('api.tutores');
         });
@@ -177,11 +192,15 @@ Route::middleware(['auth:sanctum', 'activo'])->group(function () {
         Route::middleware('role:ADMINISTRADOR,DIRECTOR,MAESTRO')->group(function () {
             Route::get('/alumnos', [AlumnoController::class, 'index']);
             Route::get('/alumnos/{alumno}', [AlumnoController::class, 'show']);
+            Route::get('/alumnos/{id}/historial', [PersonaEstadoController::class, 'historial'])->defaults('tipo', 'alumno')->name('api.alumnos.historial');
+        });
+        Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
+            Route::delete('/alumnos/{id}', [PersonaEstadoController::class, 'baja'])->defaults('tipo', 'alumno')->name('api.alumnos.destroy');
+            Route::post('/alumnos/{id}/reactivar', [PersonaEstadoController::class, 'reactivar'])->defaults('tipo', 'alumno')->name('api.alumnos.reactivar');
         });
         Route::middleware('role:DIRECTOR')->group(function () {
             Route::post('/alumnos', [AlumnoController::class, 'store']);
             Route::match(['put', 'patch'], '/alumnos/{alumno}', [AlumnoController::class, 'update']);
-            Route::delete('/alumnos/{alumno}', [AlumnoController::class, 'destroy']);
         });
     });
 
@@ -195,10 +214,14 @@ Route::middleware(['auth:sanctum', 'activo'])->group(function () {
             Route::get('/maestros', [MaestroController::class, 'index']);
             Route::get('/maestros/{maestro}', [MaestroController::class, 'show']);
         });
+        Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
+            Route::delete('/maestros/{id}', [PersonaEstadoController::class, 'baja'])->defaults('tipo', 'maestro')->name('api.maestros.destroy');
+            Route::post('/maestros/{id}/reactivar', [PersonaEstadoController::class, 'reactivar'])->defaults('tipo', 'maestro')->name('api.maestros.reactivar');
+            Route::get('/maestros/{id}/historial', [PersonaEstadoController::class, 'historial'])->defaults('tipo', 'maestro')->name('api.maestros.historial');
+        });
         Route::middleware('role:DIRECTOR')->group(function () {
             Route::post('/maestros', [MaestroController::class, 'store']);
             Route::match(['put', 'patch'], '/maestros/{maestro}', [MaestroController::class, 'update']);
-            Route::delete('/maestros/{maestro}', [MaestroController::class, 'destroy']);
         });
         // Documentos del maestro: son sensibles (INE, comprobante de domicilio),
         // así que ni siquiera un ALUMNO autenticado puede listarlos/descargarlos.
@@ -248,15 +271,23 @@ Route::middleware(['auth:sanctum', 'activo'])->group(function () {
         // web (routes/web.php), que usan los mismos nombres REST por defecto.
         Route::middleware('area:directores')->group(function () {
             Route::apiResource('directores', DirectorController::class)
+                ->except(['destroy'])
                 ->parameters(['directores' => 'director'])
                 ->names('api.directores');
+            Route::delete('/directores/{id}', [PersonaEstadoController::class, 'baja'])->defaults('tipo', 'director')->name('api.directores.destroy');
+            Route::post('/directores/{id}/reactivar', [PersonaEstadoController::class, 'reactivar'])->defaults('tipo', 'director')->name('api.directores.reactivar');
+            Route::get('/directores/{id}/historial', [PersonaEstadoController::class, 'historial'])->defaults('tipo', 'director')->name('api.directores.historial');
             Route::post('/directores/{director}/restablecer-contrasena', [DirectorController::class, 'restablecerContrasena']);
         });
 
         Route::middleware('admin.general')->group(function () {
             Route::apiResource('administradores', AdministradorController::class)
+                ->except(['destroy'])
                 ->parameters(['administradores' => 'administrador'])
                 ->names('api.administradores');
+            Route::delete('/administradores/{id}', [PersonaEstadoController::class, 'baja'])->defaults('tipo', 'administrador')->name('api.administradores.destroy');
+            Route::post('/administradores/{id}/reactivar', [PersonaEstadoController::class, 'reactivar'])->defaults('tipo', 'administrador')->name('api.administradores.reactivar');
+            Route::get('/administradores/{id}/historial', [PersonaEstadoController::class, 'historial'])->defaults('tipo', 'administrador')->name('api.administradores.historial');
             Route::post('/administradores/{administrador}/restablecer-contrasena', [AdministradorController::class, 'restablecerContrasena']);
         });
     });

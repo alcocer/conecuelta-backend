@@ -3,6 +3,14 @@
 @section('titulo', 'Inscripción '.$inscripcion->numero_folio)
 
 @section('contenido')
+    {{-- Recién inscrito y cobrado desde "Nueva inscripción": se ofrece el comprobante. --}}
+    @if (session('ofrecer_comprobante') && $puedeVerComprobante)
+        <div class="alerta alerta--exito">
+            Ya puede entregar el comprobante:
+            <a href="{{ route('inscripciones.comprobante', $inscripcion) }}" target="_blank"><strong>Descargar comprobante de inscripción (PDF)</strong></a>
+        </div>
+    @endif
+
     <div class="card">
         <h2 class="card__titulo">Datos de la inscripción</h2>
         <p><strong>Folio:</strong> {{ $inscripcion->numero_folio }}</p>

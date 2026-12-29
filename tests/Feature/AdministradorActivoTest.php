@@ -40,7 +40,7 @@ class AdministradorActivoTest extends TestCase
         $this->crearAdministrador('otro');
 
         $this->actingAs($yo)->from('/administradores')
-            ->put("/administradores/{$yo->id_usuario}", ['usuario_login' => 'yo', 'estado' => 'INACTIVO'])
+            ->put("/administradores/{$yo->id_usuario}", ['usuario_login' => 'yo', 'telefono' => '9610000000', 'estado' => 'INACTIVO', 'motivo_baja' => 'Prueba'])
             ->assertRedirect('/administradores')
             ->assertSessionHas('error', AdministradorActivoService::MENSAJE_GENERAL);
 
@@ -53,7 +53,7 @@ class AdministradorActivoTest extends TestCase
         $this->crearAdministrador('otro');
         Sanctum::actingAs($yo);
 
-        $this->putJson("/api/administradores/{$yo->id_usuario}", ['estado' => 'INACTIVO'])
+        $this->putJson("/api/administradores/{$yo->id_usuario}", ['estado' => 'INACTIVO', 'motivo_baja' => 'Prueba'])
             ->assertStatus(422)
             ->assertJson(['message' => AdministradorActivoService::MENSAJE_GENERAL]);
 
@@ -76,7 +76,7 @@ class AdministradorActivoTest extends TestCase
         $otro = $this->crearAdministrador('otro');
 
         $this->actingAs($yo)
-            ->put("/administradores/{$otro->id_usuario}", ['usuario_login' => 'otro', 'estado' => 'INACTIVO'])
+            ->put("/administradores/{$otro->id_usuario}", ['usuario_login' => 'otro', 'telefono' => '9610000000', 'estado' => 'INACTIVO', 'motivo_baja' => 'Cambio de área'])
             ->assertRedirect(route('administradores.index'))
             ->assertSessionHas('exito');
 
@@ -99,7 +99,7 @@ class AdministradorActivoTest extends TestCase
         $this->withoutMiddleware(VerificarUsuarioActivo::class)->actingAs($inactivo);
 
         $this->from('/administradores')
-            ->put("/administradores/{$ultimo->id_usuario}", ['usuario_login' => 'ultimo', 'estado' => 'INACTIVO'])
+            ->put("/administradores/{$ultimo->id_usuario}", ['usuario_login' => 'ultimo', 'telefono' => '9610000000', 'estado' => 'INACTIVO', 'motivo_baja' => 'Prueba'])
             ->assertSessionHas('error', AdministradorActivoService::MENSAJE_ULTIMO_ACTIVO);
 
         $this->from('/administradores')
@@ -116,7 +116,7 @@ class AdministradorActivoTest extends TestCase
         $this->withoutMiddleware(VerificarUsuarioActivo::class);
         Sanctum::actingAs($inactivo);
 
-        $this->putJson("/api/administradores/{$ultimo->id_usuario}", ['estado' => 'INACTIVO'])
+        $this->putJson("/api/administradores/{$ultimo->id_usuario}", ['estado' => 'INACTIVO', 'motivo_baja' => 'Prueba'])
             ->assertStatus(422)
             ->assertJson(['message' => AdministradorActivoService::MENSAJE_ULTIMO_ACTIVO]);
 
@@ -127,14 +127,17 @@ class AdministradorActivoTest extends TestCase
         $this->assertDatabaseHas('usuario', ['id_usuario' => $ultimo->id_usuario, 'estado' => 'ACTIVO']);
     }
 
-    public function test_si_se_puede_eliminar_a_un_administrador_activo_cuando_queda_otro(): void
+    // DELETE ya no borra: da de baja. La eliminación definitiva tiene sus
+    // propias pruebas (EliminacionDefinitivaTest).
+    public function test_si_se_puede_dar_de_baja_a_un_administrador_activo_cuando_queda_otro(): void
     {
         $yo = $this->crearAdministrador('yo', general: true);
         $otro = $this->crearAdministrador('otro');
         Sanctum::actingAs($yo);
 
-        $this->deleteJson("/api/administradores/{$otro->id_usuario}")->assertOk();
+        $this->deleteJson("/api/administradores/{$otro->id_usuario}", ['motivo_baja' => 'Terminó su comisión'])->assertOk();
 
-        $this->assertDatabaseMissing('usuario', ['id_usuario' => $otro->id_usuario]);
+        $this->assertDatabaseHas('usuario', ['id_usuario' => $otro->id_usuario, 'estado' => 'INACTIVO', 'motivo_baja' => 'Terminó su comisión']);
+        $this->assertDatabaseHas('administrador', ['id_administrador' => $otro->id_usuario]);
     }
 }

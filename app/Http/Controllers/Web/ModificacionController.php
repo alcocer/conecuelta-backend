@@ -14,7 +14,8 @@ class ModificacionController extends Controller
 {
     /**
      * Muestra la bitácora de la más reciente a la más antigua, con filtros por
-     * usuario y entidad. Pagina de 50 en 50, salvo en modo impresión.
+     * persona que hizo el cambio (activa, dada de baja o ya eliminada), acción
+     * y entidad. Pagina de 50 en 50, salvo en modo impresión.
      */
     public function index(Request $request)
     {
@@ -22,6 +23,13 @@ class ModificacionController extends Controller
 
         if ($request->filled('id_usuario')) {
             $query->where('id_usuario', $request->integer('id_usuario'));
+        } elseif ($request->filled('eliminado')) {
+            // Persona ya eliminada: solo queda su nombre guardado.
+            $query->whereDoesntHave('usuario')->where('nombre_usuario', $request->string('eliminado'));
+        }
+
+        if (in_array($request->query('accion'), Modificacion::ACCIONES, true)) {
+            $query->where('accion', $request->query('accion'));
         }
 
         if ($request->filled('entidad')) {
@@ -35,12 +43,21 @@ class ModificacionController extends Controller
             ? $query->get()
             : $query->paginate(50)->withQueryString();
 
-        $usuarios = Usuario::whereIn('rol', ['ADMINISTRADOR', 'DIRECTOR'])
-            ->orderBy('nombre')
+        // Administradores y directores (activos o dados de baja) y cualquier
+        // otra persona que aparezca en la bitácora.
+        $usuarios = Usuario::where(fn ($q) => $q->whereIn('rol', ['ADMINISTRADOR', 'DIRECTOR'])
+            ->orWhereIn('id_usuario', Modificacion::select('id_usuario')->whereNotNull('id_usuario')))
+            ->orderBy('nombre')->orderBy('apellido_paterno')
             ->get();
+
+        // Personas eliminadas definitivamente que hicieron cambios.
+        $eliminados = Modificacion::whereDoesntHave('usuario')->whereNotNull('nombre_usuario')
+            ->distinct()->orderBy('nombre_usuario')->pluck('nombre_usuario');
+
+        $acciones = Modificacion::ACCIONES;
 
         $entidades = Modificacion::select('entidad')->distinct()->orderBy('entidad')->pluck('entidad');
 
-        return view('modificaciones.index', compact('modificaciones', 'usuarios', 'entidades', 'imprimiendo'));
+        return view('modificaciones.index', compact('modificaciones', 'usuarios', 'eliminados', 'acciones', 'entidades', 'imprimiendo'));
     }
 }

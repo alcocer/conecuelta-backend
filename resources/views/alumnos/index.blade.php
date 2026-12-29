@@ -4,7 +4,10 @@
 
 @section('contenido')
     <div class="barra-acciones">
-        <span class="texto-suave">{{ $alumnos->count() }} alumno(s)</span>
+        <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
+            <span class="texto-suave">{{ $alumnos->count() }} alumno(s)</span>
+            <x-filtro-estado :estado="$estado" />
+        </div>
         @if (auth()->user()->rol === 'DIRECTOR')
             <a href="{{ route('alumnos.create') }}" class="btn">+ Nuevo alumno</a>
         @endif
@@ -26,17 +29,14 @@
                     <tr>
                         <td><a href="{{ route('alumnos.show', $alumno) }}">{{ $alumno->usuario->nombre }} {{ $alumno->usuario->apellido }}</a></td>
                         <td>{{ $alumno->curp }}</td>
-                        <td>{{ $alumno->nombre_padre_madre_tutor ?: '—' }}</td>
-                        <td><span class="badge badge--{{ $alumno->usuario->estado === 'ACTIVO' ? 'activo' : 'inactivo' }}">{{ $alumno->usuario->estado }}</span></td>
+                        <td>{{ $alumno->tutorConParentesco() }}</td>
+                        <td><x-estado-persona :estado="$alumno->usuario->estado" /></td>
                         <td class="acciones">
                             <a href="{{ route('alumnos.show', $alumno) }}" class="btn btn--secundario btn--pequeno">Ver</a>
                             @if (auth()->user()->rol === 'DIRECTOR')
                                 <a href="{{ route('alumnos.edit', $alumno) }}" class="btn btn--secundario btn--pequeno">Editar</a>
-                                <form method="POST" action="{{ route('alumnos.destroy', $alumno) }}" onsubmit="return confirm('¿Eliminar este alumno?');">
-                                    @csrf @method('DELETE')
-                                    <button type="submit" class="btn btn--peligro btn--pequeno">Eliminar</button>
-                                </form>
                             @endif
+                            <x-acciones-persona :modelo="$alumno" />
                         </td>
                     </tr>
                 @empty

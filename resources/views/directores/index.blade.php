@@ -4,7 +4,10 @@
 
 @section('contenido')
     <div class="barra-acciones">
-        <span class="texto-suave">{{ $directores->count() }} director(es)</span>
+        <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
+            <span class="texto-suave">{{ $directores->count() }} director(es)</span>
+            <x-filtro-estado :estado="$estado" />
+        </div>
         <div style="display:flex;gap:10px;">
             @if (auth()->user()->tieneArea('modificaciones'))
                 <a href="{{ route('modificaciones.index') }}" class="btn btn--secundario">Historial de cambios</a>
@@ -19,23 +22,21 @@
             <tbody>
                 @forelse ($directores as $d)
                     <tr>
-                        <td>{{ $d->usuario->nombre }} {{ $d->usuario->apellido }}</td>
+                        <td><a href="{{ route('directores.show', $d) }}">{{ $d->usuario->nombre }} {{ $d->usuario->apellido }}</a></td>
                         <td>{{ $d->usuario->usuario_login }}</td>
                         <td>{{ $d->numero_empleado ?: '—' }}</td>
                         <td>{{ $d->area ?: '—' }}</td>
                         <td>{{ $d->casaCultura->nombre }}</td>
                         <td>{{ $d->numero_nombramiento ?: '—' }}</td>
-                        <td><span class="badge badge--{{ $d->usuario->estado === 'ACTIVO' ? 'activo' : 'inactivo' }}">{{ $d->usuario->estado }}</span></td>
+                        <td><x-estado-persona :estado="$d->usuario->estado" /></td>
                         <td class="acciones">
+                            <a href="{{ route('directores.show', $d) }}" class="btn btn--secundario btn--pequeno">Ver</a>
                             <a href="{{ route('directores.edit', $d) }}" class="btn btn--secundario btn--pequeno">Editar</a>
-                            <form method="POST" action="{{ route('directores.destroy', $d) }}" onsubmit="return confirm('¿Eliminar este director?');">
-                                @csrf @method('DELETE')
-                                <button type="submit" class="btn btn--peligro btn--pequeno">Eliminar</button>
-                            </form>
+                            <x-acciones-persona :modelo="$d" />
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="8" class="vacio">No hay directores registrados.</td></tr>
+                    <tr><td colspan="8" class="vacio">No hay directores para mostrar.</td></tr>
                 @endforelse
             </tbody>
         </table>

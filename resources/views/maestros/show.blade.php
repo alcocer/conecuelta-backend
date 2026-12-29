@@ -38,7 +38,10 @@
         @endif
     </div>
 
-    @php $campos = ['ine_documento' => 'INE', 'comprobante_domicilio' => 'Comprobante de domicilio', 'hoja_trayectoria' => 'Hoja de trayectoria', 'carta_compromiso_1' => 'Carta compromiso 1', 'carta_compromiso_2' => 'Carta compromiso 2']; @endphp
+    @php $persona = \App\Support\Persona::desde($maestro); @endphp
+    @include('partials.estado-persona-card', ['persona' => $persona])
+
+    @php $campos = ['ine_documento' => 'INE', 'comprobante_domicilio' => 'Comprobante de domicilio', 'hoja_trayectoria' => 'Hoja de trayectoria']; @endphp
     <div class="card">
         <h2 class="card__titulo">Documentos</h2>
         <div class="doc-links">
@@ -51,6 +54,24 @@
             @endforeach
         </div>
     </div>
+
+    {{-- La carta compromiso ahora se sube en cada curso; las que ya tenía el
+         maestro se conservan solo para consultarlas. --}}
+    @if ($maestro->carta_compromiso_1 || $maestro->carta_compromiso_2)
+        <div class="card">
+            <h2 class="card__titulo">Cartas compromiso anteriores</h2>
+            <p class="texto-suave" style="font-size:13px;">Solo para consulta. Las cartas compromiso nuevas se suben en cada curso.</p>
+            <div class="doc-links">
+                @foreach (['carta_compromiso_1' => 'Carta compromiso 1', 'carta_compromiso_2' => 'Carta compromiso 2'] as $campo => $etiqueta)
+                    @if ($maestro->{$campo})
+                        <a href="{{ route('maestros.documento', [$maestro, $campo]) }}" target="_blank" class="btn btn--secundario btn--pequeno">{{ $etiqueta }}</a>
+                    @endif
+                @endforeach
+            </div>
+        </div>
+    @endif
+
+    @include('partials.historial-persona', ['persona' => $persona])
 
     <a href="{{ route('maestros.index') }}" class="btn btn--secundario">&larr; Volver</a>
 @endsection

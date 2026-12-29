@@ -166,20 +166,27 @@ class AsistenciaController extends Controller
             abort(403, 'No tiene permisos sobre este curso.');
         }
 
+        // Nombre de cada alumno y si tiene alergias: la lista solo lo marca
+        // ("ver ficha"), sin el detalle, que es un dato de salud.
         $alumnos = Inscripcion::with('alumno.usuario')
             ->where('id_curso', $curso->id_curso)
             ->where('estado', '!=', 'RETIRADA')
             ->get()
-            ->map(fn ($i) => trim($i->alumno->usuario->nombre.' '.$i->alumno->usuario->apellido))
-            ->sort()
+            ->map(fn ($i) => [
+                'nombre' => trim($i->alumno->usuario->nombre.' '.$i->alumno->usuario->apellido),
+                'alergia' => $i->alumno->tiene_alergia === true,
+            ])
+            ->sortBy('nombre')
             ->values();
 
-        $fecha = $request->input('fecha', now()->toDateString());
+        // La hoja sirve para 10 clases: solo lleva la fecha en que se imprime.
+        $fechaImpresion = now()->format('d/m/Y');
 
-        $pdf = Pdf::loadView('asistencia.pdf', compact('curso', 'alumnos', 'fecha'))
-            ->setPaper('letter', 'portrait');
+        // Carta horizontal, para que quepan las 10 columnas sin cortar los nombres.
+        $pdf = Pdf::loadView('asistencia.pdf', compact('curso', 'alumnos', 'fechaImpresion'))
+            ->setPaper('letter', 'landscape');
 
-        $nombreArchivo = 'lista-asistencia-'.\Illuminate\Support\Str::slug($curso->nombre_curso).'-'.$fecha.'.pdf';
+        $nombreArchivo = 'lista-asistencia-'.\Illuminate\Support\Str::slug($curso->nombre_curso).'-'.now()->toDateString().'.pdf';
 
         return $pdf->stream($nombreArchivo);
     }

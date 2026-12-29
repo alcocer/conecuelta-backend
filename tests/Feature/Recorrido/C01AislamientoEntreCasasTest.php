@@ -205,9 +205,9 @@ class C01AislamientoEntreCasasTest extends RecorridoTestCase
             'registrar pago de inscripción ajena' => ['post', '/pagos', ['id_inscripcion' => $e["insc_{$o}1"], 'fecha_pago' => '2027-02-01', 'monto' => 1, 'metodo_pago' => 'EFECTIVO']],
             'emitir reconocimiento ajeno' => ['post', '/constancias', ['id_inscripcion' => $e["insc_{$o}3"], 'fecha_emision' => '2027-06-30']],
             'tomar asistencia en curso ajeno' => ['post', '/asistencia', ['id_curso' => $e["curso_{$o}1"], 'fecha_clase' => '2027-02-02', 'inscripciones' => [$e["insc_{$o}1"]], 'presentes' => [$e["insc_{$o}1"]]]],
-            'registrar maestro en la otra casa' => ['post', '/maestros', ['nombre' => 'Intruso', 'apellido_paterno' => 'Intruso', 'correo_electronico' => 'intruso@ejemplo.com', 'usuario_login' => 'rec_intruso', 'contrasena' => self::CONTRASENA, 'id_casa_cultura' => $e["casa_$o"]]],
+            'registrar maestro en la otra casa' => ['post', '/maestros', ['nombre' => 'Intruso', 'apellido_paterno' => 'Intruso', 'correo_electronico' => 'intruso@ejemplo.com', 'usuario_login' => 'rec_intruso', 'contrasena' => self::CONTRASENA, 'telefono' => '9610000003', 'id_casa_cultura' => $e["casa_$o"]]],
             'crear curso en la otra casa' => ['post', '/cursos', ['nombre_curso' => 'Intruso', 'id_casa_cultura' => $e["casa_$o"], 'id_maestro' => $e["maestro_{$o}1"], 'periodo' => 'ENERO-JULIO']],
-            'registrar alumno con tutor ajeno' => ['post', '/alumnos', ['nombre' => 'Intruso', 'apellido_paterno' => 'Intruso', 'curp' => self::curp(27), 'id_tutor' => $e["tutor_{$o}1"]]],
+            'registrar alumno con tutor ajeno' => ['post', '/alumnos', ['nombre' => 'Intruso', 'apellido_paterno' => 'Intruso', 'curp' => self::curp(27), 'id_tutor' => $e["tutor_{$o}1"], 'tiene_enfermedad' => '0', 'tiene_alergia' => '0']],
         ];
         foreach ($acciones as $que => [$metodo, $url, $datos]) {
             $r = $this->{$metodo}($url, $datos);

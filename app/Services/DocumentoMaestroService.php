@@ -8,19 +8,43 @@ use Illuminate\Support\Facades\Storage;
 
 /**
  * Maneja el almacenamiento de los documentos del maestro (INE, comprobante de
- * domicilio, hoja de trayectoria, cartas compromiso) en el disco privado
- * "local" (storage/app/private), fuera del webroot público, ya que son
- * documentos de identidad sensibles.
+ * domicilio y hoja de trayectoria) en el disco privado "local"
+ * (storage/app/private), fuera del webroot público, ya que son documentos de
+ * identidad sensibles.
+ *
+ * La carta compromiso ahora es del curso (CartaCompromisoCursoService). Las
+ * cartas que los maestros ya tenían (CAMPOS_ANTERIORES) se conservan solo
+ * para consultarlas y descargarlas.
  */
 class DocumentoMaestroService
 {
+    /** Documentos que se suben en el formulario del maestro. */
     public const CAMPOS = [
         'ine_documento',
         'comprobante_domicilio',
         'hoja_trayectoria',
+    ];
+
+    /** Cartas compromiso anteriores: solo consulta, ya no se suben. */
+    public const CAMPOS_ANTERIORES = [
         'carta_compromiso_1',
         'carta_compromiso_2',
     ];
+
+    /**
+     * Regla de un documento: opcional, PDF, JPG o PNG, máximo 5 MB. "mimes"
+     * revisa el contenido real del archivo, no solo su extensión.
+     */
+    public const REGLA_ARCHIVO = 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120';
+
+    /**
+     * Todos los documentos que se pueden descargar o que se borran con el
+     * maestro: los actuales y las cartas anteriores.
+     */
+    public static function camposDescargables(): array
+    {
+        return [...self::CAMPOS, ...self::CAMPOS_ANTERIORES];
+    }
 
     /**
      * Reglas de validación de cada documento del maestro: opcional, PDF, JPG o PNG, máximo 5 MB.
@@ -30,7 +54,7 @@ class DocumentoMaestroService
         $reglas = [];
 
         foreach (self::CAMPOS as $campo) {
-            $reglas[$campo] = 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120';
+            $reglas[$campo] = self::REGLA_ARCHIVO;
         }
 
         return $reglas;
@@ -75,11 +99,12 @@ class DocumentoMaestroService
     }
 
     /**
-     * Borra del disco privado todos los documentos del maestro (los campos de CAMPOS).
+     * Borra del disco privado todos los documentos del maestro, incluidas las
+     * cartas compromiso anteriores.
      */
     public function eliminarTodos(Maestro $maestro): void
     {
-        foreach (self::CAMPOS as $campo) {
+        foreach (self::camposDescargables() as $campo) {
             if ($maestro->{$campo}) {
                 Storage::disk('local')->delete($maestro->{$campo});
             }

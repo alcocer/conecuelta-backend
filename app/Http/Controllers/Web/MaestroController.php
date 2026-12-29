@@ -7,11 +7,13 @@ use App\Models\CasaCultura;
 use App\Models\Maestro;
 use App\Models\Usuario;
 use App\Services\AccesoService;
+use App\Services\BajaPersonaService;
 use App\Services\DatosPersonalesService;
 use App\Services\DireccionService;
 use App\Services\DocumentoMaestroService;
 use App\Services\RegistroModificacionService;
-use Illuminate\Database\QueryException;
+use App\Support\FiltroEstado;
+use App\Support\Persona;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -37,6 +39,7 @@ class MaestroController extends Controller
         private AccesoService $acceso,
         private DocumentoMaestroService $documentos,
         private RegistroModificacionService $modificaciones,
+        private BajaPersonaService $bajas,
         private DatosPersonalesService $datosPersonales,
         private DireccionService $direccion,
     ) {}
@@ -47,9 +50,10 @@ class MaestroController extends Controller
      */
     public function index(Request $request)
     {
-        $maestros = $this->acceso->filtrarMaestrosPorRol(Maestro::with(['usuario', 'casaCultura']), $request->user())->get();
+        $estado = FiltroEstado::valor($request->query('estado'));
+        $maestros = FiltroEstado::aplicar($this->acceso->filtrarMaestrosPorRol(Maestro::with(['usuario', 'casaCultura']), $request->user()), $estado)->get();
 
-        return view('maestros.index', compact('maestros'));
+        return view('maestros.index', compact('maestros', 'estado'));
     }
 
     /**
@@ -95,7 +99,7 @@ class MaestroController extends Controller
             'fecha_nacimiento' => 'nullable|date',
             'genero' => 'nullable|in:MASCULINO,FEMENINO,OTRO,PREFIERO NO DECIRLO',
             ...$this->direccion->reglas(),
-            'telefono' => 'nullable|digits:10',
+            'telefono' => $this->datosPersonales->reglaTelefonoObligatorio(),
             'correo_electronico' => $this->datosPersonales->reglasCorreoUsuario(),
             'usuario_login' => 'required|string|max:50|unique:usuario,usuario_login',
             'contrasena' => 'required|string|min:6',
@@ -147,7 +151,7 @@ class MaestroController extends Controller
                 $maestro->update(['foto' => $request->file('foto')->store('maestros/'.$maestro->id_maestro, 'local')]);
             }
 
-            $this->modificaciones->registrar($request->user(), 'CREAR', 'Maestro', "Registró al maestro {$usuario->nombre} {$usuario->apellido}.");
+            $this->modificaciones->registrar($request->user(), 'CREAR', 'Maestro', "Registró al maestro {$usuario->nombre} {$usuario->apellido}.", $usuario->id_usuario);
 
             return $maestro;
         });
@@ -193,13 +197,16 @@ class MaestroController extends Controller
         // El CURP se recibe sin espacios y en mayúsculas.
         $this->datosPersonales->normalizarCurp($request);
 
+        // Estado antes del cambio: pasar de ACTIVO a INACTIVO pide el motivo.
+        $estadoAnterior = $maestro->usuario->estado;
+
         // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate(array_merge([
             'nombre' => ['sometimes', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
             'apellido_paterno' => ['sometimes', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
             'apellido_materno' => ['nullable', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
             ...$this->direccion->reglas(),
-            'telefono' => 'nullable|digits:10',
+            'telefono' => $this->datosPersonales->reglaTelefonoObligatorio(),
             'correo_electronico' => $this->datosPersonales->reglasCorreoUsuario($maestro->usuario),
             'usuario_login' => 'required|string|max:50|unique:usuario,usuario_login,'.$maestro->id_maestro.',id_usuario',
             'estado' => 'nullable|in:ACTIVO,INACTIVO',
@@ -214,7 +221,8 @@ class MaestroController extends Controller
             'curp' => $this->datosPersonales->reglasCurp(false, $maestro->id_maestro),
             'ine_numero' => 'nullable|string|max:20',
             'semblanza' => 'nullable|string',
-        ], $this->documentos->reglasValidacion()), self::MENSAJES_SOLO_LETRAS + $this->datosPersonales->mensajes());
+            ...$this->bajas->reglasMotivo($estadoAnterior, $request->input('estado')),
+        ], $this->documentos->reglasValidacion()), self::MENSAJES_SOLO_LETRAS + $this->datosPersonales->mensajes() + $this->bajas->mensajes());
 
         // Si el apellido materno llega vacío se guarda 'SIN APELLIDO' (la columna es NOT NULL).
         if (array_key_exists('apellido_materno', $data)) {
@@ -232,7 +240,7 @@ class MaestroController extends Controller
         $data = array_diff_key($data, array_flip(DocumentoMaestroService::CAMPOS));
 
         // Se actualizan en una transacción la tabla usuario y la tabla maestro.
-        DB::transaction(function () use ($data, $rutas, $maestro, $request) {
+        DB::transaction(function () use ($data, $rutas, $maestro, $request, $estadoAnterior) {
             $maestro->usuario->update(array_intersect_key($data, array_flip([
                 'nombre', 'apellido_paterno', 'apellido_materno', 'calle', 'numero', 'colonia', 'cve_mun', 'cp', 'referencia', 'telefono', 'correo_electronico', 'usuario_login', 'estado',
             ])));
@@ -245,35 +253,11 @@ class MaestroController extends Controller
                 $rutas
             ));
 
-            $this->modificaciones->registrar($request->user(), 'ACTUALIZAR', 'Maestro', "Actualizó los datos del maestro {$maestro->usuario->nombre} {$maestro->usuario->apellido}.");
+            $this->modificaciones->registrar($request->user(), 'ACTUALIZAR', 'Maestro', "Actualizó los datos del maestro {$maestro->usuario->nombre} {$maestro->usuario->apellido}.", $maestro->id_maestro);
+            $this->bajas->despuesDeCambiarEstado(Persona::desde($maestro), $estadoAnterior, $data['motivo_baja'] ?? null, $request->user());
         });
 
         return redirect()->route('maestros.index')->with('exito', 'Maestro actualizado.');
-    }
-
-    /**
-     * Elimina al maestro (borrando su usuario) y sus documentos; si tiene cursos
-     * asignados muestra el error. Lo anota en la bitácora.
-     */
-    public function destroy(Request $request, Maestro $maestro)
-    {
-        if (! $this->acceso->puedeAccederCasa($request->user(), $maestro->id_casa_cultura)) {
-            abort(403, 'No tiene permisos sobre este maestro.');
-        }
-
-        $nombreCompleto = trim($maestro->usuario->nombre.' '.$maestro->usuario->apellido);
-
-        try {
-            $maestro->usuario()->delete();
-        } catch (QueryException $e) {
-            return back()->with('error', 'No se puede eliminar: el maestro tiene cursos asignados. Reasigne o elimine esos cursos primero.');
-        }
-
-        $this->documentos->eliminarTodos($maestro);
-
-        $this->modificaciones->registrar($request->user(), 'ELIMINAR', 'Maestro', "Eliminó al maestro {$nombreCompleto}.");
-
-        return redirect()->route('maestros.index')->with('exito', 'Maestro eliminado.');
     }
 
     /**
@@ -292,7 +276,7 @@ class MaestroController extends Controller
 
         $maestro->usuario->update(['contrasena' => $data['contrasena']]);
 
-        $this->modificaciones->registrar($request->user(), 'ACTUALIZAR', 'Maestro', "Restableció la contraseña del maestro {$maestro->usuario->nombre} {$maestro->usuario->apellido}.");
+        $this->modificaciones->registrar($request->user(), 'ACTUALIZAR', 'Maestro', "Restableció la contraseña del maestro {$maestro->usuario->nombre} {$maestro->usuario->apellido}.", $maestro->id_maestro);
 
         return back()->with('exito', 'Contraseña de '.$maestro->usuario->nombre.' restablecida correctamente.');
     }
@@ -336,12 +320,13 @@ class MaestroController extends Controller
     }
 
     /**
-     * Sirve uno de los documentos del maestro (campo de DocumentoMaestroService::CAMPOS).
+     * Sirve uno de los documentos del maestro (DocumentoMaestroService::camposDescargables()).
      * Solo para ADMINISTRADOR, el DIRECTOR de su casa o el propio maestro.
      */
     public function documento(Request $request, Maestro $maestro, string $campo)
     {
-        if (! in_array($campo, DocumentoMaestroService::CAMPOS, true)) {
+        // También las cartas compromiso anteriores (solo consulta).
+        if (! in_array($campo, DocumentoMaestroService::camposDescargables(), true)) {
             abort(404);
         }
 

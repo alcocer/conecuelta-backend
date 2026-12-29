@@ -102,6 +102,7 @@ trait ConstruyeEscenario
             'apellido_paterno' => 'General',
             'apellido_materno' => 'Prueba',
             'correo_electronico' => 'rec.admin.general@ejemplo.com',
+            'telefono' => '9610000003',
             'usuario_login' => 'rec_admin_general',
             'contrasena' => self::CONTRASENA,
             'rol' => 'ADMINISTRADOR',
@@ -128,7 +129,7 @@ trait ConstruyeEscenario
                 'nombre' => $nombre, 'apellido_paterno' => 'Limitado', 'apellido_materno' => 'Prueba',
                 'curp' => self::curp($n, 'X'), 'correo_electronico' => "rec.{$login}@ejemplo.com",
                 'usuario_login' => $login, 'contrasena' => self::CONTRASENA,
-                'numero_empleado' => 'REC-ADM-00'.$n, 'area' => 'Área de prueba',
+                'numero_empleado' => 'REC-ADM-00'.$n, 'area' => 'Área de prueba', 'telefono' => '9610000003',
                 'areas_enviadas' => 1, 'areas' => $areas,
             ]);
             static::$e[$clave] = Usuario::where('usuario_login', $login)->value('id_usuario');
@@ -152,7 +153,7 @@ trait ConstruyeEscenario
                 'curp' => self::curp($c['curp'], 'M'), 'correo_electronico' => "rec.{$login}@ejemplo.com",
                 'usuario_login' => $login, 'contrasena' => self::CONTRASENA,
                 'id_casa_cultura' => $idCasa, 'fecha_inicio_cargo' => '2026-01-01',
-                'numero_empleado' => 'REC-DIR-'.strtoupper($k), 'area' => 'Dirección de la casa',
+                'numero_empleado' => 'REC-DIR-'.strtoupper($k), 'area' => 'Dirección de la casa', 'telefono' => '9610000003',
             ]);
             static::$e["director_{$k}"] = Usuario::where('usuario_login', $login)->value('id_usuario');
         }
@@ -176,7 +177,7 @@ trait ConstruyeEscenario
                 'nombre' => $nombre, 'apellido_paterno' => $c['token'], 'apellido_materno' => 'Prueba',
                 'curp' => self::curp($n++), 'correo_electronico' => "rec.{$login}@ejemplo.com",
                 'usuario_login' => $login, 'contrasena' => self::CONTRASENA,
-                'id_casa_cultura' => $idCasa, 'especialidad_artistica' => 'Artes', 'horas_asignadas' => 10,
+                'id_casa_cultura' => $idCasa, 'especialidad_artistica' => 'Artes', 'horas_asignadas' => 10, 'telefono' => '9610000003',
                 'ine_documento' => self::pdfDePrueba("ine-{$login}.pdf"),
                 'comprobante_domicilio' => UploadedFile::fake()->image("domicilio-{$login}.jpg", 40, 40),
             ]);
@@ -188,7 +189,7 @@ trait ConstruyeEscenario
             $this->enviar('post', '/cursos', [
                 'nombre_curso' => $nombre, 'disciplina_artistica' => 'Artes '.$c['token'],
                 'id_casa_cultura' => $idCasa, 'id_maestro' => static::$e['maestro_'.$k.($maestro + 1)],
-                'fecha_inicio' => $inicio, 'fecha_fin' => '2027-06-30', 'dias_clase' => 'Lunes',
+                'fecha_inicio' => $inicio, 'fecha_fin' => '2027-06-30', 'dias' => ['LUNES'],
                 'periodo' => 'ENERO-JULIO', 'cupo_maximo' => 20, 'costo_inscripcion' => $costo, 'estado' => 'ACTIVO',
             ]);
             static::$e['curso_'.$k.($i + 1)] = Curso::where('nombre_curso', $nombre)->value('id_curso');
@@ -208,7 +209,8 @@ trait ConstruyeEscenario
             $this->enviar('post', '/alumnos', [
                 'nombre' => $nombre, 'apellido_paterno' => $c['token'], 'apellido_materno' => 'Prueba',
                 'curp' => $curp, 'fecha_nacimiento' => '2012-05-10', 'genero' => 'FEMENINO',
-                'id_tutor' => static::$e['tutor_'.$k.($i + 1)], 'tipo_tutor' => 'FAMILIAR',
+                'id_tutor' => static::$e['tutor_'.$k.($i + 1)], 'tipo_tutor' => 'FAMILIAR', 'parentesco_tutor' => 'MADRE',
+                'tiene_enfermedad' => '0', 'tiene_alergia' => '0',
             ]);
             static::$e['alumno_'.$k.($i + 1)] = Alumno::where('curp', $curp)->value('id_alumno');
         }

@@ -16,6 +16,14 @@
  *   reconocimientos el ADMINISTRADOR solo consulta (listados, fichas y PDF):
  *   altas, cambios y bajas siguen siendo del DIRECTOR.
  * - La sección Administradores es solo del administrador general ('admin.general').
+ * - Las personas (administradores, directores, maestros, alumnos y tutores) ya
+ *   no se borran: "Dar de baja" (la ruta .destroy) las pone en INACTIVO con un
+ *   motivo y "Reactivar" las vuelve a ACTIVO; lo hace quien antes eliminaba.
+ *   Solo el administrador general puede eliminar definitivamente a alguien
+ *   dado de baja (rutas personas.eliminar*). El historial de cada persona lo
+ *   ven el general, los administradores con el área "Historial de cambios" y
+ *   el director para maestros, tutores y alumnos de su casa (se revisa en el
+ *   controlador).
  */
 
 use App\Http\Controllers\Web\AdministradorController;
@@ -32,7 +40,9 @@ use App\Http\Controllers\Web\LoginController;
 use App\Http\Controllers\Web\MaestroController;
 use App\Http\Controllers\Web\ModificacionController;
 use App\Http\Controllers\Web\PagoController;
+use App\Http\Controllers\Web\PersonaEstadoController;
 use App\Http\Controllers\Web\TutorController;
+use App\Support\Persona;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/login');
@@ -73,6 +83,8 @@ Route::middleware(['auth', 'activo'])->group(function () {
         Route::middleware('role:ADMINISTRADOR,DIRECTOR,MAESTRO,ALUMNO')->group(function () {
             Route::get('/cursos', [CursoController::class, 'index'])->name('cursos.index');
             Route::get('/cursos/{curso}', [CursoController::class, 'show'])->name('cursos.show');
+            // Carta compromiso del curso (archivo privado; solo quien ve el curso).
+            Route::get('/cursos/{curso}/carta-compromiso', [CursoController::class, 'cartaCompromiso'])->name('cursos.carta');
         });
         Route::middleware('role:DIRECTOR')->group(function () {
             Route::get('/cursos-nuevo', [CursoController::class, 'create'])->name('cursos.create');
@@ -107,8 +119,10 @@ Route::middleware(['auth', 'activo'])->group(function () {
         Route::middleware('role:DIRECTOR')->group(function () {
             Route::post('/tutores/{tutor}/foto', [TutorController::class, 'subirFoto'])->name('tutores.foto.subir');
             Route::resource('tutores', TutorController::class)
-                ->only(['store', 'edit', 'update', 'destroy'])
+                ->only(['store', 'edit', 'update'])
                 ->parameters(['tutores' => 'tutor']);
+            Route::delete('/tutores/{id}', [PersonaEstadoController::class, 'baja'])->defaults('tipo', 'tutor')->name('tutores.destroy');
+            Route::post('/tutores/{id}/reactivar', [PersonaEstadoController::class, 'reactivar'])->defaults('tipo', 'tutor')->name('tutores.reactivar');
         });
     });
 
@@ -127,7 +141,8 @@ Route::middleware(['auth', 'activo'])->group(function () {
             Route::post('/alumnos', [AlumnoController::class, 'store'])->name('alumnos.store');
             Route::get('/alumnos/{alumno}/editar', [AlumnoController::class, 'edit'])->name('alumnos.edit');
             Route::put('/alumnos/{alumno}', [AlumnoController::class, 'update'])->name('alumnos.update');
-            Route::delete('/alumnos/{alumno}', [AlumnoController::class, 'destroy'])->name('alumnos.destroy');
+            Route::delete('/alumnos/{id}', [PersonaEstadoController::class, 'baja'])->defaults('tipo', 'alumno')->name('alumnos.destroy');
+            Route::post('/alumnos/{id}/reactivar', [PersonaEstadoController::class, 'reactivar'])->defaults('tipo', 'alumno')->name('alumnos.reactivar');
             Route::post('/alumnos/{alumno}/foto', [AlumnoController::class, 'subirFoto'])->name('alumnos.foto.subir');
         });
     });
@@ -149,7 +164,8 @@ Route::middleware(['auth', 'activo'])->group(function () {
             Route::post('/maestros', [MaestroController::class, 'store'])->name('maestros.store');
             Route::get('/maestros/{maestro}/editar', [MaestroController::class, 'edit'])->name('maestros.edit');
             Route::post('/maestros/{maestro}', [MaestroController::class, 'update'])->name('maestros.update');
-            Route::delete('/maestros/{maestro}', [MaestroController::class, 'destroy'])->name('maestros.destroy');
+            Route::delete('/maestros/{id}', [PersonaEstadoController::class, 'baja'])->defaults('tipo', 'maestro')->name('maestros.destroy');
+            Route::post('/maestros/{id}/reactivar', [PersonaEstadoController::class, 'reactivar'])->defaults('tipo', 'maestro')->name('maestros.reactivar');
             Route::post('/maestros/{maestro}/foto', [MaestroController::class, 'subirFoto'])->name('maestros.foto.subir');
         });
         Route::middleware('role:DIRECTOR')
@@ -164,26 +180,44 @@ Route::middleware(['auth', 'activo'])->group(function () {
     Route::middleware('role:ADMINISTRADOR')->group(function () {
         Route::middleware('area:directores')->group(function () {
             Route::resource('directores', DirectorController::class)
-                ->except(['show'])
+                ->except(['destroy'])
                 ->parameters(['directores' => 'director']);
+            Route::delete('/directores/{id}', [PersonaEstadoController::class, 'baja'])->defaults('tipo', 'director')->name('directores.destroy');
+            Route::post('/directores/{id}/reactivar', [PersonaEstadoController::class, 'reactivar'])->defaults('tipo', 'director')->name('directores.reactivar');
             Route::post('/directores/{director}/restablecer-contrasena', [DirectorController::class, 'restablecerContrasena'])
                 ->name('directores.restablecer');
         });
 
         Route::middleware('admin.general')->group(function () {
             Route::resource('administradores', AdministradorController::class)
-                ->except(['show'])
+                ->except(['destroy'])
                 ->parameters(['administradores' => 'administrador']);
+            Route::delete('/administradores/{id}', [PersonaEstadoController::class, 'baja'])->defaults('tipo', 'administrador')->name('administradores.destroy');
+            Route::post('/administradores/{id}/reactivar', [PersonaEstadoController::class, 'reactivar'])->defaults('tipo', 'administrador')->name('administradores.reactivar');
             Route::post('/administradores/{administrador}/restablecer-contrasena', [AdministradorController::class, 'restablecerContrasena'])
                 ->name('administradores.restablecer');
         });
 
         Route::middleware('area:modificaciones')
             ->get('/modificaciones', [ModificacionController::class, 'index'])->name('modificaciones.index');
+
+        // Eliminar definitivamente a una persona dada de baja: solo el
+        // administrador general (también se revisa en el controlador).
+        Route::middleware('admin.general')->group(function () {
+            Route::get('/eliminar-definitivo/{tipo}/{id}', [PersonaEstadoController::class, 'confirmarEliminacion'])
+                ->whereIn('tipo', array_keys(Persona::TIPOS))->name('personas.eliminar.confirmar');
+            Route::delete('/eliminar-definitivo/{tipo}/{id}', [PersonaEstadoController::class, 'eliminar'])
+                ->whereIn('tipo', array_keys(Persona::TIPOS))->name('personas.eliminar');
+        });
     });
 
+    // PDF del historial de una persona (quién puede verlo se revisa en el controlador).
+    Route::get('/historial/{tipo}/{id}/pdf', [PersonaEstadoController::class, 'historialPdf'])
+        ->whereIn('tipo', array_keys(Persona::TIPOS))->name('historial.pdf');
+
     // -------------------------------------------------------------
-    // Inscripciones
+    // Inscripciones. Al inscribir, el DIRECTOR puede registrar también el
+    // pago ("Registrar pago"), si la sección Pagos está visible.
     // -------------------------------------------------------------
     Route::middleware(['oculto:inscripciones', 'area:inscripciones'])->group(function () {
         Route::middleware('role:ADMINISTRADOR,DIRECTOR,MAESTRO,ALUMNO')->group(function () {

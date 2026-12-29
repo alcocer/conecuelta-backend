@@ -4,7 +4,7 @@
 
 @section('contenido')
     <div class="card">
-        <form class="form" method="POST" action="{{ $curso->exists ? route('cursos.update', $curso) : route('cursos.store') }}">
+        <form class="form" method="POST" action="{{ $curso->exists ? route('cursos.update', $curso) : route('cursos.store') }}" enctype="multipart/form-data">
             @csrf
             @if ($curso->exists) @method('PUT') @endif
 
@@ -56,11 +56,21 @@
                 </div>
             </div>
 
-            <div class="form-fila">
-                <div class="form-grupo">
-                    <label for="dias_clase">Días de clase</label>
-                    <input type="text" id="dias_clase" name="dias_clase" placeholder="Lunes, Miércoles, Viernes" value="{{ old('dias_clase', $curso->dias_clase) }}">
+            {{-- Días de clase: se revisan junto con el horario para que el maestro no tenga dos cursos a la vez. --}}
+            <div class="form-grupo">
+                <label id="dias_titulo">Días de clase</label>
+                @php $diasMarcados = session()->hasOldInput() ? old('dias', []) : $curso->dias; @endphp
+                <div class="flex flex-wrap gap-x-6 gap-y-2.5" role="group" aria-labelledby="dias_titulo">
+                    @foreach (\App\Models\Curso::DIAS as $clave => $nombre)
+                        <label class="flex items-center gap-2 text-sm text-gray-800 cursor-pointer">
+                            <input type="checkbox" name="dias[]" value="{{ $clave }}" class="!w-4 !h-4 !p-0 !m-0 shrink-0 accent-primario cursor-pointer" @checked(in_array($clave, $diasMarcados, true))>
+                            <span>{{ $nombre }}</span>
+                        </label>
+                    @endforeach
                 </div>
+            </div>
+
+            <div class="form-fila">
                 <div class="form-grupo">
                     <label for="hora_inicio">Hora inicio</label>
                     <input type="time" id="hora_inicio" name="hora_inicio" value="{{ old('hora_inicio', $curso->hora_inicio) }}">
@@ -88,6 +98,13 @@
                         @endforeach
                     </select>
                 </div>
+            </div>
+
+            <div class="form-grupo">
+                <label for="carta_compromiso">Carta compromiso</label>
+                <input type="file" id="carta_compromiso" name="carta_compromiso" accept=".pdf,.jpg,.jpeg,.png">
+                <div class="ayuda">Opcional. PDF, JPG o PNG de hasta 5 MB.@if ($curso->exists && $curso->tiene_carta_compromiso) Si subes otra, reemplaza a la actual. <a href="{{ route('cursos.carta', $curso) }}" target="_blank">Ver carta actual</a>@endif</div>
+                @error('carta_compromiso') <div class="error">{{ $message }}</div> @enderror
             </div>
 
             <button type="submit" class="btn">Guardar</button>

@@ -46,7 +46,7 @@ class F01SeguridadTest extends RecorridoTestCase
     {
         $e = static::$e;
         $this->comoWeb('general');
-        $this->put("/administradores/{$e['admin_sin_pagos']}", ['usuario_login' => 'rec_admin_sin_pagos', 'estado' => 'INACTIVO'])->assertSessionHasNoErrors();
+        $this->put("/administradores/{$e['admin_sin_pagos']}", ['usuario_login' => 'rec_admin_sin_pagos', 'telefono' => '9610000003', 'estado' => 'INACTIVO', 'motivo_baja' => 'Recorrido de pruebas'])->assertSessionHasNoErrors();
 
         $this->comoWeb('visitante');
         $this->from('/login')->post('/login', ['login' => 'rec_admin_sin_pagos', 'contrasena' => self::CONTRASENA])
@@ -100,7 +100,7 @@ class F01SeguridadTest extends RecorridoTestCase
         $this->comoWeb('director_a');
         $maestro = fn (string $login, array $archivos) => array_merge([
             'nombre' => 'Archivo', 'apellido_paterno' => 'Prueba', 'correo_electronico' => "rec.{$login}@ejemplo.com",
-            'usuario_login' => $login, 'contrasena' => self::CONTRASENA, 'id_casa_cultura' => static::$e['casa_a'],
+            'usuario_login' => $login, 'contrasena' => self::CONTRASENA, 'id_casa_cultura' => static::$e['casa_a'], 'telefono' => '9610000003',
         ], $archivos);
 
         $rechazos = [

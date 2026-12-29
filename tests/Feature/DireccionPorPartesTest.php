@@ -91,7 +91,7 @@ class DireccionPorPartesTest extends TestCase
         $casaLibre = $this->crearCasa('Casa libre');
         $this->actingAs($this->admin)->post('/directores', self::DIRECCION + [
             'nombre' => 'Nuevo', 'apellido_paterno' => 'Director', 'usuario_login' => 'nuevo.director',
-            'correo_electronico' => 'nuevo.director@prueba.test', 'contrasena' => 'Correcta-2026',
+            'correo_electronico' => 'nuevo.director@prueba.test', 'contrasena' => 'Correcta-2026', 'telefono' => '9610000000',
             'numero_empleado' => 'EMP-ND', 'area' => 'Casa de cultura',
             'id_casa_cultura' => $casaLibre->id_casa_cultura,
         ])->assertSessionHasNoErrors();
@@ -100,7 +100,7 @@ class DireccionPorPartesTest extends TestCase
         // Administrador.
         $this->actingAs($this->admin)->post('/administradores', self::DIRECCION + [
             'nombre' => 'Nuevo', 'apellido_paterno' => 'Admin', 'usuario_login' => 'nuevo.admin',
-            'correo_electronico' => 'nuevo.admin@prueba.test', 'contrasena' => 'Correcta-2026',
+            'correo_electronico' => 'nuevo.admin@prueba.test', 'contrasena' => 'Correcta-2026', 'telefono' => '9610000000',
             'numero_empleado' => 'EMP-NA', 'area' => 'Dirección General',
         ])->assertSessionHasNoErrors();
         $this->assertSame(self::DIRECCION, $this->direccionDe(Usuario::where('usuario_login', 'nuevo.admin')->first()));
@@ -108,7 +108,7 @@ class DireccionPorPartesTest extends TestCase
         // Maestro.
         $this->actingAs($this->director)->post('/maestros', self::DIRECCION + [
             'nombre' => 'Nuevo', 'apellido_paterno' => 'Maestro', 'usuario_login' => 'nuevo.maestro',
-            'correo_electronico' => 'nuevo.maestro@prueba.test', 'contrasena' => 'Correcta-2026',
+            'correo_electronico' => 'nuevo.maestro@prueba.test', 'contrasena' => 'Correcta-2026', 'telefono' => '9610000000',
             'id_casa_cultura' => $this->casa->id_casa_cultura,
         ])->assertSessionHasNoErrors();
         $maestro = Usuario::where('usuario_login', 'nuevo.maestro')->first();
@@ -120,6 +120,7 @@ class DireccionPorPartesTest extends TestCase
         $tutor = $this->crearTutor('TutorDeA', $this->casa);
         $this->actingAs($this->director)->post('/alumnos', self::DIRECCION + [
             'nombre' => 'Nueva', 'apellido_paterno' => 'Alumna', 'curp' => 'GOMC800101HCSRRR09', 'id_tutor' => $tutor->id_tutor,
+            'tiene_enfermedad' => '0', 'tiene_alergia' => '0', 
         ])->assertSessionHasNoErrors();
         $alumno = Usuario::where('rol', 'ALUMNO')->first();
         $this->assertSame(self::DIRECCION, $this->direccionDe($alumno));
@@ -135,7 +136,7 @@ class DireccionPorPartesTest extends TestCase
 
         $this->postJson('/api/administradores', self::DIRECCION + [
             'nombre' => 'Nuevo', 'apellido_paterno' => 'Admin', 'usuario_login' => 'api.admin',
-            'correo_electronico' => 'api.admin@prueba.test', 'contrasena' => 'Correcta-2026',
+            'correo_electronico' => 'api.admin@prueba.test', 'contrasena' => 'Correcta-2026', 'telefono' => '9610000000',
             'numero_empleado' => 'EMP-AA', 'area' => 'Dirección General',
         ])->assertCreated();
         $this->assertSame(self::DIRECCION, $this->direccionDe(Usuario::where('usuario_login', 'api.admin')->first()));

@@ -9,7 +9,9 @@ use App\Models\Inscripcion;
 use App\Models\Usuario;
 use App\Services\AccesoService;
 use App\Services\CobroInscripcionService;
+use App\Services\CupoCursoService;
 use App\Services\RegistroModificacionService;
+use App\Services\RegistroPagoService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -30,6 +32,8 @@ class InscripcionController extends Controller
         private AccesoService $acceso,
         private RegistroModificacionService $modificaciones,
         private CobroInscripcionService $cobro,
+        private CupoCursoService $cupo,
+        private RegistroPagoService $pagos,
     ) {}
 
     /**
@@ -88,7 +92,7 @@ class InscripcionController extends Controller
      */
     public function comprobante(Request $request, Inscripcion $inscripcion)
     {
-        $inscripcion->load(['alumno.usuario', 'curso.casaCultura', 'curso.maestro.usuario']);
+        $inscripcion->load(['alumno.usuario', 'alumno.tutor', 'curso.casaCultura', 'curso.maestro.usuario', 'pagos']);
 
         if (! $this->puedeVerComprobante($request->user(), $inscripcion)) {
             abort(403, 'El comprobante de inscripción solo está disponible para administradores y el director de esa casa de cultura.');
@@ -107,29 +111,50 @@ class InscripcionController extends Controller
     public function create(Request $request)
     {
         $usuario = $request->user();
-        $cursosQuery = Curso::with('casaCultura')->where('estado', 'ACTIVO');
-        $cursos = $this->acceso->filtrarCursosPorRol($cursosQuery, $usuario)->get();
-        // Solo los alumnos de la casa del usuario.
-        $alumnos = $this->acceso->filtrarAlumnosPorRol(Alumno::with('usuario'), $usuario)->get();
+        $cursosQuery = CupoCursoService::conInscritosActivos(Curso::with('casaCultura')->where('estado', 'ACTIVO'));
+        // No se ofrecen los cursos que ya llenaron su cupo; a cada uno se le
+        // anotan los lugares disponibles (null = sin límite).
+        $cursos = $this->acceso->filtrarCursosPorRol($cursosQuery, $usuario)->get()
+            ->each(fn ($curso) => $curso->lugares_disponibles = $this->cupo->lugaresDisponibles($curso))
+            ->reject(fn ($curso) => $curso->lugares_disponibles === 0)
+            ->values();
+        // Solo los alumnos activos de la casa del usuario.
+        $alumnos = $this->acceso->filtrarAlumnosPorRol(Alumno::with('usuario'), $usuario)
+            ->whereHas('usuario', fn ($q) => $q->where('estado', 'ACTIVO'))->get();
+        // El botón "Registrar pago" solo lo ve quien puede registrar pagos.
+        $puedeRegistrarPago = $this->pagos->puedeRegistrar($usuario);
 
-        return view('inscripciones.form', compact('cursos', 'alumnos'));
+        return view('inscripciones.form', compact('cursos', 'alumnos', 'puedeRegistrarPago'));
     }
 
     /**
      * Inscribe al alumno: calcula su edad, crea la inscripción y su folio
      * FOLIO-<año>-<id> en una transacción, y lo anota en la bitácora. Si ya estaba
-     * inscrito en ese curso muestra el error.
+     * inscrito en ese curso muestra el error. Con el apartado "Registrar pago"
+     * abierto (registrar_pago=1) registra también el pago, con las reglas del
+     * módulo de Pagos y en la misma transacción: si el pago no es válido no se
+     * guarda ninguno de los dos.
      */
     public function store(Request $request)
     {
+        $conPago = $request->boolean('registrar_pago');
+
+        // Solo quien puede registrar pagos puede cobrar desde aquí.
+        if ($conPago && ! $this->pagos->puedeRegistrar($request->user())) {
+            abort(403, RegistroPagoService::MENSAJE_SIN_PERMISO);
+        }
+
         // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
-            'id_alumno' => 'required|exists:alumno,id_alumno',
+            'id_alumno' => ['required', 'exists:alumno,id_alumno', $this->acceso->reglaAlumnoActivo()],
             'id_curso' => 'required|exists:curso,id_curso',
             'fecha_inscripcion' => 'nullable|date',
             'situacion_pago' => 'required|in:PAGO_COMPLETO,BECADO,DESCUENTO',
             'costo_acordado' => 'nullable|numeric|min:0',
+            ...($conPago ? $this->pagos->reglas('pago.') : []),
         ]);
+        $datosPago = $conPago ? $data['pago'] : null;
+        unset($data['pago']);
 
         $alumno = Alumno::with('usuario')->findOrFail($data['id_alumno']);
         $curso = Curso::findOrFail($data['id_curso']);
@@ -149,23 +174,38 @@ class InscripcionController extends Controller
         $data['fecha_inscripcion'] = $this->cobro->fechaInscripcion($curso, $data['fecha_inscripcion'] ?? null);
         $data['costo_acordado'] = $this->cobro->costoAcordado($curso, $data['situacion_pago'], $data['costo_acordado'] ?? null);
 
+        // Con beca completa no hay pago que registrar.
+        if ($conPago) {
+            $this->pagos->exigirCosto($data['costo_acordado']);
+        }
+
         // Se guarda la edad que tenía el alumno al momento de inscribirse.
         if ($alumno->usuario && $alumno->usuario->fecha_nacimiento) {
             $data['edad_al_inscribirse'] = $alumno->usuario->fecha_nacimiento->age;
         }
 
-        // Una inscripción nueva empieza activa y sin pagos.
+        // Una inscripción nueva empieza activa y sin pagos (el pago, si viene, lo suma).
         $data['monto_pagado'] = 0;
         $data['estado'] = 'ACTIVA';
 
         // El folio definitivo usa el id de la inscripción, así que primero se guarda
         // con un folio temporal y luego se reemplaza. El error 1062 (duplicado)
         // indica que el alumno ya estaba inscrito en ese curso.
+        $pago = null;
         try {
-            $inscripcion = DB::transaction(function () use ($data) {
+            $inscripcion = DB::transaction(function () use ($data, $datosPago, $request, &$pago) {
+                // Cupo máximo, con la fila del curso bloqueada.
+                $this->cupo->exigirLugar((int) $data['id_curso']);
+
                 $inscripcion = Inscripcion::create($data + ['numero_folio' => 'TEMP-'.Str::random(12)]);
                 $inscripcion->numero_folio = sprintf('FOLIO-%s-%04d', date('Y'), $inscripcion->id_inscripcion);
                 $inscripcion->save();
+
+                // El pago, con las mismas reglas que en el módulo de Pagos. Si
+                // falla, se deshace también la inscripción.
+                if ($datosPago !== null) {
+                    $pago = $this->pagos->registrar($inscripcion, $datosPago, $request->user(), 'pago.');
+                }
 
                 return $inscripcion;
             });
@@ -177,6 +217,14 @@ class InscripcionController extends Controller
         }
 
         $this->modificaciones->registrar($request->user(), 'CREAR', 'Inscripcion', "Inscribió al alumno {$alumno->usuario->nombre} {$alumno->usuario->apellido} en el curso {$curso->nombre_curso} (folio {$inscripcion->numero_folio}).");
+
+        if ($pago) {
+            $this->pagos->anotarEnBitacora($request->user(), $pago, $inscripcion->numero_folio);
+
+            return redirect()->route('inscripciones.show', $inscripcion)
+                ->with('exito', 'Inscripción y pago registrados. Folio: '.$inscripcion->numero_folio)
+                ->with('ofrecer_comprobante', true);
+        }
 
         return redirect()->route('inscripciones.show', $inscripcion)->with('exito', 'Inscripción registrada. Folio: '.$inscripcion->numero_folio);
     }
@@ -200,7 +248,15 @@ class InscripcionController extends Controller
 
         $data = $this->cobro->datosAlEditar($inscripcion, $data);
 
-        $inscripcion->update($data);
+        // Reactivar una inscripción (pasarla a ACTIVA) ocupa un lugar: se
+        // revisa el cupo con la fila del curso bloqueada.
+        DB::transaction(function () use ($inscripcion, $data) {
+            if (($data['estado'] ?? null) === 'ACTIVA' && $inscripcion->estado !== 'ACTIVA') {
+                $this->cupo->exigirLugar((int) $inscripcion->id_curso, 'estado');
+            }
+
+            $inscripcion->update($data);
+        });
 
         $this->modificaciones->registrar($request->user(), 'ACTUALIZAR', 'Inscripcion', "Actualizó la inscripción folio {$inscripcion->numero_folio}.");
 

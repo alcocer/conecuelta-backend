@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\GuardaNombreDeUsuario;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -10,6 +11,14 @@ use Illuminate\Database\Eloquent\Model;
  */
 class Constancia extends Model
 {
+    use GuardaNombreDeUsuario;
+
+    public const COLUMNA_USUARIO = 'firmado_por';
+
+    public const COLUMNA_NOMBRE = 'nombre_firmante';
+
+    public const RELACION_USUARIO = 'firmante';
+
     protected $table = 'constancia';
     protected $primaryKey = 'id_constancia';
     public $timestamps = false;
@@ -20,6 +29,7 @@ class Constancia extends Model
         'codigo_verificacion',
         'porcentaje_asistencia',
         'firmado_por',
+        'nombre_firmante',
     ];
 
     /**

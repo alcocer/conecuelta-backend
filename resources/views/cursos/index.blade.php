@@ -30,6 +30,7 @@
                     <th>Instructor</th>
                     <th>Período</th>
                     <th>Costo</th>
+                    <th>Inscritos / cupo</th>
                     <th>Estado</th>
                     <th>Acciones</th>
                 </tr>
@@ -42,6 +43,7 @@
                         <td>{{ $curso->maestro?->usuario ? $curso->maestro->usuario->nombre.' '.$curso->maestro->usuario->apellido : '—' }}</td>
                         <td>{{ $curso->periodo }}</td>
                         <td>${{ number_format($curso->costo_inscripcion, 2) }}</td>
+                        <td style="white-space:nowrap;">{{ $curso->inscritos_activos }} / {{ $curso->cupo_maximo ?: 'sin límite' }}</td>
                         <td><span class="badge badge--{{ $curso->estado === 'ACTIVO' ? 'activo' : ($curso->estado === 'CANCELADO' ? 'error' : 'inactivo') }}">{{ $curso->estado }}</span></td>
                         <td class="acciones">
                             <a href="{{ route('cursos.show', $curso) }}" class="btn btn--secundario btn--pequeno">Ver</a>
@@ -55,7 +57,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7" class="vacio">No hay cursos para mostrar.</td></tr>
+                    <tr><td colspan="8" class="vacio">No hay cursos para mostrar.</td></tr>
                 @endforelse
             </tbody>
         </table>

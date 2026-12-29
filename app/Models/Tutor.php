@@ -33,7 +33,43 @@ class Tutor extends Model
         'curp',
         'foto',
         'id_casa_cultura',
+        'estado',
     ];
+
+    /** Un tutor nuevo está activo (igual que el valor por defecto de la tabla). */
+    protected $attributes = [
+        'estado' => 'ACTIVO',
+    ];
+
+    /**
+     * Conversión de tipos: fecha_baja se maneja como fecha y hora.
+     */
+    protected function casts(): array
+    {
+        return [
+            'fecha_baja' => 'datetime',
+        ];
+    }
+
+    /**
+     * Nombre completo para mostrar ("Ana López Ruiz"); omite el apellido
+     * materno cuando se guardó como 'SIN APELLIDO'.
+     */
+    public function nombreCompleto(): string
+    {
+        $materno = $this->apellido_materno === 'SIN APELLIDO' ? '' : $this->apellido_materno;
+
+        return trim(preg_replace('/\s+/', ' ', "{$this->nombre} {$this->apellido_paterno} {$materno}"));
+    }
+
+    /**
+     * Solo los registros activos (para listas donde se elige a alguien en un
+     * registro nuevo).
+     */
+    public function scopeActivos($query)
+    {
+        return $query->where($this->getTable().'.estado', 'ACTIVO');
+    }
 
     /**
      * Alumnos a cargo de este tutor.

@@ -57,6 +57,7 @@ class Usuario extends Authenticatable
         return [
             'fecha_nacimiento' => 'date',
             'fecha_registro' => 'datetime',
+            'fecha_baja' => 'datetime',
             'contrasena' => 'hashed',
         ];
     }
@@ -68,6 +69,26 @@ class Usuario extends Authenticatable
     public function getAuthPassword(): string
     {
         return $this->contrasena;
+    }
+
+    /**
+     * Nombre completo para mostrar ("Ana López Ruiz"); omite el apellido
+     * materno cuando se guardó como 'SIN APELLIDO'.
+     */
+    public function nombreCompleto(): string
+    {
+        $materno = $this->apellido_materno === 'SIN APELLIDO' ? '' : $this->apellido_materno;
+
+        return trim(preg_replace('/\s+/', ' ', "{$this->nombre} {$this->apellido_paterno} {$materno}"));
+    }
+
+    /**
+     * Solo los registros activos (para listas donde se elige a alguien en un
+     * registro nuevo).
+     */
+    public function scopeActivos($query)
+    {
+        return $query->where($this->getTable().'.estado', 'ACTIVO');
     }
 
     /**

@@ -94,6 +94,11 @@ VALUES
 (10, 'Emiliano', 'Gutiérrez', 'Nanjá',  'GUNE110905HCSTHM04', 'Primaria',     'Estudiante', '9671234510', NULL,          FALSE, NULL,                    'TSOTSIL', 'Pedro Gutiérrez Chan',    'PADRE', '9671119914', 4),
 (11, 'Ximena',   'Díaz',      'Luna',   'DILX130530MCSZNM05', 'Preescolar',   'Estudiante', '9671234511', '9671234599',  FALSE, NULL,                    'TSELTAL',  'Juana Luna Díaz',        'MADRE', '9671119915', 5);
 
+-- Enfermedades y alergias por separado (las columnas padece_enfermedad y
+-- descripcion_enfermedad_alergia ya no se usan).
+UPDATE alumno SET tiene_enfermedad = FALSE, tiene_alergia = FALSE WHERE id_alumno IN (7, 9, 10, 11);
+UPDATE alumno SET tiene_enfermedad = FALSE, tiene_alergia = TRUE, alergias = 'Penicilina' WHERE id_alumno = 8;
+
 -- =====================================================================
 -- 7. CURSOS
 -- =====================================================================
@@ -104,6 +109,14 @@ VALUES
 (2, 'Pintura al Óleo',             'Pintura', 1, 5, '2026-08-03', '2026-12-11', 'Martes, Jueves',            '17:00:00', '19:00:00', 'AGOSTO-DICIEMBRE', 15, 200.00, 'ACTIVO'),
 (3, 'Marimba Tradicional',         'Música',  2, 6, '2026-01-12', '2026-07-03', 'Lunes, Miércoles',          '15:00:00', '17:00:00', 'ENERO-JULIO',      20, 100.00, 'FINALIZADO'),
 (4, 'Teatro Infantil de Verano',   'Teatro',  2, 6, '2026-07-06', '2026-08-14', 'Lunes a Viernes',           '09:00:00', '11:00:00', 'JULIO-AGOSTO',     20,  50.00, 'ACTIVO');
+
+-- Días de clase de cada curso (tabla curso_dia).
+INSERT INTO curso_dia (id_curso, dia)
+VALUES
+(1, 'LUNES'), (1, 'MIERCOLES'), (1, 'VIERNES'),
+(2, 'MARTES'), (2, 'JUEVES'),
+(3, 'LUNES'), (3, 'MIERCOLES'),
+(4, 'LUNES'), (4, 'MARTES'), (4, 'MIERCOLES'), (4, 'JUEVES'), (4, 'VIERNES');
 
 -- =====================================================================
 -- 8. INSCRIPCIONES

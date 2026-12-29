@@ -433,17 +433,45 @@ class AccesoService
 
     /**
      * Regla de validación: el tutor elegido para un alumno tiene que pertenecer a
-     * la misma casa de cultura que el alumno.
+     * la misma casa de cultura que el alumno y estar activo (un tutor dado de
+     * baja solo se acepta si ya era el tutor de ese alumno, $idTutorActual).
      */
-    public function reglaTutorDeLaCasa(?int $idCasa): Closure
+    public function reglaTutorDeLaCasa(?int $idCasa, mixed $idTutorActual = null): Closure
     {
-        return function (string $atributo, mixed $valor, Closure $fallar) use ($idCasa) {
+        return function (string $atributo, mixed $valor, Closure $fallar) use ($idCasa, $idTutorActual) {
             $tutor = Tutor::find($valor);
 
             if (! $tutor || ! $this->mismaCasa($idCasa, $tutor->id_casa_cultura)) {
                 $fallar('El tutor seleccionado no pertenece a esta casa de cultura.');
+
+                return;
+            }
+
+            if ($tutor->estado === 'INACTIVO' && (int) $idTutorActual !== (int) $tutor->id_tutor) {
+                $fallar('El tutor seleccionado está dado de baja.');
             }
         };
+    }
+
+    /**
+     * Regla de validación: el alumno elegido para una inscripción nueva no
+     * puede estar dado de baja.
+     */
+    public function reglaAlumnoActivo(): Closure
+    {
+        return function (string $atributo, mixed $valor, Closure $fallar) {
+            if (Usuario::whereKey($valor)->where('estado', 'INACTIVO')->exists()) {
+                $fallar('El alumno seleccionado está dado de baja.');
+            }
+        };
+    }
+
+    /**
+     * ¿El maestro está activo? (los dados de baja no se asignan a cursos nuevos).
+     */
+    public function maestroActivo(mixed $idMaestro): bool
+    {
+        return Usuario::whereKey($idMaestro)->where('rol', 'MAESTRO')->where('estado', 'ACTIVO')->exists();
     }
 
     // ---------------------------------------------------------------------

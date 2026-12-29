@@ -7,11 +7,13 @@ use App\Models\CasaCultura;
 use App\Models\Director;
 use App\Models\Usuario;
 use App\Services\AsignacionDirectorService;
+use App\Services\BajaPersonaService;
 use App\Services\DatosLaboralesService;
 use App\Services\DatosPersonalesService;
 use App\Services\DireccionService;
 use App\Services\RegistroModificacionService;
-use Illuminate\Database\QueryException;
+use App\Support\FiltroEstado;
+use App\Support\Persona;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -27,6 +29,7 @@ class DirectorController extends Controller
      */
     public function __construct(
         private RegistroModificacionService $modificaciones,
+        private BajaPersonaService $bajas,
         private AsignacionDirectorService $asignacion,
         private DatosPersonalesService $datosPersonales,
         private DireccionService $direccion,
@@ -36,11 +39,22 @@ class DirectorController extends Controller
     /**
      * Muestra la lista de directores con su casa de cultura.
      */
-    public function index()
+    public function index(Request $request)
     {
-        $directores = Director::with(['usuario', 'casaCultura'])->get();
+        $estado = FiltroEstado::valor($request->query('estado'));
+        $directores = FiltroEstado::aplicar(Director::with(['usuario', 'casaCultura']), $estado)->get();
 
-        return view('directores.index', compact('directores'));
+        return view('directores.index', compact('directores', 'estado'));
+    }
+
+    /**
+     * Ficha del director: sus datos, su casa, su estado y su historial.
+     */
+    public function show(Director $director)
+    {
+        $director->load(['usuario', 'casaCultura']);
+
+        return view('directores.show', compact('director'));
     }
 
     /**
@@ -71,7 +85,7 @@ class DirectorController extends Controller
             'curp' => $this->datosPersonales->reglasCurp(false),
             'correo_electronico' => $this->datosPersonales->reglasCorreoUsuario(),
             ...$this->direccion->reglas(),
-            'telefono' => 'nullable|digits:10',
+            'telefono' => $this->datosPersonales->reglaTelefonoObligatorio(),
             'usuario_login' => 'required|string|max:50|unique:usuario,usuario_login',
             'contrasena' => 'required|string|min:6',
             'id_casa_cultura' => 'required|exists:casa_cultura,id_casa_cultura',
@@ -115,7 +129,7 @@ class DirectorController extends Controller
             $casa = CasaCultura::where('id_casa_cultura', $data['id_casa_cultura'])->first();
             $casa?->update(['id_director' => $usuario->id_usuario]);
 
-            $this->modificaciones->registrar($request->user(), 'CREAR', 'Director', "Registró al director {$usuario->nombre} {$usuario->apellido}".($casa ? " en la casa de cultura {$casa->nombre}" : '').'.');
+            $this->modificaciones->registrar($request->user(), 'CREAR', 'Director', "Registró al director {$usuario->nombre} {$usuario->apellido}".($casa ? " en la casa de cultura {$casa->nombre}" : '').'.', $usuario->id_usuario);
         });
 
         return redirect()->route('directores.index')->with('exito', 'Director registrado correctamente.');
@@ -142,6 +156,9 @@ class DirectorController extends Controller
         // El CURP se recibe sin espacios y en mayúsculas.
         $this->datosPersonales->normalizarCurp($request);
 
+        // Estado antes del cambio: pasar de ACTIVO a INACTIVO pide el motivo.
+        $estadoAnterior = $director->usuario->estado;
+
         // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
             'nombre' => 'sometimes|string|max:100',
@@ -150,14 +167,15 @@ class DirectorController extends Controller
             'correo_electronico' => $this->datosPersonales->reglasCorreoUsuario($director->usuario),
             'curp' => $this->datosPersonales->reglasCurp(false, $director->id_director),
             ...$this->direccion->reglas(),
-            'telefono' => 'nullable|digits:10',
+            'telefono' => $this->datosPersonales->reglaTelefonoObligatorio(),
             'usuario_login' => 'required|string|max:50|unique:usuario,usuario_login,'.$director->id_director.',id_usuario',
             'estado' => 'nullable|in:ACTIVO,INACTIVO',
             'id_casa_cultura' => 'sometimes|exists:casa_cultura,id_casa_cultura',
             'fecha_fin_cargo' => 'nullable|date',
             'numero_nombramiento' => 'nullable|string|max:50',
             ...$this->datosLaborales->reglas('director', 'id_director', $director),
-        ], $this->datosPersonales->mensajes() + $this->datosLaborales->mensajes());
+            ...$this->bajas->reglasMotivo($estadoAnterior, $request->input('estado')),
+        ], $this->datosPersonales->mensajes() + $this->datosLaborales->mensajes() + $this->bajas->mensajes());
 
         // El CURP de administradores y directores se guarda en usuario.documento_identidad.
         $data = $this->datosPersonales->curpComoDocumento($data);
@@ -167,7 +185,7 @@ class DirectorController extends Controller
             $data['apellido_materno'] = $data['apellido_materno'] ?: 'SIN APELLIDO';
         }
 
-        DB::transaction(function () use ($data, $director, $request) {
+        DB::transaction(function () use ($data, $director, $request, $estadoAnterior) {
             // Valores con los que quedará el director después del cambio.
             $idCasaAnterior = (int) $director->id_casa_cultura;
             $idCasaNueva = (int) ($data['id_casa_cultura'] ?? $idCasaAnterior);
@@ -188,28 +206,11 @@ class DirectorController extends Controller
                 $this->asignacion->asignarCasa($director, $idCasaAnterior);
             }
 
-            $this->modificaciones->registrar($request->user(), 'ACTUALIZAR', 'Director', "Actualizó los datos del director {$director->usuario->nombre} {$director->usuario->apellido}.");
+            $this->modificaciones->registrar($request->user(), 'ACTUALIZAR', 'Director', "Actualizó los datos del director {$director->usuario->nombre} {$director->usuario->apellido}.", $director->id_director);
+            $this->bajas->despuesDeCambiarEstado(Persona::desde($director), $estadoAnterior, $data['motivo_baja'] ?? null, $request->user());
         });
 
         return redirect()->route('directores.index')->with('exito', 'Director actualizado.');
-    }
-
-    /**
-     * Elimina al director (borrando su usuario); si tiene registros asociados muestra el error.
-     */
-    public function destroy(Request $request, Director $director)
-    {
-        $nombreCompleto = trim($director->usuario->nombre.' '.$director->usuario->apellido);
-
-        try {
-            $director->usuario()->delete();
-        } catch (QueryException $e) {
-            return back()->with('error', 'No se puede eliminar: el director tiene registros asociados.');
-        }
-
-        $this->modificaciones->registrar($request->user(), 'ELIMINAR', 'Director', "Eliminó al director {$nombreCompleto}.");
-
-        return redirect()->route('directores.index')->with('exito', 'Director eliminado.');
     }
 
     /**
@@ -223,7 +224,7 @@ class DirectorController extends Controller
 
         $director->usuario->update(['contrasena' => $data['contrasena']]);
 
-        $this->modificaciones->registrar($request->user(), 'ACTUALIZAR', 'Director', "Restableció la contraseña del director {$director->usuario->nombre} {$director->usuario->apellido}.");
+        $this->modificaciones->registrar($request->user(), 'ACTUALIZAR', 'Director', "Restableció la contraseña del director {$director->usuario->nombre} {$director->usuario->apellido}.", $director->id_director);
 
         return back()->with('exito', 'Contraseña de '.$director->usuario->nombre.' restablecida correctamente.');
     }

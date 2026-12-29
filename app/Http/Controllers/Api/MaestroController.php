@@ -6,10 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Maestro;
 use App\Models\Usuario;
 use App\Services\AccesoService;
+use App\Services\BajaPersonaService;
 use App\Services\DatosPersonalesService;
 use App\Services\DireccionService;
 use App\Services\DocumentoMaestroService;
-use Illuminate\Database\QueryException;
+use App\Support\FiltroEstado;
+use App\Support\Persona;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -28,6 +30,7 @@ class MaestroController extends Controller
         private DocumentoMaestroService $documentos,
         private DatosPersonalesService $datosPersonales,
         private DireccionService $direccion,
+        private BajaPersonaService $bajas,
     ) {}
 
     /**
@@ -42,7 +45,8 @@ class MaestroController extends Controller
             $query->where('id_casa_cultura', $request->id_casa_cultura);
         }
 
-        return $query->get();
+        // ?estado=activos (por defecto), inactivos o todos.
+        return FiltroEstado::aplicar($query, FiltroEstado::valor($request->query('estado')))->get();
     }
 
     /**
@@ -74,7 +78,7 @@ class MaestroController extends Controller
             'fecha_nacimiento' => 'nullable|date',
             'genero' => 'nullable|in:MASCULINO,FEMENINO,OTRO,PREFIERO NO DECIRLO',
             ...$this->direccion->reglas(),
-            'telefono' => 'nullable|digits:10',
+            'telefono' => $this->datosPersonales->reglaTelefonoObligatorio(),
             'correo_electronico' => $this->datosPersonales->reglasCorreoUsuario(),
             'usuario_login' => 'required|string|max:50|unique:usuario,usuario_login',
             'contrasena' => 'required|string|min:6',
@@ -154,7 +158,7 @@ class MaestroController extends Controller
             'apellido_paterno' => 'sometimes|string|max:100',
             'apellido_materno' => 'nullable|string|max:100',
             ...$this->direccion->reglas(),
-            'telefono' => 'nullable|digits:10',
+            'telefono' => $this->datosPersonales->reglaTelefonoObligatorio($maestro->usuario, edicionParcial: true),
             'correo_electronico' => $this->datosPersonales->reglasCorreoUsuario($maestro->usuario),
             'usuario_login' => 'sometimes|required|string|max:50|unique:usuario,usuario_login,'.$maestro->id_maestro.',id_usuario',
             'estado' => 'nullable|in:ACTIVO,INACTIVO',
@@ -169,7 +173,11 @@ class MaestroController extends Controller
             'curp' => $this->datosPersonales->reglasCurp(false, $maestro->id_maestro),
             'ine_numero' => 'nullable|string|max:20',
             'semblanza' => 'nullable|string',
-        ], $this->documentos->reglasValidacion()), $this->datosPersonales->mensajes());
+        ], $this->documentos->reglasValidacion(),
+            // Al pasar de ACTIVO a INACTIVO el motivo es obligatorio.
+            $this->bajas->reglasMotivo($maestro->usuario->estado, $request->input('estado'))),
+            $this->datosPersonales->mensajes() + $this->bajas->mensajes());
+        $estadoAnterior = $maestro->usuario->estado;
 
         // Si el apellido materno llega vacío se guarda 'SIN APELLIDO' (la columna es NOT NULL).
         if (array_key_exists('apellido_materno', $data)) {
@@ -187,7 +195,7 @@ class MaestroController extends Controller
         $data = array_diff_key($data, array_flip(DocumentoMaestroService::CAMPOS));
 
         // Se actualizan en una transacción la tabla usuario y la tabla maestro.
-        DB::transaction(function () use ($data, $rutas, $maestro) {
+        DB::transaction(function () use ($data, $rutas, $maestro, $request, $estadoAnterior) {
             $maestro->usuario->update(array_intersect_key($data, array_flip([
                 'nombre', 'apellido_paterno', 'apellido_materno', 'calle', 'numero', 'colonia', 'cve_mun', 'cp', 'referencia', 'telefono', 'correo_electronico', 'usuario_login', 'estado',
             ])));
@@ -199,31 +207,12 @@ class MaestroController extends Controller
                 ])),
                 $rutas
             ));
+
+            // Una baja guarda fecha y motivo, cierra el acceso y se anota; una reactivación se anota.
+            $this->bajas->despuesDeCambiarEstado(Persona::desde($maestro), $estadoAnterior, $data['motivo_baja'] ?? null, $request->user());
         });
 
         return $maestro->load(['usuario', 'casaCultura']);
-    }
-
-    /**
-     * Elimina al maestro (borrando su usuario) y después todos sus documentos del disco.
-     */
-    public function destroy(Request $request, Maestro $maestro)
-    {
-        if (! $this->acceso->puedeAccederCasa($request->user(), $maestro->id_casa_cultura)) {
-            return response()->json(['message' => 'No tiene permisos sobre este maestro.'], 403);
-        }
-
-        try {
-            $maestro->usuario()->delete();
-        } catch (QueryException $e) {
-            return response()->json([
-                'message' => 'No se puede eliminar: el maestro tiene cursos asignados.',
-            ], 409);
-        }
-
-        $this->documentos->eliminarTodos($maestro);
-
-        return response()->json(['message' => 'Maestro eliminado']);
     }
 
     /**
@@ -252,7 +241,8 @@ class MaestroController extends Controller
      */
     public function documento(Request $request, Maestro $maestro, string $campo)
     {
-        if (! in_array($campo, DocumentoMaestroService::CAMPOS, true)) {
+        // También las cartas compromiso anteriores (solo consulta).
+        if (! in_array($campo, DocumentoMaestroService::camposDescargables(), true)) {
             return response()->json(['message' => 'Documento no válido.'], 404);
         }
 

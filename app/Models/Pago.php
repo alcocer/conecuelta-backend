@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\GuardaNombreDeUsuario;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -9,6 +10,14 @@ use Illuminate\Database\Eloquent\Model;
  */
 class Pago extends Model
 {
+    use GuardaNombreDeUsuario;
+
+    public const COLUMNA_USUARIO = 'id_usuario_recibio';
+
+    public const COLUMNA_NOMBRE = 'nombre_recibio';
+
+    public const RELACION_USUARIO = 'usuarioRecibio';
+
     protected $table = 'pago';
     protected $primaryKey = 'id_pago';
     public $timestamps = false;
@@ -20,6 +29,7 @@ class Pago extends Model
         'metodo_pago',
         'numero_recibo',
         'id_usuario_recibio',
+        'nombre_recibio',
     ];
 
     /**

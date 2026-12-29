@@ -45,6 +45,7 @@ class DirectorUnicoPorCasaTest extends TestCase
             'usuario_login' => $login,
             'correo_electronico' => $login.'@prueba.test',
             'contrasena' => 'Correcta-2026',
+            'telefono' => '9610000000',
             'numero_empleado' => 'EMP-'.$login,
             'area' => 'Casa de cultura',
             'id_casa_cultura' => $casa->id_casa_cultura,
@@ -88,6 +89,7 @@ class DirectorUnicoPorCasaTest extends TestCase
         $this->actingAs($this->admin)->from('/directores')
             ->put("/directores/{$directorB->id_director}", [
                 'usuario_login' => 'director.b',
+                'telefono' => '9610000000',
                 'id_casa_cultura' => $this->casaA->id_casa_cultura,
             ])
             ->assertSessionHasErrors(['id_casa_cultura' => AsignacionDirectorService::MENSAJE_CASA_OCUPADA]);
@@ -101,7 +103,7 @@ class DirectorUnicoPorCasaTest extends TestCase
         $this->crearDirector('activo.a', $this->casaA);
 
         $this->actingAs($this->admin)->from('/directores')
-            ->put("/directores/{$inactivo->id_director}", ['usuario_login' => 'inactivo.a', 'estado' => 'ACTIVO'])
+            ->put("/directores/{$inactivo->id_director}", ['usuario_login' => 'inactivo.a', 'telefono' => '9610000000', 'estado' => 'ACTIVO'])
             ->assertSessionHasErrors(['id_casa_cultura' => AsignacionDirectorService::MENSAJE_CASA_OCUPADA]);
 
         $this->assertSame('INACTIVO', $inactivo->usuario->fresh()->estado);
@@ -114,6 +116,7 @@ class DirectorUnicoPorCasaTest extends TestCase
         $this->actingAs($this->admin)
             ->put("/directores/{$director->id_director}", [
                 'usuario_login' => 'director.a',
+                'telefono' => '9610000000',
                 'id_casa_cultura' => $this->casaB->id_casa_cultura,
             ])
             ->assertRedirect(route('directores.index'))->assertSessionHasNoErrors();
@@ -155,7 +158,7 @@ class DirectorUnicoPorCasaTest extends TestCase
         Sanctum::actingAs($this->admin);
 
         // Desactivar a A siempre se permite (es la salida que propone el mensaje).
-        $this->putJson("/api/directores/{$directorA->id_director}", ['estado' => 'INACTIVO'])->assertOk();
+        $this->putJson("/api/directores/{$directorA->id_director}", ['estado' => 'INACTIVO', 'motivo_baja' => 'Cambio de adscripción'])->assertOk();
 
         $this->putJson("/api/directores/{$directorB->id_director}", ['id_casa_cultura' => $this->casaA->id_casa_cultura])
             ->assertOk();

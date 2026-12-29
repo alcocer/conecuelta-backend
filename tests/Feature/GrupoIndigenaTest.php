@@ -43,7 +43,7 @@ class GrupoIndigenaTest extends TestCase
     {
         return array_merge([
             'nombre' => 'Sofia', 'apellido_paterno' => 'Ramirez', 'curp' => 'RACS120310MCSMRF01',
-            'id_tutor' => $this->tutor->id_tutor,
+            'id_tutor' => $this->tutor->id_tutor, 'tiene_enfermedad' => '0', 'tiene_alergia' => '0',
         ], $cambios);
     }
 
@@ -97,7 +97,7 @@ class GrupoIndigenaTest extends TestCase
         $this->put("/alumnos/{$alumno->id_alumno}", $datos + ['grupo_indigena' => 'NAHUA'])->assertSessionHasNoErrors();
         $this->assertSame('NAHUA', $alumno->fresh()->grupo_indigena);
 
-        $this->put("/alumnos/{$alumno->id_alumno}", $datos + ['grupo_indigena' => 'OTRO'])->assertSessionHasErrors('grupo_indigena');
+        $this->put("/alumnos/{$alumno->id_alumno}", $datos + ['grupo_indigena' => 'MAYA'])->assertSessionHasErrors('grupo_indigena');
         $this->put("/alumnos/{$alumno->id_alumno}", $datos + ['grupo_indigena' => 'CHOL'])->assertSessionHasNoErrors();
         $this->assertSame('CHOL', $alumno->fresh()->grupo_indigena);
     }

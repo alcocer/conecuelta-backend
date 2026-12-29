@@ -48,6 +48,8 @@ trait CreaEsquemaDeUsuarios
             $table->string('rol');
             $table->string('foto')->nullable();
             $table->string('estado')->default('ACTIVO');
+            $table->dateTime('fecha_baja')->nullable();
+            $table->string('motivo_baja', 500)->nullable();
             $table->dateTime('fecha_registro')->useCurrent();
         });
 
@@ -111,10 +113,12 @@ trait CreaEsquemaDeUsuarios
 
         Schema::create('modificacion', function (Blueprint $table) {
             $table->increments('id_modificacion');
-            $table->unsignedInteger('id_usuario');
+            $table->unsignedInteger('id_usuario')->nullable();
+            $table->string('nombre_usuario')->nullable();
             $table->string('accion');
             $table->string('entidad', 100);
-            $table->string('descripcion');
+            $table->unsignedInteger('id_registro')->nullable();
+            $table->string('descripcion', 1000);
             $table->dateTime('fecha_hora')->useCurrent();
         });
     }
@@ -150,6 +154,9 @@ trait CreaEsquemaDeUsuarios
             $table->char('cve_mun', 3)->nullable();
             $table->string('curp', 18)->nullable()->unique();
             $table->unsignedInteger('id_casa_cultura')->nullable();
+            $table->string('estado', 10)->default('ACTIVO');
+            $table->dateTime('fecha_baja')->nullable();
+            $table->string('motivo_baja', 500)->nullable();
             $table->dateTime('fecha_registro')->useCurrent();
         });
 
@@ -164,7 +171,12 @@ trait CreaEsquemaDeUsuarios
                 $table->string($columna)->nullable();
             }
             $table->boolean('padece_enfermedad')->default(false);
+            $table->boolean('tiene_enfermedad')->nullable();
+            $table->string('enfermedades')->nullable();
+            $table->boolean('tiene_alergia')->nullable();
+            $table->string('alergias')->nullable();
             $table->string('grupo_indigena')->default('NINGUNO');
+            $table->string('grupo_indigena_otro', 100)->nullable();
             $table->unsignedInteger('id_tutor');
             $table->unsignedInteger('id_casa_cultura')->nullable();
         });
@@ -184,6 +196,13 @@ trait CreaEsquemaDeUsuarios
             $table->unsignedSmallInteger('cupo_maximo')->nullable();
             $table->decimal('costo_inscripcion', 10, 2)->default(0);
             $table->string('estado')->default('ACTIVO');
+            $table->string('carta_compromiso')->nullable();
+        });
+
+        Schema::create('curso_dia', function (Blueprint $table) {
+            $table->unsignedInteger('id_curso');
+            $table->string('dia');
+            $table->primary(['id_curso', 'dia']);
         });
 
         Schema::create('inscripcion', function (Blueprint $table) {
@@ -209,6 +228,7 @@ trait CreaEsquemaDeUsuarios
             $table->string('metodo_pago')->default('EFECTIVO');
             $table->string('numero_recibo', 30)->nullable()->unique();
             $table->unsignedInteger('id_usuario_recibio')->nullable();
+            $table->string('nombre_recibio')->nullable();
         });
 
         Schema::create('asistencia', function (Blueprint $table) {
@@ -226,6 +246,7 @@ trait CreaEsquemaDeUsuarios
             $table->string('codigo_verificacion', 50)->unique();
             $table->decimal('porcentaje_asistencia', 5, 2)->nullable();
             $table->unsignedInteger('firmado_por')->nullable();
+            $table->string('nombre_firmante')->nullable();
         });
     }
 
@@ -260,6 +281,9 @@ trait CreaEsquemaDeUsuarios
         return Alumno::create([
             'id_alumno' => $usuario->id_usuario,
             'curp' => $curp,
+            // Ya respondidas (No); las pruebas de "sin registrar" las ponen en null.
+            'tiene_enfermedad' => false,
+            'tiene_alergia' => false,
             'id_tutor' => $tutor->id_tutor,
             'id_casa_cultura' => $casa?->id_casa_cultura,
         ]);
@@ -310,6 +334,8 @@ trait CreaEsquemaDeUsuarios
             'apellido_paterno' => ucfirst($login),
             'usuario_login' => $login,
             'correo_electronico' => $login.'@prueba.test',
+            // El teléfono es obligatorio para administradores, directores y maestros.
+            'telefono' => '9610000000',
             'contrasena' => $contrasena,
             'rol' => $rol,
             'estado' => $estado,

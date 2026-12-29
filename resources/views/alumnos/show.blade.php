@@ -27,16 +27,18 @@
         <p><strong>Referencias:</strong> {{ $alumno->usuario->referencia ?: '—' }}</p>
         <p><strong>Teléfonos:</strong> {{ $alumno->telefono_1 ?: '—' }} {{ $alumno->telefono_2 ? ' / '.$alumno->telefono_2 : '' }}</p>
         <p><strong>En caso de emergencia llamar a:</strong> {{ $alumno->telefono_emergencia ?: '—' }}</p>
-        <p><strong>Grupo indígena:</strong> {{ $alumno->grupo_indigena }}</p>
-        <p><strong>Enfermedad / alergia:</strong>
-            @if ($alumno->padece_enfermedad)
-                <span class="badge badge--advertencia">Sí — {{ $alumno->descripcion_enfermedad_alergia }}</span>
-            @else
-                <span class="badge badge--activo">Ninguna reportada</span>
-            @endif
-        </p>
-        <p><strong>Padre/madre/tutor:</strong> {{ $alumno->nombre_padre_madre_tutor ?: '—' }} ({{ $alumno->parentesco_tutor ?: '—' }})</p>
+        <p><strong>Grupo indígena:</strong> {{ $alumno->grupoIndigenaTexto() }}</p>
+        {{-- Datos de salud: solo en la ficha (quien puede verla). --}}
+        @foreach (['Enfermedades' => [$alumno->tiene_enfermedad, $alumno->textoEnfermedades()], 'Alergias' => [$alumno->tiene_alergia, $alumno->textoAlergias()]] as $etiqueta => [$tiene, $texto])
+            <p><strong>{{ $etiqueta }}:</strong>
+                <span class="badge badge--{{ $tiene === null ? 'inactivo' : ($tiene ? 'advertencia' : 'activo') }}">{{ $texto }}</span>
+            </p>
+        @endforeach
+        <p><strong>Tutor:</strong> {{ $alumno->tutorConParentesco() }}</p>
     </div>
+
+    @php $persona = \App\Support\Persona::desde($alumno); @endphp
+    @include('partials.estado-persona-card', ['persona' => $persona])
 
     @if ($alumno->tutor)
         <div class="card">
@@ -72,6 +74,8 @@
             </table>
         </div>
     </div>
+
+    @include('partials.historial-persona', ['persona' => $persona])
 
     <a href="{{ route('alumnos.index') }}" class="btn btn--secundario">&larr; Volver</a>
 @endsection

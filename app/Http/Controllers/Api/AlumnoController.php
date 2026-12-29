@@ -6,10 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Alumno;
 use App\Models\Usuario;
 use App\Services\AccesoService;
+use App\Services\BajaPersonaService;
 use App\Services\CredencialesService;
 use App\Services\DatosPersonalesService;
 use App\Services\DireccionService;
-use Illuminate\Database\QueryException;
+use App\Support\FiltroEstado;
+use App\Support\Persona;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -28,6 +30,7 @@ class AlumnoController extends Controller
         private CredencialesService $credenciales,
         private DatosPersonalesService $datosPersonales,
         private DireccionService $direccion,
+        private BajaPersonaService $bajas,
     ) {}
 
     /**
@@ -36,7 +39,10 @@ class AlumnoController extends Controller
      */
     public function index(Request $request)
     {
-        return $this->acceso->filtrarAlumnosPorRol(Alumno::with(['usuario', 'tutor']), $request->user())->get();
+        // ?estado=activos (por defecto), inactivos o todos.
+        $query = $this->acceso->filtrarAlumnosPorRol(Alumno::with(['usuario', 'tutor']), $request->user());
+
+        return FiltroEstado::aplicar($query, FiltroEstado::valor($request->query('estado')))->get();
     }
 
     /**
@@ -48,7 +54,8 @@ class AlumnoController extends Controller
             return response()->json(['message' => 'No tiene permisos sobre este alumno.'], 403);
         }
 
-        return $alumno->load(['usuario', 'tutor']);
+        // La ficha incluye los datos de salud (en los listados no se devuelven).
+        return $alumno->load(['usuario', 'tutor'])->makeVisible(Alumno::CAMPOS_SALUD);
     }
 
     /**
@@ -99,15 +106,18 @@ class AlumnoController extends Controller
             'ocupacion' => 'nullable|string|max:100',
             'telefono_1' => 'nullable|digits:10',
             'telefono_2' => 'nullable|digits:10',
-            'padece_enfermedad' => 'nullable|boolean',
-            'descripcion_enfermedad_alergia' => 'nullable|string|max:255',
+            ...Alumno::reglasSalud(),
             'grupo_indigena' => Alumno::reglaGrupoIndigena(),
-            'nombre_padre_madre_tutor' => 'nullable|string|max:150',
+            'grupo_indigena_otro' => Alumno::reglaGrupoIndigenaOtro(),
             'parentesco_tutor' => 'nullable|string|max:50',
             'telefono_emergencia' => 'nullable|digits:10',
             // El tutor tiene que ser de la misma casa que el alumno.
             'id_tutor' => ['required', 'integer', $this->acceso->reglaTutorDeLaCasa($idCasa)],
-        ]);
+        ], Alumno::MENSAJES_GRUPO_OTRO + Alumno::MENSAJES_SALUD);
+
+        // "Especificar" solo se guarda con el grupo OTRO (primera letra en mayúscula),
+        // y enfermedades y alergias solo con la respuesta Sí.
+        $data = Alumno::conSalud(Alumno::conGrupoIndigenaOtro($data));
 
         $alumno = DB::transaction(function () use ($data, $idCasa) {
             $usuario = Usuario::create([
@@ -132,10 +142,12 @@ class AlumnoController extends Controller
                 'ocupacion' => $data['ocupacion'] ?? null,
                 'telefono_1' => $data['telefono_1'] ?? null,
                 'telefono_2' => $data['telefono_2'] ?? null,
-                'padece_enfermedad' => $data['padece_enfermedad'] ?? false,
-                'descripcion_enfermedad_alergia' => $data['descripcion_enfermedad_alergia'] ?? null,
+                'tiene_enfermedad' => $data['tiene_enfermedad'],
+                'enfermedades' => $data['enfermedades'],
+                'tiene_alergia' => $data['tiene_alergia'],
+                'alergias' => $data['alergias'],
                 'grupo_indigena' => $data['grupo_indigena'] ?? 'NINGUNO',
-                'nombre_padre_madre_tutor' => $data['nombre_padre_madre_tutor'] ?? null,
+                'grupo_indigena_otro' => $data['grupo_indigena_otro'] ?? null,
                 'parentesco_tutor' => $data['parentesco_tutor'] ?? null,
                 'telefono_emergencia' => $data['telefono_emergencia'] ?? null,
                 'id_tutor' => $data['id_tutor'],
@@ -143,7 +155,7 @@ class AlumnoController extends Controller
             ]);
         });
 
-        return response()->json($alumno->load(['usuario', 'tutor']), 201);
+        return response()->json($alumno->load(['usuario', 'tutor'])->makeVisible(Alumno::CAMPOS_SALUD), 201);
     }
 
     /**
@@ -163,6 +175,8 @@ class AlumnoController extends Controller
         // El CURP se recibe sin espacios y en mayúsculas.
         $this->datosPersonales->normalizarCurp($request);
         Alumno::normalizarGrupoIndigena($request);
+        // Lo especificado sin la respuesta se valida con la respuesta que ya tiene.
+        Alumno::completarPreguntasSalud($request, $alumno);
 
         // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
@@ -179,14 +193,20 @@ class AlumnoController extends Controller
             'ocupacion' => 'nullable|string|max:100',
             'telefono_1' => 'nullable|digits:10',
             'telefono_2' => 'nullable|digits:10',
-            'padece_enfermedad' => 'nullable|boolean',
-            'descripcion_enfermedad_alergia' => 'nullable|string|max:255',
+            ...Alumno::reglasSalud($alumno),
             'grupo_indigena' => Alumno::reglaGrupoIndigena($alumno->grupo_indigena),
-            'nombre_padre_madre_tutor' => 'nullable|string|max:150',
+            'grupo_indigena_otro' => Alumno::reglaGrupoIndigenaOtro(),
             'parentesco_tutor' => 'nullable|string|max:50',
             'telefono_emergencia' => 'nullable|digits:10',
-            'id_tutor' => ['sometimes', 'integer', $this->acceso->reglaTutorDeLaCasa($idCasa)],
-        ]);
+            'id_tutor' => ['sometimes', 'integer', $this->acceso->reglaTutorDeLaCasa($idCasa, $alumno->id_tutor)],
+            // Al pasar de ACTIVO a INACTIVO el motivo es obligatorio.
+            ...$this->bajas->reglasMotivo($alumno->usuario->estado, $request->input('estado')),
+        ], $this->bajas->mensajes() + Alumno::MENSAJES_GRUPO_OTRO + Alumno::MENSAJES_SALUD);
+
+        // "Especificar" solo se guarda con el grupo OTRO (primera letra en mayúscula),
+        // y enfermedades y alergias solo con la respuesta Sí.
+        $data = Alumno::conSalud(Alumno::conGrupoIndigenaOtro($data, $alumno->grupo_indigena));
+        $estadoAnterior = $alumno->usuario->estado;
 
         $data['id_casa_cultura'] = $idCasa;
 
@@ -196,39 +216,20 @@ class AlumnoController extends Controller
         }
 
         // Se actualizan en una transacción la tabla usuario y la tabla alumno.
-        DB::transaction(function () use ($data, $alumno) {
+        DB::transaction(function () use ($data, $alumno, $request, $estadoAnterior) {
             $alumno->usuario->update(array_intersect_key($data, array_flip([
                 'nombre', 'apellido_paterno', 'apellido_materno', 'calle', 'numero', 'colonia', 'cve_mun', 'cp', 'referencia', 'telefono', 'correo_electronico', 'estado',
             ])));
 
             $alumno->update(array_intersect_key($data, array_flip([
-                'curp', 'escolaridad', 'ocupacion', 'telefono_1', 'telefono_2', 'padece_enfermedad',
-                'descripcion_enfermedad_alergia', 'grupo_indigena', 'nombre_padre_madre_tutor',
-                'parentesco_tutor', 'telefono_emergencia', 'id_tutor', 'id_casa_cultura',
+                'curp', 'escolaridad', 'ocupacion', 'telefono_1', 'telefono_2', ...Alumno::CAMPOS_SALUD,
+                'grupo_indigena', 'grupo_indigena_otro', 'parentesco_tutor', 'telefono_emergencia', 'id_tutor', 'id_casa_cultura',
             ])));
+
+            // Una baja guarda fecha y motivo, cierra el acceso y se anota; una reactivación se anota.
+            $this->bajas->despuesDeCambiarEstado(Persona::desde($alumno), $estadoAnterior, $data['motivo_baja'] ?? null, $request->user());
         });
 
-        return $alumno->load(['usuario', 'tutor']);
-    }
-
-    /**
-     * Elimina al alumno borrando su usuario (cascada a la fila de alumno).
-     * Responde 409 si tiene registros asociados que lo impiden.
-     */
-    public function destroy(Request $request, Alumno $alumno)
-    {
-        if (! $this->puedeGestionarAlumno($request->user(), $alumno)) {
-            return response()->json(['message' => 'No tiene permisos sobre este alumno.'], 403);
-        }
-
-        try {
-            $alumno->usuario()->delete();
-        } catch (QueryException $e) {
-            return response()->json([
-                'message' => 'No se puede eliminar: el alumno tiene inscripciones asociadas.',
-            ], 409);
-        }
-
-        return response()->json(['message' => 'Alumno eliminado']);
+        return $alumno->load(['usuario', 'tutor'])->makeVisible(Alumno::CAMPOS_SALUD);
     }
 }

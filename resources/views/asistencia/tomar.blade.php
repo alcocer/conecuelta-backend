@@ -25,7 +25,7 @@
         <div class="card">
             <div class="barra-acciones">
                 <h2 class="card__titulo" style="margin:0;">{{ $curso->nombre_curso }} — {{ $fecha }}</h2>
-                <a href="{{ route('asistencia.pdf', ['id_curso' => $curso->id_curso, 'fecha' => $fecha]) }}" target="_blank" class="btn btn--secundario">Descargar lista de asistencia (PDF)</a>
+                <a href="{{ route('asistencia.pdf', ['id_curso' => $curso->id_curso]) }}" target="_blank" class="btn btn--secundario">Descargar lista de asistencia (PDF)</a>
             </div>
 
             @if ($inscripciones->isEmpty())

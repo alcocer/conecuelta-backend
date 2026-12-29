@@ -7,9 +7,9 @@ use App\Models\Inscripcion;
 use App\Models\Pago;
 use App\Services\AccesoService;
 use App\Services\CobroInscripcionService;
+use App\Services\RegistroPagoService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 /**
  * API JSON de pagos de inscripciones. Cada alta, cambio o baja mantiene al
@@ -23,6 +23,7 @@ class PagoController extends Controller
     public function __construct(
         private AccesoService $acceso,
         private CobroInscripcionService $cobro,
+        private RegistroPagoService $pagos,
     ) {}
 
     /**
@@ -69,10 +70,7 @@ class PagoController extends Controller
         // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
             'id_inscripcion' => 'required|exists:inscripcion,id_inscripcion',
-            'fecha_pago' => 'required|date',
-            'monto' => 'required|numeric|min:0.01',
-            'metodo_pago' => 'required|in:EFECTIVO,TRANSFERENCIA,DEPOSITO',
-            'numero_recibo' => 'nullable|string|max:30|unique:pago,numero_recibo',
+            ...$this->pagos->reglas(conRecibo: true),
         ]);
 
         $inscripcion = Inscripcion::with('curso')->findOrFail($data['id_inscripcion']);
@@ -82,23 +80,10 @@ class PagoController extends Controller
             return response()->json(['message' => 'No tiene permisos sobre esta inscripción.'], 403);
         }
 
-        // Si no se envía número de recibo, se genera REC-<fecha>-<6 caracteres>.
-        $data['numero_recibo'] = $data['numero_recibo'] ?? ('REC-'.date('Ymd').'-'.Str::upper(Str::random(6)));
-        $data['id_usuario_recibio'] = $request->user()->id_usuario;
-
         // La revisión (inscripción bloqueada para que no entren dos pagos a la
-        // vez), el pago y la suma al total pagado van juntos en una transacción.
-        $pago = DB::transaction(function () use ($data) {
-            $bloqueada = Inscripcion::whereKey($data['id_inscripcion'])->lockForUpdate()->first();
-            $this->cobro->validarPagoNuevo($bloqueada, $data['monto']);
-
-            $pago = Pago::create($data);
-
-            Inscripcion::where('id_inscripcion', $data['id_inscripcion'])
-                ->increment('monto_pagado', $data['monto']);
-
-            return $pago;
-        });
+        // vez), el pago (con número de recibo REC-<fecha>-<6 caracteres> si no
+        // se envía) y la suma al total pagado van juntos en una transacción.
+        $pago = DB::transaction(fn () => $this->pagos->registrar($inscripcion, $data, $request->user()));
 
         return response()->json($pago->load(['inscripcion', 'usuarioRecibio']), 201);
     }

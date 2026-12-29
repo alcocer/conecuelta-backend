@@ -4,7 +4,10 @@
 
 @section('contenido')
     <div class="barra-acciones">
-        <span class="texto-suave">{{ $maestros->count() }} maestro(s)</span>
+        <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
+            <span class="texto-suave">{{ $maestros->count() }} maestro(s)</span>
+            <x-filtro-estado :estado="$estado" />
+        </div>
         @if (auth()->user()->rol === 'DIRECTOR')
             <a href="{{ route('maestros.create') }}" class="btn">+ Nuevo maestro</a>
         @endif
@@ -29,20 +32,17 @@
                         <td>{{ $maestro->usuario->usuario_login }}</td>
                         <td>{{ $maestro->casaCultura->nombre }}</td>
                         <td>{{ str_replace('_', ' ', $maestro->tipo_contrato) }}</td>
-                        <td><span class="badge badge--{{ $maestro->usuario->estado === 'ACTIVO' ? 'activo' : 'inactivo' }}">{{ $maestro->usuario->estado }}</span></td>
+                        <td><x-estado-persona :estado="$maestro->usuario->estado" /></td>
                         <td class="acciones">
                             <a href="{{ route('maestros.show', $maestro) }}" class="btn btn--secundario btn--pequeno">Ver</a>
                             @if (auth()->user()->rol === 'DIRECTOR')
                                 <a href="{{ route('maestros.edit', $maestro) }}" class="btn btn--secundario btn--pequeno">Editar</a>
-                                <form method="POST" action="{{ route('maestros.destroy', $maestro) }}" onsubmit="return confirm('¿Eliminar este maestro?');">
-                                    @csrf @method('DELETE')
-                                    <button type="submit" class="btn btn--peligro btn--pequeno">Eliminar</button>
-                                </form>
                             @endif
+                            <x-acciones-persona :modelo="$maestro" />
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6" class="vacio">No hay maestros registrados.</td></tr>
+                    <tr><td colspan="6" class="vacio">No hay maestros para mostrar.</td></tr>
                 @endforelse
             </tbody>
         </table>

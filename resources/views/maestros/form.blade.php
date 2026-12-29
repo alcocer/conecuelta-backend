@@ -54,8 +54,8 @@
 
             <div class="form-fila">
                 <div class="form-grupo">
-                    <label for="telefono">Teléfono</label>
-                    <input type="text" id="telefono" name="telefono" value="{{ old('telefono', $maestro->usuario->telefono ?? '') }}" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" title="Debe contener exactamente 10 números" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10)">
+                    <label for="telefono">Teléfono *</label>
+                    <input type="text" id="telefono" name="telefono" value="{{ old('telefono', $maestro->usuario->telefono ?? '') }}" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" title="Debe contener exactamente 10 números" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10)" required>
                 </div>
                 <div class="form-grupo">
                     <label for="correo_electronico">Correo electrónico</label>
@@ -86,6 +86,7 @@
                             <option value="ACTIVO" @selected(old('estado', $maestro->usuario->estado) === 'ACTIVO')>Activo</option>
                             <option value="INACTIVO" @selected(old('estado', $maestro->usuario->estado) === 'INACTIVO')>Inactivo</option>
                         </select>
+                        <x-motivo-baja :estado-actual="$maestro->usuario->estado" />
                     </div>
                 </div>
             @endunless
@@ -136,7 +137,7 @@
                 </div>
                 <div class="form-grupo">
                     <label for="horas_asignadas">Horas asignadas</label>
-                    <input type="number" id="horas_asignadas" name="horas_asignadas" min="0" value="{{ old('horas_asignadas', $maestro->horas_asignadas) }}">
+                    <input type="number" id="horas_asignadas" name="horas_asignadas" min="0" placeholder="Horas asignadas por semana" value="{{ old('horas_asignadas', $maestro->horas_asignadas) }}">
                 </div>
             </div>
 
@@ -181,23 +182,6 @@
                     @endif
                 </div>
             </div>
-            <div class="form-fila">
-                <div class="form-grupo">
-                    <label for="carta_compromiso_1">Carta compromiso 1</label>
-                    <input type="file" id="carta_compromiso_1" name="carta_compromiso_1" accept=".pdf,.jpg,.jpeg,.png">
-                    @if ($maestro->exists && $maestro->carta_compromiso_1)
-                        <div class="ayuda"><a href="{{ route('maestros.documento', [$maestro, 'carta_compromiso_1']) }}" target="_blank">Ver documento actual</a></div>
-                    @endif
-                </div>
-                <div class="form-grupo">
-                    <label for="carta_compromiso_2">Carta compromiso 2</label>
-                    <input type="file" id="carta_compromiso_2" name="carta_compromiso_2" accept=".pdf,.jpg,.jpeg,.png">
-                    @if ($maestro->exists && $maestro->carta_compromiso_2)
-                        <div class="ayuda"><a href="{{ route('maestros.documento', [$maestro, 'carta_compromiso_2']) }}" target="_blank">Ver documento actual</a></div>
-                    @endif
-                </div>
-            </div>
-
             <button type="submit" class="btn">Guardar</button>
             <a href="{{ route('maestros.index') }}" class="btn btn--secundario">Cancelar</a>
         </form>

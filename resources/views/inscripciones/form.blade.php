@@ -26,7 +26,7 @@
                         <option value="{{ $curso->id_curso }}" @selected(old('id_curso') == $curso->id_curso)
                                 data-fecha-inicio="{{ $curso->fecha_inicio ? \Illuminate\Support\Carbon::parse($curso->fecha_inicio)->toDateString() : '' }}"
                                 data-costo="{{ number_format($curso->costo_inscripcion, 2, '.', '') }}">
-                            {{ $curso->nombre_curso }} — {{ $curso->casaCultura->nombre }} (${{ number_format($curso->costo_inscripcion, 2) }} MXN)
+                            {{ $curso->nombre_curso }} — {{ $curso->lugares_disponibles === null ? 'sin límite de cupo' : $curso->lugares_disponibles.' '.($curso->lugares_disponibles === 1 ? 'lugar disponible' : 'lugares disponibles') }} · {{ $curso->casaCultura->nombre }} (${{ number_format($curso->costo_inscripcion, 2) }} MXN)
                         </option>
                     @endforeach
                 </select>
@@ -53,6 +53,41 @@
                     <p class="ayuda">Con pago completo es el costo del curso. Con beca o descuento se puede bajar, nunca subir.</p>
                 </div>
             </div>
+
+            {{-- Inscribir y cobrar en un solo paso: solo para quien puede registrar
+                 pagos. El apartado usa las mismas reglas del módulo de Pagos; si
+                 está cerrado, la inscripción se guarda sin pago. --}}
+            @if ($puedeRegistrarPago)
+                @php($pagoAbierto = old('registrar_pago') === '1')
+                <input type="hidden" id="registrar_pago" name="registrar_pago" value="{{ $pagoAbierto ? 1 : 0 }}">
+                <div id="pago_boton_caja" style="margin-bottom:16px;">
+                    <button type="button" id="boton_pago" class="btn btn--secundario" aria-controls="apartado_pago" aria-expanded="{{ $pagoAbierto ? 'true' : 'false' }}">Registrar pago</button>
+                </div>
+
+                <div id="apartado_pago" @unless ($pagoAbierto) hidden @endunless>
+                    <h3>Pago</h3>
+                    <p class="ayuda texto-suave">Se registra junto con la inscripción, en una sola exhibición por el costo acordado completo.</p>
+                    <div class="form-fila">
+                        <div class="form-grupo">
+                            <label for="pago_fecha_pago">Fecha de pago</label>
+                            <input type="date" id="pago_fecha_pago" name="pago[fecha_pago]" value="{{ old('pago.fecha_pago', now()->toDateString()) }}" required>
+                        </div>
+                        <div class="form-grupo">
+                            <label for="pago_monto">Monto (MXN)</label>
+                            <input type="number" step="0.01" id="pago_monto" name="pago[monto]" value="{{ old('pago.monto') }}" readonly required>
+                            <p class="ayuda">Es el costo acordado de la inscripción; no se puede modificar.</p>
+                        </div>
+                        <div class="form-grupo">
+                            <label for="pago_metodo_pago">Método de pago</label>
+                            <select id="pago_metodo_pago" name="pago[metodo_pago]" required>
+                                @foreach (\App\Services\RegistroPagoService::METODOS as $m)
+                                    <option value="{{ $m }}" @selected(old('pago.metodo_pago') === $m)>{{ $m }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            @endif
 
             <button type="submit" class="btn">Registrar inscripción</button>
             <a href="{{ route('inscripciones.index') }}" class="btn btn--secundario">Cancelar</a>
@@ -101,6 +136,41 @@
             curso.addEventListener('change', () => aplicarCurso(true));
             situacion.addEventListener('change', aplicarSituacion);
             aplicarCurso(false);
+
+            // Apartado "Registrar pago": el monto es siempre el costo acordado
+            // y con beca completa ($0) el botón no aparece. Cerrado, sus campos
+            // se desactivan y no se envían.
+            const boton = document.getElementById('boton_pago');
+            if (!boton) return;
+            const cajaBoton = document.getElementById('pago_boton_caja');
+            const apartado = document.getElementById('apartado_pago');
+            const registrar = document.getElementById('registrar_pago');
+            const monto = document.getElementById('pago_monto');
+
+            function costoCero() {
+                return costo.value !== '' && Math.round(parseFloat(costo.value) * 100) === 0;
+            }
+
+            function abrir(abierto) {
+                apartado.hidden = !abierto;
+                registrar.value = abierto ? '1' : '0';
+                boton.setAttribute('aria-expanded', abierto ? 'true' : 'false');
+                apartado.querySelectorAll('input, select').forEach(c => c.disabled = !abierto);
+            }
+
+            function aplicarPago() {
+                monto.value = costo.value;
+                const cero = costoCero();
+                cajaBoton.hidden = cero;
+                if (cero) abrir(false);
+            }
+
+            boton.addEventListener('click', () => abrir(apartado.hidden));
+            curso.addEventListener('change', aplicarPago);
+            situacion.addEventListener('change', aplicarPago);
+            costo.addEventListener('input', aplicarPago);
+            abrir(!apartado.hidden);
+            aplicarPago();
         })();
     </script>
 @endsection

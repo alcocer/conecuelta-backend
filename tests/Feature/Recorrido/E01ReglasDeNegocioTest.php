@@ -20,7 +20,7 @@ class E01ReglasDeNegocioTest extends RecorridoTestCase
         return array_merge([
             'nombre' => 'Nuevo', 'apellido_paterno' => 'Maestro', 'correo_electronico' => 'rec.nuevo.maestro@ejemplo.com',
             'usuario_login' => 'rec_nuevo_maestro', 'contrasena' => self::CONTRASENA,
-            'id_casa_cultura' => static::$e['casa_a'], 'curp' => self::curp(24),
+            'id_casa_cultura' => static::$e['casa_a'], 'curp' => self::curp(24), 'telefono' => '9610000003',
         ], $cambios);
     }
 
@@ -28,7 +28,7 @@ class E01ReglasDeNegocioTest extends RecorridoTestCase
     {
         return array_merge([
             'nombre' => 'Nuevo', 'apellido_paterno' => 'Alumno', 'curp' => self::curp(25, 'M'),
-            'id_tutor' => static::$e['tutor_a1'],
+            'id_tutor' => static::$e['tutor_a1'], 'tiene_enfermedad' => '0', 'tiene_alergia' => '0',
         ], $cambios);
     }
 
@@ -45,7 +45,7 @@ class E01ReglasDeNegocioTest extends RecorridoTestCase
             'nombre' => 'Nuevo', 'apellido_paterno' => 'Director', 'curp' => self::curp(27, 'X'),
             'correo_electronico' => 'rec.nuevo.director@ejemplo.com', 'usuario_login' => 'rec_nuevo_director',
             'contrasena' => self::CONTRASENA, 'id_casa_cultura' => static::$e['casa_a'],
-            'numero_empleado' => 'REC-DIR-NUEVO', 'area' => 'Dirección',
+            'numero_empleado' => 'REC-DIR-NUEVO', 'area' => 'Dirección', 'telefono' => '9610000003',
         ], $cambios);
     }
 
@@ -55,7 +55,7 @@ class E01ReglasDeNegocioTest extends RecorridoTestCase
             'nombre' => 'Nuevo', 'apellido_paterno' => 'Administrador', 'curp' => self::curp(28, 'X'),
             'correo_electronico' => 'rec.nuevo.admin@ejemplo.com', 'usuario_login' => 'rec_nuevo_admin',
             'contrasena' => self::CONTRASENA, 'numero_empleado' => 'REC-ADM-NUEVO', 'area' => 'Área',
-            'areas_enviadas' => 1, 'areas' => ['casas'],
+            'areas_enviadas' => 1, 'areas' => ['casas'], 'telefono' => '9610000003',
         ], $cambios);
     }
 
@@ -279,9 +279,6 @@ class E01ReglasDeNegocioTest extends RecorridoTestCase
         $this->comoWeb('director_a');
         $casos = [
             'curso con inscripciones' => ["/cursos/{$e['curso_a1']}", 'curso', 'id_curso', $e['curso_a1']],
-            'tutor con alumnos' => ["/tutores/{$e['tutor_a1']}", 'tutor', 'id_tutor', $e['tutor_a1']],
-            'alumno con inscripciones' => ["/alumnos/{$e['alumno_a1']}", 'alumno', 'id_alumno', $e['alumno_a1']],
-            'maestro con cursos' => ["/maestros/{$e['maestro_a1']}", 'maestro', 'id_maestro', $e['maestro_a1']],
             'inscripción con pago' => ["/inscripciones/{$e['insc_a1']}", 'inscripcion', 'id_inscripcion', $e['insc_a1']],
         ];
         foreach ($casos as $que => [$url, $tabla, $llave, $id]) {
@@ -291,6 +288,22 @@ class E01ReglasDeNegocioTest extends RecorridoTestCase
             $this->assertDatabaseHas($tabla, [$llave => $id]);
             $r->assertRedirect();
         }
+
+        // A tutores, alumnos y maestros ya no se les borra: "Eliminar" ahora
+        // es "Dar de baja" y pide motivo. Sin motivo no cambia nada (aquí no
+        // se da de baja a nadie para no alterar el escenario compartido).
+        $personas = [
+            'tutor con alumnos' => ["/tutores/{$e['tutor_a1']}", 'tutor', 'id_tutor', $e['tutor_a1']],
+            'alumno con inscripciones' => ["/alumnos/{$e['alumno_a1']}", 'alumno', 'id_alumno', $e['alumno_a1']],
+            'maestro con cursos' => ["/maestros/{$e['maestro_a1']}", 'maestro', 'id_maestro', $e['maestro_a1']],
+        ];
+        foreach ($personas as $que => [$url, $tabla, $llave, $id]) {
+            $this->from('/dashboard')->delete($url)->assertRedirect()->assertSessionHasErrors('motivo_baja');
+            $this->assertDatabaseHas($tabla, [$llave => $id]);
+        }
+        $this->assertSame('ACTIVO', DB::table('tutor')->where('id_tutor', $e['tutor_a1'])->value('estado'));
+        $this->assertSame('ACTIVO', DB::table('usuario')->where('id_usuario', $e['alumno_a1'])->value('estado'));
+        $this->assertSame('ACTIVO', DB::table('usuario')->where('id_usuario', $e['maestro_a1'])->value('estado'));
 
         // El aviso se ve en la pantalla.
         $this->from('/cursos')->delete("/cursos/{$e['curso_a1']}");

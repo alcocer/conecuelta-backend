@@ -6,12 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Models\Administrador;
 use App\Models\Usuario;
 use App\Services\AdministradorActivoService;
+use App\Services\BajaPersonaService;
 use App\Services\DatosLaboralesService;
 use App\Services\DatosPersonalesService;
 use App\Services\DireccionService;
 use App\Services\PermisoAreaService;
 use App\Services\RegistroModificacionService;
-use Illuminate\Database\QueryException;
+use App\Support\FiltroEstado;
+use App\Support\Persona;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -29,6 +31,7 @@ class AdministradorController extends Controller
      */
     public function __construct(
         private RegistroModificacionService $modificaciones,
+        private BajaPersonaService $bajas,
         private AdministradorActivoService $administradoresActivos,
         private DatosPersonalesService $datosPersonales,
         private DireccionService $direccion,
@@ -39,11 +42,22 @@ class AdministradorController extends Controller
     /**
      * Muestra la lista de administradores.
      */
-    public function index()
+    public function index(Request $request)
     {
-        $administradores = Administrador::with('usuario')->get();
+        $estado = FiltroEstado::valor($request->query('estado'));
+        $administradores = FiltroEstado::aplicar(Administrador::with('usuario'), $estado)->get();
 
-        return view('administradores.index', compact('administradores'));
+        return view('administradores.index', compact('administradores', 'estado'));
+    }
+
+    /**
+     * Ficha del administrador: sus datos, su estado y su historial.
+     */
+    public function show(Administrador $administrador)
+    {
+        $administrador->load('usuario');
+
+        return view('administradores.show', compact('administrador'));
     }
 
     /**
@@ -76,7 +90,7 @@ class AdministradorController extends Controller
             'curp' => $this->datosPersonales->reglasCurp(false),
             'correo_electronico' => $this->datosPersonales->reglasCorreoUsuario(),
             ...$this->direccion->reglas(),
-            'telefono' => 'nullable|digits:10',
+            'telefono' => $this->datosPersonales->reglaTelefonoObligatorio(),
             'usuario_login' => 'required|string|max:50|unique:usuario,usuario_login',
             'contrasena' => 'required|string|min:6',
             'nivel_acceso' => 'nullable|string|max:50',
@@ -114,7 +128,7 @@ class AdministradorController extends Controller
 
             $this->permisos->guardarAreas($usuario->id_usuario, $data['areas'] ?? []);
 
-            $this->modificaciones->registrar($request->user(), 'CREAR', 'Administrador', "Registró al administrador {$usuario->nombre} {$usuario->apellido}.");
+            $this->modificaciones->registrar($request->user(), 'CREAR', 'Administrador', "Registró al administrador {$usuario->nombre} {$usuario->apellido}.", $usuario->id_usuario);
         });
 
         return redirect()->route('administradores.index')->with('exito', 'Administrador registrado correctamente.');
@@ -144,6 +158,9 @@ class AdministradorController extends Controller
         // El CURP se recibe sin espacios y en mayúsculas.
         $this->datosPersonales->normalizarCurp($request);
 
+        // Estado antes del cambio: pasar de ACTIVO a INACTIVO pide el motivo.
+        $estadoAnterior = $administrador->usuario->estado;
+
         // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
             'nombre' => 'sometimes|string|max:100',
@@ -152,13 +169,14 @@ class AdministradorController extends Controller
             'correo_electronico' => $this->datosPersonales->reglasCorreoUsuario($administrador->usuario),
             'curp' => $this->datosPersonales->reglasCurp(false, $administrador->id_administrador),
             ...$this->direccion->reglas(),
-            'telefono' => 'nullable|digits:10',
+            'telefono' => $this->datosPersonales->reglaTelefonoObligatorio(),
             'usuario_login' => 'required|string|max:50|unique:usuario,usuario_login,'.$administrador->id_administrador.',id_usuario',
             'estado' => 'nullable|in:ACTIVO,INACTIVO',
             'nivel_acceso' => 'nullable|string|max:50',
             ...$this->datosLaborales->reglas('administrador', 'id_administrador', $administrador),
             ...$this->permisos->reglas(),
-        ], $this->datosPersonales->mensajes() + $this->datosLaborales->mensajes());
+            ...$this->bajas->reglasMotivo($estadoAnterior, $request->input('estado')),
+        ], $this->datosPersonales->mensajes() + $this->datosLaborales->mensajes() + $this->bajas->mensajes());
 
         // El CURP de administradores y directores se guarda en usuario.documento_identidad.
         $data = $this->datosPersonales->curpComoDocumento($data);
@@ -174,7 +192,7 @@ class AdministradorController extends Controller
 
         // Todo va en una transacción para que la revisión del "último administrador
         // activo" y el cambio sean atómicos.
-        $motivo = DB::transaction(function () use ($data, $administrador, $request, $cambiarAreas) {
+        $motivo = DB::transaction(function () use ($data, $administrador, $request, $cambiarAreas, $estadoAnterior) {
             if (($data['estado'] ?? null) === 'INACTIVO') {
                 $motivo = $this->administradoresActivos->motivoParaNoDesactivar($administrador, $request->user());
                 if ($motivo !== null) {
@@ -190,7 +208,8 @@ class AdministradorController extends Controller
                 $this->permisos->guardarAreas($administrador->id_administrador, $data['areas'] ?? []);
             }
 
-            $this->modificaciones->registrar($request->user(), 'ACTUALIZAR', 'Administrador', "Actualizó los datos del administrador {$administrador->usuario->nombre} {$administrador->usuario->apellido}.");
+            $this->modificaciones->registrar($request->user(), 'ACTUALIZAR', 'Administrador', "Actualizó los datos del administrador {$administrador->usuario->nombre} {$administrador->usuario->apellido}.", $administrador->id_administrador);
+            $this->bajas->despuesDeCambiarEstado(Persona::desde($administrador), $estadoAnterior, $data['motivo_baja'] ?? null, $request->user());
 
             return null;
         });
@@ -204,43 +223,6 @@ class AdministradorController extends Controller
     }
 
     /**
-     * Elimina al administrador. No permite eliminarse a sí mismo ni al último
-     * administrador activo; si tiene registros asociados muestra el error.
-     */
-    public function destroy(Request $request, Administrador $administrador)
-    {
-        // Nadie puede eliminar su propia cuenta.
-        if ($administrador->id_administrador === $request->user()->id_usuario) {
-            return back()->with('error', 'No puede eliminar su propio usuario.');
-        }
-
-        $nombreCompleto = trim($administrador->usuario->nombre.' '.$administrador->usuario->apellido);
-
-        // Se revisa y se borra dentro de la misma transacción. Al borrar el usuario,
-        // ON DELETE CASCADE borra también su fila de administrador.
-        try {
-            $motivo = DB::transaction(function () use ($administrador) {
-                $motivo = $this->administradoresActivos->motivoParaNoEliminar($administrador);
-                if ($motivo === null) {
-                    $administrador->usuario()->delete();
-                }
-
-                return $motivo;
-            });
-        } catch (QueryException $e) {
-            return back()->with('error', 'No se puede eliminar: el administrador tiene registros asociados.');
-        }
-
-        if ($motivo !== null) {
-            return back()->with('error', $motivo);
-        }
-
-        $this->modificaciones->registrar($request->user(), 'ELIMINAR', 'Administrador', "Eliminó al administrador {$nombreCompleto}.");
-
-        return redirect()->route('administradores.index')->with('exito', 'Administrador eliminado.');
-    }
-
-    /**
      * Asigna una nueva contraseña al administrador y lo anota en la bitácora.
      */
     public function restablecerContrasena(Request $request, Administrador $administrador)
@@ -251,7 +233,7 @@ class AdministradorController extends Controller
 
         $administrador->usuario->update(['contrasena' => $data['contrasena']]);
 
-        $this->modificaciones->registrar($request->user(), 'ACTUALIZAR', 'Administrador', "Restableció la contraseña del administrador {$administrador->usuario->nombre} {$administrador->usuario->apellido}.");
+        $this->modificaciones->registrar($request->user(), 'ACTUALIZAR', 'Administrador', "Restableció la contraseña del administrador {$administrador->usuario->nombre} {$administrador->usuario->apellido}.", $administrador->id_administrador);
 
         return back()->with('exito', 'Contraseña de '.$administrador->usuario->nombre.' restablecida correctamente.');
     }

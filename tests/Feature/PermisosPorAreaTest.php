@@ -56,6 +56,7 @@ class PermisosPorAreaTest extends TestCase
             'usuario_login' => 'nuevo.admin',
             'correo_electronico' => 'nuevo.admin@prueba.test',
             'contrasena' => 'Correcta-2026',
+            'telefono' => '9610000000',
             'numero_empleado' => 'EMP-100',
             'area' => 'Dirección de Casas de Cultura',
             'areas' => ['casas', 'alumnos'],
@@ -198,7 +199,7 @@ class PermisosPorAreaTest extends TestCase
         $this->actingAs($this->general)->put("/administradores/{$nuevo->id_administrador}", [
             'nombre' => 'Nuevo', 'apellido_paterno' => 'Admin', 'usuario_login' => 'nuevo.admin',
             'correo_electronico' => 'nuevo.admin@prueba.test', 'numero_empleado' => 'EMP-100', 'area' => 'Otra',
-            'estado' => 'ACTIVO', 'areas_enviadas' => '1',
+            'telefono' => '9610000000', 'estado' => 'ACTIVO', 'areas_enviadas' => '1',
         ])->assertSessionHasNoErrors();
         $this->assertSame([], app(PermisoAreaService::class)->areasDe($nuevo->id_administrador));
     }
@@ -215,7 +216,7 @@ class PermisosPorAreaTest extends TestCase
             ->assertSessionHas('error', AdministradorActivoService::MENSAJE_GENERAL);
 
         Sanctum::actingAs($otroGeneral);
-        $this->putJson("/api/administradores/{$this->general->id_usuario}", ['estado' => 'INACTIVO'])
+        $this->putJson("/api/administradores/{$this->general->id_usuario}", ['estado' => 'INACTIVO', 'motivo_baja' => 'Prueba'])
             ->assertStatus(422)->assertJson(['message' => AdministradorActivoService::MENSAJE_GENERAL]);
         $this->deleteJson("/api/administradores/{$this->general->id_usuario}")
             ->assertStatus(422)->assertJson(['message' => AdministradorActivoService::MENSAJE_GENERAL]);
@@ -244,7 +245,7 @@ class PermisosPorAreaTest extends TestCase
         $casaLibre = $this->crearCasa('Casa libre');
         $director = [
             'nombre' => 'Nuevo', 'apellido_paterno' => 'Director', 'usuario_login' => 'nuevo.director',
-            'correo_electronico' => 'nuevo.director@prueba.test', 'contrasena' => 'Correcta-2026',
+            'correo_electronico' => 'nuevo.director@prueba.test', 'contrasena' => 'Correcta-2026', 'telefono' => '9610000000',
             'id_casa_cultura' => $casaLibre->id_casa_cultura, 'area' => 'Casa libre',
         ];
         Sanctum::actingAs($this->general);

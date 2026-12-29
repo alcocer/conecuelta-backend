@@ -7,11 +7,14 @@ use App\Models\Alumno;
 use App\Models\CasaCultura;
 use App\Models\Tutor;
 use App\Services\AccesoService;
+use App\Services\BajaPersonaService;
 use App\Services\DatosPersonalesService;
 use App\Services\DireccionService;
 use App\Services\RegistroModificacionService;
-use Illuminate\Database\QueryException;
+use App\Support\FiltroEstado;
+use App\Support\Persona;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -34,6 +37,7 @@ class TutorController extends Controller
     public function __construct(
         private AccesoService $acceso,
         private RegistroModificacionService $modificaciones,
+        private BajaPersonaService $bajas,
         private DatosPersonalesService $datosPersonales,
     ) {}
 
@@ -42,10 +46,11 @@ class TutorController extends Controller
      */
     public function index(Request $request)
     {
-        $tutores = $this->acceso->filtrarTutoresPorRol(Tutor::query(), $request->user())
+        $estado = FiltroEstado::valor($request->query('estado'));
+        $tutores = FiltroEstado::aplicar($this->acceso->filtrarTutoresPorRol(Tutor::query(), $request->user()), $estado, null)
             ->withCount('alumnos')->orderBy('nombre')->get();
 
-        return view('tutores.index', compact('tutores'));
+        return view('tutores.index', compact('tutores', 'estado'));
     }
 
     /**
@@ -104,6 +109,7 @@ class TutorController extends Controller
     public function store(Request $request)
     {
         $data = $this->validarDatos($request);
+        unset($data['motivo_baja']);
 
         $tutor = Tutor::create($data);
 
@@ -111,7 +117,7 @@ class TutorController extends Controller
             $tutor->update(['foto' => $request->file('foto')->store('tutores/'.$tutor->id_tutor, 'local')]);
         }
 
-        $this->modificaciones->registrar($request->user(), 'CREAR', 'Tutor', "Registró al tutor {$tutor->nombre} {$tutor->apellido_paterno} {$tutor->apellido_materno}.");
+        $this->modificaciones->registrar($request->user(), 'CREAR', 'Tutor', "Registró al tutor {$tutor->nombreCompleto()}.", $tutor->id_tutor);
 
         return redirect()->route('tutores.index')->with('exito', 'Tutor registrado correctamente.');
     }
@@ -133,33 +139,19 @@ class TutorController extends Controller
     {
         $this->autorizar($request, $tutor);
 
+        $estadoAnterior = $tutor->estado ?: 'ACTIVO';
         $data = $this->validarDatos($request, $tutor);
+        $motivo = $data['motivo_baja'] ?? null;
+        unset($data['motivo_baja']);
 
-        $tutor->update($data);
+        DB::transaction(function () use ($data, $tutor, $request, $estadoAnterior, $motivo) {
+            $tutor->update($data);
 
-        $this->modificaciones->registrar($request->user(), 'ACTUALIZAR', 'Tutor', "Actualizó los datos del tutor {$tutor->nombre} {$tutor->apellido_paterno} {$tutor->apellido_materno}.");
+            $this->modificaciones->registrar($request->user(), 'ACTUALIZAR', 'Tutor', "Actualizó los datos del tutor {$tutor->nombreCompleto()}.", $tutor->id_tutor);
+            $this->bajas->despuesDeCambiarEstado(Persona::desde($tutor), $estadoAnterior, $motivo, $request->user());
+        });
 
         return redirect()->route('tutores.index')->with('exito', 'Tutor actualizado.');
-    }
-
-    /**
-     * Elimina al tutor; si todavía tiene alumnos muestra el error. Lo anota en la bitácora.
-     */
-    public function destroy(Request $request, Tutor $tutor)
-    {
-        $this->autorizar($request, $tutor);
-
-        $nombreCompleto = trim("{$tutor->nombre} {$tutor->apellido_paterno} {$tutor->apellido_materno}");
-
-        try {
-            $tutor->delete();
-        } catch (QueryException $e) {
-            return back()->with('error', 'No se puede eliminar: el tutor tiene alumnos asociados. Reasigne esos alumnos a otro tutor primero.');
-        }
-
-        $this->modificaciones->registrar($request->user(), 'ELIMINAR', 'Tutor', "Eliminó al tutor {$nombreCompleto}.");
-
-        return redirect()->route('tutores.index')->with('exito', 'Tutor eliminado.');
     }
 
     /**
@@ -253,10 +245,16 @@ class TutorController extends Controller
             'email' => $this->datosPersonales->reglasCorreoTutor($tutor),
             'curp' => $this->datosPersonales->reglasCurpTutor($this->acceso->reglaCurpUnico('tutor', 'id_tutor', $idCasa === null ? null : (int) $idCasa, $tutor?->id_tutor)),
             'foto' => 'nullable|image|max:5120',
-        ], self::MENSAJES_SOLO_LETRAS + $this->datosPersonales->mensajes('email'));
+            // El estado solo se cambia al editar; pasar a INACTIVO pide el motivo.
+            'estado' => $tutor ? 'nullable|in:ACTIVO,INACTIVO' : 'exclude',
+            ...($tutor ? $this->bajas->reglasMotivo($tutor->estado, $request->input('estado')) : ['motivo_baja' => 'exclude']),
+        ], self::MENSAJES_SOLO_LETRAS + $this->datosPersonales->mensajes('email') + $this->bajas->mensajes());
 
         $data['id_casa_cultura'] = $idCasa;
         $data['apellido_materno'] = ($data['apellido_materno'] ?? null) ?: 'SIN APELLIDO';
+        if (array_key_exists('estado', $data) && ! $data['estado']) {
+            unset($data['estado']);
+        }
         unset($data['foto']);
 
         return $data;

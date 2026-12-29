@@ -17,7 +17,7 @@ class D02AdministradoresTest extends RecorridoTestCase
             'nombre' => 'Nuevo', 'apellido_paterno' => 'Administrador', 'curp' => self::curp(26, 'X'),
             'correo_electronico' => "rec.{$login}@ejemplo.com", 'usuario_login' => $login,
             'contrasena' => self::CONTRASENA, 'numero_empleado' => 'REC-ADM-'.strtoupper($login),
-            'area' => 'Área de prueba', 'areas_enviadas' => 1, 'areas' => ['casas'],
+            'area' => 'Área de prueba', 'areas_enviadas' => 1, 'areas' => ['casas'], 'telefono' => '9610000003',
         ];
     }
 
@@ -32,12 +32,12 @@ class D02AdministradoresTest extends RecorridoTestCase
 
         // Editar las áreas de un administrador limitado.
         $this->put("/administradores/{$e['admin_casas']}", [
-            'usuario_login' => 'rec_admin_casas', 'areas_enviadas' => 1, 'areas' => ['casas', 'estadisticas', 'cursos'],
+            'usuario_login' => 'rec_admin_casas', 'telefono' => '9610000003', 'areas_enviadas' => 1, 'areas' => ['casas', 'estadisticas', 'cursos'],
         ])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame(['casas', 'cursos', 'estadisticas'], DB::table('administrador_permiso')->where('id_administrador', $e['admin_casas'])->orderBy('area')->pluck('area')->all());
 
         // Desactivarlo: ya no puede entrar.
-        $this->put("/administradores/{$e['admin_casas']}", ['usuario_login' => 'rec_admin_casas', 'estado' => 'INACTIVO'])
+        $this->put("/administradores/{$e['admin_casas']}", ['usuario_login' => 'rec_admin_casas', 'telefono' => '9610000003', 'estado' => 'INACTIVO', 'motivo_baja' => 'Recorrido de pruebas'])
             ->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('INACTIVO', DB::table('usuario')->where('id_usuario', $e['admin_casas'])->value('estado'));
         $this->app['auth']->forgetGuards();
@@ -51,7 +51,7 @@ class D02AdministradoresTest extends RecorridoTestCase
         $e = static::$e;
         $this->comoWeb('general');
 
-        $this->put("/administradores/{$e['admin_general']}", ['usuario_login' => 'rec_admin_general', 'estado' => 'INACTIVO']);
+        $this->put("/administradores/{$e['admin_general']}", ['usuario_login' => 'rec_admin_general', 'telefono' => '9610000003', 'estado' => 'INACTIVO']);
         $this->assertSame('ACTIVO', DB::table('usuario')->where('id_usuario', $e['admin_general'])->value('estado'));
 
         $this->delete("/administradores/{$e['admin_general']}");

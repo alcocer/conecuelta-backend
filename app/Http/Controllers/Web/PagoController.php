@@ -6,16 +6,16 @@ use App\Http\Controllers\Controller;
 use App\Models\Inscripcion;
 use App\Models\Pago;
 use App\Services\AccesoService;
-use App\Services\CobroInscripcionService;
 use App\Services\RegistroModificacionService;
+use App\Services\RegistroPagoService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 /**
  * Panel web de pagos de inscripciones. Cada inscripción se paga en una sola
- * exhibición, por su costo acordado (ver CobroInscripcionService). Cada alta o
- * baja actualiza inscripcion.monto_pagado en la misma transacción.
+ * exhibición, por su costo acordado (ver CobroInscripcionService y
+ * RegistroPagoService, que también usa "Nueva inscripción"). Cada alta o baja
+ * actualiza inscripcion.monto_pagado en la misma transacción.
  */
 class PagoController extends Controller
 {
@@ -26,7 +26,7 @@ class PagoController extends Controller
     public function __construct(
         private AccesoService $acceso,
         private RegistroModificacionService $modificaciones,
-        private CobroInscripcionService $cobro,
+        private RegistroPagoService $pagos,
     ) {}
 
     /**
@@ -77,9 +77,7 @@ class PagoController extends Controller
         // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
             'id_inscripcion' => 'required|exists:inscripcion,id_inscripcion',
-            'fecha_pago' => 'required|date',
-            'monto' => 'required|numeric|min:0.01',
-            'metodo_pago' => 'required|in:EFECTIVO,TRANSFERENCIA,DEPOSITO',
+            ...$this->pagos->reglas(),
         ]);
 
         $inscripcion = Inscripcion::with('curso')->findOrFail($data['id_inscripcion']);
@@ -89,20 +87,12 @@ class PagoController extends Controller
             abort(403, 'No tiene permisos sobre esta inscripción.');
         }
 
-        // Número de recibo REC-<fecha>-<6 caracteres> y usuario que recibe el pago.
-        $data['numero_recibo'] = 'REC-'.date('Ymd').'-'.Str::upper(Str::random(6));
-        $data['id_usuario_recibio'] = $request->user()->id_usuario;
-
         // La revisión (inscripción bloqueada para que no entren dos pagos a la
-        // vez), el pago, la suma al total pagado y la bitácora van juntos.
+        // vez), el pago con su número de recibo REC-<fecha>-<6 caracteres>, la
+        // suma al total pagado y la bitácora van juntos.
         DB::transaction(function () use ($data, $request, $inscripcion) {
-            $bloqueada = Inscripcion::whereKey($inscripcion->id_inscripcion)->lockForUpdate()->first();
-            $this->cobro->validarPagoNuevo($bloqueada, $data['monto']);
-
-            Pago::create($data);
-            Inscripcion::where('id_inscripcion', $data['id_inscripcion'])->increment('monto_pagado', $data['monto']);
-
-            $this->modificaciones->registrar($request->user(), 'CREAR', 'Pago', "Registró un pago de \${$data['monto']} para la inscripción folio {$inscripcion->numero_folio}.");
+            $pago = $this->pagos->registrar($inscripcion, $data, $request->user());
+            $this->pagos->anotarEnBitacora($request->user(), $pago, $inscripcion->numero_folio);
         });
 
         return redirect()->route('inscripciones.show', $inscripcion)->with('exito', 'Pago registrado correctamente.');

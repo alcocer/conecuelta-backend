@@ -120,34 +120,79 @@
                         @endif
                     </select>
                     @error('grupo_indigena')<div class="ayuda" style="color:#b91c1c;">{{ $message }}</div>@enderror
-                </div>
-                <div class="form-grupo">
-                    {{-- La casilla anula el tamaño y relleno que el layout da a todos los input,
-                         para que esta etiqueta mida lo mismo que la de al lado y los dos campos queden alineados. --}}
-                    <label for="descripcion_enfermedad_alergia" class="flex items-center gap-2">
-                        <input type="checkbox" name="padece_enfermedad" value="1" class="!w-4 !h-4 !p-0 !m-0 shrink-0 accent-primario cursor-pointer" @checked(old('padece_enfermedad', $alumno->padece_enfermedad))>
-                        <span>Padece alguna enfermedad o alergia</span>
-                    </label>
-                    <input type="text" id="descripcion_enfermedad_alergia" name="descripcion_enfermedad_alergia" placeholder="Describir enfermedad o alergia" value="{{ old('descripcion_enfermedad_alergia', $alumno->descripcion_enfermedad_alergia) }}">
+                    {{-- "Especificar": aparece solo con la opción "Otro". --}}
+                    <div id="grupo_indigena_otro_caja" style="margin-top:10px;" @if ($grupoElegido !== 'OTRO') hidden @endif>
+                        <label for="grupo_indigena_otro">Especificar</label>
+                        <input type="text" id="grupo_indigena_otro" name="grupo_indigena_otro" maxlength="100" value="{{ old('grupo_indigena_otro', $alumno->grupo_indigena_otro) }}" @required($grupoElegido === 'OTRO')>
+                        @error('grupo_indigena_otro')<div class="ayuda" style="color:#b91c1c;">{{ $message }}</div>@enderror
+                    </div>
+                    <script>
+                        (function () {
+                            var grupo = document.getElementById('grupo_indigena');
+                            var caja = document.getElementById('grupo_indigena_otro_caja');
+                            var texto = document.getElementById('grupo_indigena_otro');
+                            grupo.addEventListener('change', function () {
+                                var esOtro = grupo.value === 'OTRO';
+                                caja.hidden = ! esOtro;
+                                texto.required = esOtro;
+                                if (esOtro) { texto.focus(); }
+                            });
+                        })();
+                    </script>
                 </div>
             </div>
 
-            <h3>Padre, madre o tutor</h3>
+            {{-- Salud: dos preguntas obligatorias (Sí / No). Con Sí aparece el campo para
+                 especificar, que es obligatorio; con No se oculta y se guarda vacío. Un alumno
+                 viejo sin responder (sin registrar) aparece sin opción marcada. --}}
+            <h3>Salud</h3>
+            <p class="ayuda texto-suave">Datos sensibles: solo los ve quien puede consultar la ficha completa del alumno.</p>
             <div class="form-fila">
-                <div class="form-grupo">
-                    <label for="nombre_padre_madre_tutor">Nombre del padre, madre o tutor</label>
-                    <input type="text" id="nombre_padre_madre_tutor" name="nombre_padre_madre_tutor" value="{{ old('nombre_padre_madre_tutor', $alumno->nombre_padre_madre_tutor) }}" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s]+" title="Solo se permiten letras" oninput="this.value = this.value.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s]/g, '')">
-                </div>
-                <div class="form-grupo">
-                    <label for="parentesco_tutor">Parentesco</label>
-                    <select id="parentesco_tutor" name="parentesco_tutor">
-                        <option value="">—</option>
-                        <option value="PADRE" @selected(old('parentesco_tutor', $alumno->parentesco_tutor) === 'PADRE')>Padre</option>
-                        <option value="MADRE" @selected(old('parentesco_tutor', $alumno->parentesco_tutor) === 'MADRE')>Madre</option>
-                        <option value="TUTOR" @selected(old('parentesco_tutor', $alumno->parentesco_tutor) === 'TUTOR')>Tutor(a)</option>
-                    </select>
-                </div>
+                @foreach ([
+                    ['tiene_enfermedad', 'enfermedades', '¿Tiene alguna enfermedad?', 'Especificar enfermedades'],
+                    ['tiene_alergia', 'alergias', '¿Tiene alguna alergia?', 'Especificar alergias'],
+                ] as [$pregunta, $detalle, $textoPregunta, $textoDetalle])
+                    @php
+                        $guardada = $alumno->{$pregunta};
+                        $respuesta = old($pregunta, $guardada === null ? null : ($guardada ? '1' : '0'));
+                        $respuesta = $respuesta === null ? null : (string) $respuesta;
+                    @endphp
+                    <div class="form-grupo" data-pregunta-salud>
+                        <label id="{{ $pregunta }}_titulo">{{ $textoPregunta }}</label>
+                        <div class="flex flex-wrap gap-x-6 gap-y-2.5" role="radiogroup" aria-labelledby="{{ $pregunta }}_titulo">
+                            @foreach (['1' => 'Sí', '0' => 'No'] as $valor => $texto)
+                                <label class="flex items-center gap-2 text-sm text-gray-800 cursor-pointer">
+                                    <input type="radio" name="{{ $pregunta }}" value="{{ $valor }}" class="!w-4 !h-4 !p-0 !m-0 shrink-0 accent-primario cursor-pointer" @checked($respuesta === (string) $valor) required>
+                                    <span>{{ $texto }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+                        @error($pregunta)<div class="ayuda" style="color:#b91c1c;">{{ $message }}</div>@enderror
+                        <div data-detalle-salud style="margin-top:10px;" @if ($respuesta !== '1') hidden @endif>
+                            <label for="{{ $detalle }}">{{ $textoDetalle }}</label>
+                            <input type="text" id="{{ $detalle }}" name="{{ $detalle }}" maxlength="255" value="{{ old($detalle, $alumno->{$detalle}) }}" @required($respuesta === '1') @disabled($respuesta !== '1')>
+                            @error($detalle)<div class="ayuda" style="color:#b91c1c;">{{ $message }}</div>@enderror
+                        </div>
+                    </div>
+                @endforeach
             </div>
+            <script>
+                // Con "Sí" aparece el campo para especificar (obligatorio); con "No" se
+                // oculta y no se envía. El servidor vuelve a revisar todo.
+                document.querySelectorAll('[data-pregunta-salud]').forEach(function (bloque) {
+                    var caja = bloque.querySelector('[data-detalle-salud]');
+                    var texto = caja.querySelector('input');
+                    bloque.querySelectorAll('input[type="radio"]').forEach(function (opcion) {
+                        opcion.addEventListener('change', function () {
+                            var si = opcion.value === '1';
+                            caja.hidden = ! si;
+                            texto.required = si;
+                            texto.disabled = ! si;
+                            if (si) { texto.focus(); }
+                        });
+                    });
+                });
+            </script>
 
             <h3>Tutor</h3>
             <div class="form-fila">
@@ -175,6 +220,24 @@
                 </div>
             </div>
 
+            {{-- El nombre del tutor sale de la lista de tutores; aquí solo va su parentesco con este alumno. --}}
+            <div class="form-fila">
+                <div class="form-grupo">
+                    <label for="parentesco_tutor">Parentesco del tutor con el alumno</label>
+                    @php $parentesco = old('parentesco_tutor', $alumno->parentesco_tutor); @endphp
+                    <select id="parentesco_tutor" name="parentesco_tutor">
+                        <option value="">—</option>
+                        @foreach (\App\Models\Alumno::PARENTESCOS as $valor => $texto)
+                            <option value="{{ $valor }}" @selected($parentesco === $valor)>{{ $texto }}</option>
+                        @endforeach
+                        {{-- Un valor anterior que no está en la lista se conserva. --}}
+                        @if ($parentesco && ! array_key_exists($parentesco, \App\Models\Alumno::PARENTESCOS))
+                            <option value="{{ $parentesco }}" selected>{{ $parentesco }}</option>
+                        @endif
+                    </select>
+                </div>
+            </div>
+
             @if ($alumno->exists)
                 <div class="form-grupo">
                     <label for="estado">Estado</label>
@@ -182,6 +245,7 @@
                         <option value="ACTIVO" @selected(old('estado', $alumno->usuario->estado) === 'ACTIVO')>Activo</option>
                         <option value="INACTIVO" @selected(old('estado', $alumno->usuario->estado) === 'INACTIVO')>Inactivo</option>
                     </select>
+                    <x-motivo-baja :estado-actual="$alumno->usuario->estado" />
                 </div>
             @endif
 

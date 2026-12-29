@@ -142,6 +142,21 @@ class DatosPersonalesService
     }
 
     /**
+     * Teléfono de administradores, directores y maestros: obligatorio, 10
+     * dígitos, al dar de alta y al editar. En la edición por API (que acepta
+     * cambios parciales) puede omitirse si la persona ya tiene teléfono, pero
+     * no borrarse; a quien no tiene se le pide.
+     */
+    public function reglaTelefonoObligatorio(?Usuario $actual = null, bool $edicionParcial = false): string
+    {
+        if ($edicionParcial && $actual !== null && filled($actual->telefono)) {
+            return 'sometimes|required|digits:10';
+        }
+
+        return 'required|digits:10';
+    }
+
+    /**
      * Mensajes en español para las reglas de correo.
      */
     public function mensajes(string $campoCorreo = 'correo_electronico'): array

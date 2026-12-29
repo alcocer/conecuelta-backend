@@ -58,6 +58,7 @@ class CurpYCorreoTest extends TestCase
             'usuario_login' => 'nuevo.admin',
             'correo_electronico' => 'nuevo.admin@prueba.test',
             'contrasena' => 'Correcta-2026',
+            'telefono' => '9610000000',
             'numero_empleado' => 'EMP-NUEVO-ADMIN',
             'area' => 'Dirección General',
         ], $cambios);
@@ -73,6 +74,7 @@ class CurpYCorreoTest extends TestCase
             'usuario_login' => 'nuevo.director',
             'correo_electronico' => 'nuevo.director@prueba.test',
             'contrasena' => 'Correcta-2026',
+            'telefono' => '9610000000',
             'numero_empleado' => 'EMP-NUEVO-DIRECTOR',
             'area' => 'Casa de cultura',
             'id_casa_cultura' => $casaLibre->id_casa_cultura,
@@ -87,6 +89,7 @@ class CurpYCorreoTest extends TestCase
             'usuario_login' => 'nuevo.maestro',
             'correo_electronico' => 'nuevo.maestro@prueba.test',
             'contrasena' => 'Correcta-2026',
+            'telefono' => '9610000000',
             'id_casa_cultura' => $this->casa->id_casa_cultura,
         ], $cambios);
     }
@@ -98,6 +101,8 @@ class CurpYCorreoTest extends TestCase
             'apellido_paterno' => 'Alumna',
             'curp' => self::CURP_VALIDO,
             'id_tutor' => $this->tutor->id_tutor,
+            'tiene_enfermedad' => '0',
+            'tiene_alergia' => '0',
         ], $cambios);
     }
 

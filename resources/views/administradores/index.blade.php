@@ -4,7 +4,10 @@
 
 @section('contenido')
     <div class="barra-acciones">
-        <span class="texto-suave">{{ $administradores->count() }} administrador(es)</span>
+        <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
+            <span class="texto-suave">{{ $administradores->count() }} administrador(es)</span>
+            <x-filtro-estado :estado="$estado" />
+        </div>
         <div style="display:flex;gap:10px;">
             <a href="{{ route('modificaciones.index') }}" class="btn btn--secundario">Historial de cambios</a>
             <a href="{{ route('administradores.create') }}" class="btn">+ Nuevo administrador</a>
@@ -17,25 +20,21 @@
             <tbody>
                 @forelse ($administradores as $a)
                     <tr>
-                        <td>{{ $a->usuario->nombre }} {{ $a->usuario->apellido }}</td>
+                        <td><a href="{{ route('administradores.show', $a) }}">{{ $a->usuario->nombre }} {{ $a->usuario->apellido }}</a></td>
                         <td>{{ $a->usuario->usuario_login }}</td>
                         <td>{{ $a->numero_empleado ?: '—' }}</td>
                         <td>{{ $a->area ?: '—' }}</td>
                         <td>{{ $a->usuario->correo_electronico ?: '—' }}</td>
                         <td>{{ $a->es_general ? 'Administrador general' : 'Por áreas' }}</td>
-                        <td><span class="badge badge--{{ $a->usuario->estado === 'ACTIVO' ? 'activo' : 'inactivo' }}">{{ $a->usuario->estado }}</span></td>
+                        <td><x-estado-persona :estado="$a->usuario->estado" /></td>
                         <td class="acciones">
+                            <a href="{{ route('administradores.show', $a) }}" class="btn btn--secundario btn--pequeno">Ver</a>
                             <a href="{{ route('administradores.edit', $a) }}" class="btn btn--secundario btn--pequeno">Editar</a>
-                            @if ($a->id_administrador !== auth()->user()->id_usuario && ! $a->es_general)
-                                <form method="POST" action="{{ route('administradores.destroy', $a) }}" onsubmit="return confirm('¿Eliminar este administrador?');">
-                                    @csrf @method('DELETE')
-                                    <button type="submit" class="btn btn--peligro btn--pequeno">Eliminar</button>
-                                </form>
-                            @endif
+                            <x-acciones-persona :modelo="$a" />
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="8" class="vacio">No hay administradores registrados.</td></tr>
+                    <tr><td colspan="8" class="vacio">No hay administradores para mostrar.</td></tr>
                 @endforelse
             </tbody>
         </table>

@@ -172,6 +172,8 @@ CREATE TABLE usuario (
     rol                  ENUM('ADMINISTRADOR','DIRECTOR','MAESTRO','ALUMNO') NOT NULL,
     foto                 VARCHAR(255),
     estado               ENUM('ACTIVO','INACTIVO') NOT NULL DEFAULT 'ACTIVO',
+    fecha_baja           DATETIME NULL COMMENT 'fecha de la última baja (las anteriores quedan en la bitácora)',
+    motivo_baja          VARCHAR(500) NULL COMMENT 'motivo de la última baja',
     fecha_registro       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_usuario_municipio FOREIGN KEY (cve_mun)
         REFERENCES municipio(cve_mun) ON DELETE RESTRICT ON UPDATE CASCADE
@@ -278,8 +280,8 @@ CREATE TABLE maestro (
     comprobante_domicilio    VARCHAR(255) COMMENT 'ruta/URL del archivo escaneado',
     hoja_trayectoria         VARCHAR(255) COMMENT 'ruta/URL del archivo escaneado',
     semblanza                TEXT,
-    carta_compromiso_1       VARCHAR(255) COMMENT 'ruta/URL del archivo escaneado',
-    carta_compromiso_2       VARCHAR(255) COMMENT 'ruta/URL del archivo escaneado',
+    carta_compromiso_1       VARCHAR(255) COMMENT 'ruta del archivo escaneado; solo consulta (la carta compromiso ahora es del curso)',
+    carta_compromiso_2       VARCHAR(255) COMMENT 'ruta del archivo escaneado; solo consulta (la carta compromiso ahora es del curso)',
     CONSTRAINT fk_maestro_usuario FOREIGN KEY (id_maestro)
         REFERENCES usuario(id_usuario) ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT fk_maestro_casa FOREIGN KEY (id_casa_cultura)
@@ -288,8 +290,8 @@ CREATE TABLE maestro (
 
 -- =====================================================================
 -- TABLA: tutor
--- Datos formales del padre/madre/tutor de un alumno (independiente de los
--- campos simples nombre_padre_madre_tutor/parentesco_tutor de alumno).
+-- Datos formales del padre/madre/tutor de un alumno. El alumno guarda solo
+-- id_tutor y su parentesco con él (parentesco_tutor); el nombre sale de aquí.
 -- =====================================================================
 CREATE TABLE tutor (
     id_tutor           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -309,6 +311,9 @@ CREATE TABLE tutor (
     curp               CHAR(18) UNIQUE,
     foto               VARCHAR(255),
     id_casa_cultura    INT UNSIGNED NULL COMMENT 'casa de cultura a la que pertenece; NULL solo en registros viejos sin casa deducible',
+    estado             ENUM('ACTIVO','INACTIVO') NOT NULL DEFAULT 'ACTIVO',
+    fecha_baja         DATETIME NULL COMMENT 'fecha de la última baja (las anteriores quedan en la bitácora)',
+    motivo_baja        VARCHAR(500) NULL COMMENT 'motivo de la última baja',
     fecha_registro     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_tutor_casa FOREIGN KEY (id_casa_cultura)
         REFERENCES casa_cultura(id_casa_cultura) ON DELETE RESTRICT ON UPDATE CASCADE,
@@ -329,11 +334,16 @@ CREATE TABLE alumno (
     ocupacion                        VARCHAR(100),
     telefono_1                       VARCHAR(20),
     telefono_2                       VARCHAR(20),
-    padece_enfermedad                BOOLEAN NOT NULL DEFAULT FALSE,
-    descripcion_enfermedad_alergia   VARCHAR(255),
+    padece_enfermedad                BOOLEAN NOT NULL DEFAULT FALSE COMMENT 'sin uso: reemplazado por tiene_enfermedad (se quitará)',
+    descripcion_enfermedad_alergia   VARCHAR(255) COMMENT 'sin uso: reemplazado por enfermedades y alergias (se quitará)',
+    tiene_enfermedad                 BOOLEAN NULL COMMENT 'NULL: no se ha preguntado',
+    enfermedades                     VARCHAR(255),
+    tiene_alergia                    BOOLEAN NULL COMMENT 'NULL: no se ha preguntado',
+    alergias                         VARCHAR(255),
     grupo_indigena                   VARCHAR(100) DEFAULT 'NINGUNO',
-    nombre_padre_madre_tutor         VARCHAR(150),
-    parentesco_tutor                 VARCHAR(50),
+    grupo_indigena_otro              VARCHAR(100) COMMENT 'lo especificado cuando grupo_indigena es OTRO',
+    nombre_padre_madre_tutor         VARCHAR(150) COMMENT 'sin uso: el nombre sale de la tabla tutor (se quitará)',
+    parentesco_tutor                 VARCHAR(50) COMMENT 'parentesco de este alumno con su tutor',
     telefono_emergencia              VARCHAR(20),
     foto                              VARCHAR(255),
     id_tutor                         INT UNSIGNED NOT NULL,
@@ -358,17 +368,30 @@ CREATE TABLE curso (
     id_maestro              INT UNSIGNED NOT NULL,
     fecha_inicio            DATE,
     fecha_fin               DATE,
-    dias_clase              VARCHAR(100) COMMENT 'Ej: Lunes, Miercoles, Viernes',
+    dias_clase              VARCHAR(100) COMMENT 'texto libre anterior, sin uso: solo respaldo (los días están en curso_dia)',
     hora_inicio             TIME,
     hora_fin                TIME,
     periodo                 ENUM('ENERO-JULIO','JULIO-AGOSTO','AGOSTO-DICIEMBRE') NOT NULL,
     cupo_maximo             SMALLINT UNSIGNED,
     costo_inscripcion       DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     estado                  ENUM('ACTIVO','FINALIZADO','CANCELADO') NOT NULL DEFAULT 'ACTIVO',
+    carta_compromiso        VARCHAR(255) COMMENT 'ruta del archivo en el disco privado',
     CONSTRAINT fk_curso_casa FOREIGN KEY (id_casa_cultura)
         REFERENCES casa_cultura(id_casa_cultura) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT fk_curso_maestro FOREIGN KEY (id_maestro)
         REFERENCES maestro(id_maestro) ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- =====================================================================
+-- TABLA: curso_dia (días de la semana en que se imparte cada curso; con
+-- el horario sirven para evitar choques de horario del maestro)
+-- =====================================================================
+CREATE TABLE curso_dia (
+    id_curso   INT UNSIGNED NOT NULL,
+    dia        ENUM('LUNES','MARTES','MIERCOLES','JUEVES','VIERNES','SABADO','DOMINGO') NOT NULL,
+    PRIMARY KEY (id_curso, dia),
+    CONSTRAINT fk_curso_dia_curso FOREIGN KEY (id_curso)
+        REFERENCES curso(id_curso) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- =====================================================================
@@ -404,6 +427,7 @@ CREATE TABLE pago (
     metodo_pago             ENUM('EFECTIVO','TRANSFERENCIA','DEPOSITO') NOT NULL DEFAULT 'EFECTIVO',
     numero_recibo           VARCHAR(30) UNIQUE,
     id_usuario_recibio      INT UNSIGNED,
+    nombre_recibio          VARCHAR(255) NULL COMMENT 'nombre de quien recibió, guardado en el momento; se conserva si se elimina',
     CONSTRAINT fk_pago_inscripcion FOREIGN KEY (id_inscripcion)
         REFERENCES inscripcion(id_inscripcion) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT fk_pago_usuario FOREIGN KEY (id_usuario_recibio)
@@ -433,6 +457,7 @@ CREATE TABLE constancia (
     codigo_verificacion       VARCHAR(50) NOT NULL UNIQUE,
     porcentaje_asistencia     DECIMAL(5,2),
     firmado_por               INT UNSIGNED,
+    nombre_firmante           VARCHAR(255) NULL COMMENT 'nombre de quien firmó, guardado en el momento; se conserva si se elimina',
     CONSTRAINT fk_constancia_inscripcion FOREIGN KEY (id_inscripcion)
         REFERENCES inscripcion(id_inscripcion) ON DELETE RESTRICT ON UPDATE CASCADE,
     CONSTRAINT fk_constancia_firmante FOREIGN KEY (firmado_por)
@@ -447,13 +472,16 @@ CREATE TABLE constancia (
 -- =====================================================================
 CREATE TABLE modificacion (
     id_modificacion   INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    id_usuario        INT UNSIGNED NOT NULL,
-    accion            ENUM('CREAR','ACTUALIZAR','ELIMINAR') NOT NULL,
+    id_usuario        INT UNSIGNED NULL COMMENT 'quién hizo el cambio; NULL si esa persona se eliminó definitivamente',
+    nombre_usuario    VARCHAR(255) NULL COMMENT 'nombre de quien hizo el cambio, guardado en el momento',
+    accion            ENUM('CREAR','ACTUALIZAR','ELIMINAR','BAJA') NOT NULL,
     entidad           VARCHAR(100) NOT NULL,
-    descripcion       VARCHAR(255) NOT NULL,
+    id_registro       INT UNSIGNED NULL COMMENT 'id del registro afectado (persona, curso...); NULL en registros viejos',
+    descripcion       VARCHAR(1000) NOT NULL,
     fecha_hora        DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY ix_modificacion_registro (entidad, id_registro),
     CONSTRAINT fk_modificacion_usuario FOREIGN KEY (id_usuario)
-        REFERENCES usuario(id_usuario) ON DELETE CASCADE ON UPDATE CASCADE
+        REFERENCES usuario(id_usuario) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- =====================================================================

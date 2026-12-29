@@ -9,8 +9,16 @@
         <p><strong>Casa de cultura:</strong> {{ $curso->casaCultura->nombre }}</p>
         <p><strong>Instructor:</strong> {{ $curso->maestro?->usuario ? $curso->maestro->usuario->nombre.' '.$curso->maestro->usuario->apellido : '—' }}</p>
         <p><strong>Período:</strong> {{ $curso->periodo }}</p>
-        <p><strong>Días / horario:</strong> {{ $curso->dias_clase ?: '—' }} {{ $curso->hora_inicio ? '· '.$curso->hora_inicio.' a '.$curso->hora_fin : '' }}</p>
-        <p><strong>Cupo máximo:</strong> {{ $curso->cupo_maximo ?: '—' }}</p>
+        <p><strong>Días / horario:</strong> {{ $curso->dias_texto ?: '—' }} {{ $curso->hora_inicio ? '· '.$curso->hora_inicio.' a '.$curso->hora_fin : '' }}</p>
+        <p><strong>Inscritos / cupo:</strong> {{ $curso->inscritos_activos }} / {{ $curso->cupo_maximo ?: 'sin límite' }}
+            <span class="texto-suave" style="font-size:13px;">(solo cuentan las inscripciones activas)</span></p>
+        <p><strong>Carta compromiso:</strong>
+            @if ($curso->tiene_carta_compromiso)
+                <a href="{{ route('cursos.carta', $curso) }}" target="_blank">Descargar</a>
+            @else
+                <span class="texto-suave">No cargada</span>
+            @endif
+        </p>
         <p><strong>Costo de inscripción:</strong> ${{ number_format($curso->costo_inscripcion, 2) }} MXN</p>
         <p><strong>Estado:</strong> <span class="badge badge--{{ $curso->estado === 'ACTIVO' ? 'activo' : ($curso->estado === 'CANCELADO' ? 'error' : 'inactivo') }}">{{ $curso->estado }}</span></p>
     </div>

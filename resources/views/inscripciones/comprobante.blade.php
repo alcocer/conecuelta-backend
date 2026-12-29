@@ -70,17 +70,13 @@
             <td class="etiqueta">Ocupación</td>
             <td>{{ $inscripcion->alumno->ocupacion ?: '—' }}</td>
             <td class="etiqueta">Grupo indígena</td>
-            <td>{{ $inscripcion->alumno->grupo_indigena ?: 'NINGUNO' }}</td>
+            <td>{{ $inscripcion->alumno->grupoIndigenaTexto() }}</td>
         </tr>
         <tr>
-            <td class="etiqueta">Enfermedad / alergia</td>
-            <td colspan="3">
-                @if ($inscripcion->alumno->padece_enfermedad)
-                    Sí — {{ $inscripcion->alumno->descripcion_enfermedad_alergia ?: 'no especificada' }}
-                @else
-                    Ninguna reportada
-                @endif
-            </td>
+            <td class="etiqueta">Enfermedades</td>
+            <td>{{ $inscripcion->alumno->textoEnfermedades() }}</td>
+            <td class="etiqueta">Alergias</td>
+            <td>{{ $inscripcion->alumno->textoAlergias() }}</td>
         </tr>
     </table>
 
@@ -88,9 +84,9 @@
     <table class="datos">
         <tr>
             <td class="etiqueta">Nombre</td>
-            <td>{{ $inscripcion->alumno->nombre_padre_madre_tutor ?: '—' }}</td>
+            <td>{{ $inscripcion->alumno->tutor?->nombreCompleto() ?: '—' }}</td>
             <td class="etiqueta">Parentesco</td>
-            <td>{{ $inscripcion->alumno->parentesco_tutor ?: '—' }}</td>
+            <td>{{ $inscripcion->alumno->parentescoTexto() ?: '—' }}</td>
         </tr>
         <tr>
             <td class="etiqueta">En caso de emergencia llamar a</td>
@@ -112,7 +108,7 @@
         </tr>
         <tr>
             <td class="etiqueta">Días / horario</td>
-            <td>{{ $inscripcion->curso->dias_clase ?: '—' }} {{ $inscripcion->curso->hora_inicio ? '· '.$inscripcion->curso->hora_inicio.' a '.$inscripcion->curso->hora_fin : '' }}</td>
+            <td>{{ $inscripcion->curso->dias_texto ?: '—' }} {{ $inscripcion->curso->hora_inicio ? '· '.$inscripcion->curso->hora_inicio.' a '.$inscripcion->curso->hora_fin : '' }}</td>
             <td class="etiqueta">Período</td>
             <td>{{ $inscripcion->curso->periodo }}</td>
         </tr>
@@ -126,7 +122,12 @@
             <td class="etiqueta">Costo acordado</td>
             <td>${{ number_format($inscripcion->costo_acordado, 2) }} MXN</td>
             <td class="etiqueta">Pago</td>
-            <td>{{ $inscripcion->estaPagada() ? 'Pagada' : 'Sin pagar' }}</td>
+            <td>
+                {{ $inscripcion->estaPagada() ? 'Pagada' : 'Sin pagar' }}
+                @if ($pago = $inscripcion->pagos->first())
+                    <br>${{ number_format($pago->monto, 2) }} MXN el {{ \Illuminate\Support\Carbon::parse($pago->fecha_pago)->format('d/m/Y') }} ({{ $pago->metodo_pago }}) · Recibo {{ $pago->numero_recibo }}
+                @endif
+            </td>
         </tr>
     </table>
 

@@ -6,11 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Models\Administrador;
 use App\Models\Usuario;
 use App\Services\AdministradorActivoService;
+use App\Services\BajaPersonaService;
 use App\Services\DatosLaboralesService;
 use App\Services\DatosPersonalesService;
 use App\Services\DireccionService;
 use App\Services\PermisoAreaService;
-use Illuminate\Database\QueryException;
+use App\Support\FiltroEstado;
+use App\Support\Persona;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -32,14 +34,17 @@ class AdministradorController extends Controller
         private DireccionService $direccion,
         private DatosLaboralesService $datosLaborales,
         private PermisoAreaService $permisos,
+        private BajaPersonaService $bajas,
     ) {}
 
     /**
      * Lista todos los administradores con sus datos de usuario.
      */
-    public function index()
+    public function index(Request $request)
     {
-        return Administrador::with('usuario')->get()->map(fn ($administrador) => $this->conAreas($administrador));
+        // ?estado=activos (por defecto), inactivos o todos.
+        return FiltroEstado::aplicar(Administrador::with('usuario'), FiltroEstado::valor($request->query('estado')))
+            ->get()->map(fn ($administrador) => $this->conAreas($administrador));
     }
 
     /**
@@ -79,7 +84,7 @@ class AdministradorController extends Controller
             'fecha_nacimiento' => 'nullable|date',
             'genero' => 'nullable|in:MASCULINO,FEMENINO,OTRO,PREFIERO NO DECIRLO',
             ...$this->direccion->reglas(),
-            'telefono' => 'nullable|digits:10',
+            'telefono' => $this->datosPersonales->reglaTelefonoObligatorio(),
             'correo_electronico' => $this->datosPersonales->reglasCorreoUsuario(),
             'usuario_login' => 'required|string|max:50|unique:usuario,usuario_login',
             'contrasena' => 'required|string|min:6',
@@ -142,7 +147,7 @@ class AdministradorController extends Controller
             'apellido_paterno' => 'sometimes|string|max:100',
             'apellido_materno' => 'nullable|string|max:100',
             ...$this->direccion->reglas(),
-            'telefono' => 'nullable|digits:10',
+            'telefono' => $this->datosPersonales->reglaTelefonoObligatorio($administrador->usuario, edicionParcial: true),
             'correo_electronico' => $this->datosPersonales->reglasCorreoUsuario($administrador->usuario),
             'curp' => $this->datosPersonales->reglasCurp(false, $administrador->id_administrador),
             'usuario_login' => 'sometimes|required|string|max:50|unique:usuario,usuario_login,'.$administrador->id_administrador.',id_usuario',
@@ -150,7 +155,10 @@ class AdministradorController extends Controller
             'nivel_acceso' => 'nullable|string|max:50',
             ...$this->datosLaborales->reglas('administrador', 'id_administrador', $administrador),
             ...$this->permisos->reglas(),
-        ], $this->datosPersonales->mensajes() + $this->datosLaborales->mensajes());
+            // Al pasar de ACTIVO a INACTIVO el motivo es obligatorio.
+            ...$this->bajas->reglasMotivo($administrador->usuario->estado, $request->input('estado')),
+        ], $this->datosPersonales->mensajes() + $this->datosLaborales->mensajes() + $this->bajas->mensajes());
+        $estadoAnterior = $administrador->usuario->estado;
 
         // El CURP de administradores y directores se guarda en usuario.documento_identidad.
         $data = $this->datosPersonales->curpComoDocumento($data);
@@ -169,7 +177,7 @@ class AdministradorController extends Controller
 
         // Todo va en una transacción para que la revisión del "último administrador
         // activo" y el cambio sean atómicos.
-        $motivo = DB::transaction(function () use ($data, $administrador, $request, $cambiarAreas) {
+        $motivo = DB::transaction(function () use ($data, $administrador, $request, $cambiarAreas, $estadoAnterior) {
             if (($data['estado'] ?? null) === 'INACTIVO') {
                 $motivo = $this->administradoresActivos->motivoParaNoDesactivar($administrador, $request->user());
                 if ($motivo !== null) {
@@ -190,6 +198,9 @@ class AdministradorController extends Controller
                 $this->permisos->guardarAreas($administrador->id_administrador, $data['areas'] ?? []);
             }
 
+            // Una baja guarda fecha y motivo, cierra el acceso y se anota; una reactivación se anota.
+            $this->bajas->despuesDeCambiarEstado(Persona::desde($administrador), $estadoAnterior, $data['motivo_baja'] ?? null, $request->user());
+
             return null;
         });
 
@@ -199,42 +210,6 @@ class AdministradorController extends Controller
         }
 
         return $this->conAreas($administrador->fresh()->load('usuario'));
-    }
-
-    /**
-     * Elimina al administrador (al borrar el usuario, ON DELETE CASCADE borra su
-     * fila de rol). Rechaza con 422 eliminarse a sí mismo o al último administrador
-     * activo, y con 409 si tiene registros asociados (FK RESTRICT).
-     */
-    public function destroy(Request $request, Administrador $administrador)
-    {
-        // Nadie puede eliminar su propia cuenta.
-        if ($administrador->id_administrador === $request->user()->id_usuario) {
-            return response()->json(['message' => 'No puede eliminar su propio usuario.'], 422);
-        }
-
-        // Se revisa y se borra dentro de la misma transacción. Al borrar el usuario,
-        // ON DELETE CASCADE borra también su fila de administrador.
-        try {
-            $motivo = DB::transaction(function () use ($administrador) {
-                $motivo = $this->administradoresActivos->motivoParaNoEliminar($administrador);
-                if ($motivo === null) {
-                    $administrador->usuario()->delete();
-                }
-
-                return $motivo;
-            });
-        } catch (QueryException $e) {
-            return response()->json([
-                'message' => 'No se puede eliminar: el administrador tiene registros asociados.',
-            ], 409);
-        }
-
-        if ($motivo !== null) {
-            return response()->json(['message' => $motivo], 422);
-        }
-
-        return response()->json(['message' => 'Administrador eliminado']);
     }
 
     /**
