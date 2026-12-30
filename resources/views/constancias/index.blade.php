@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('titulo', auth()->user()->rol === 'ALUMNO' ? 'Mis reconocimientos' : 'Reconocimientos')
+@section('titulo', 'Reconocimientos')
 
 @section('contenido')
     <div class="barra-acciones">
@@ -14,9 +14,7 @@
         <table>
             <thead>
                 <tr>
-                    @unless (auth()->user()->rol === 'ALUMNO')
-                        <th>Alumno</th>
-                    @endunless
+                    <th>Alumno</th>
                     <th>Curso</th>
                     <th>Fecha de emisión</th>
                     <th>Acciones</th>
@@ -25,9 +23,7 @@
             <tbody>
                 @forelse ($constancias as $c)
                     <tr>
-                        @unless (auth()->user()->rol === 'ALUMNO')
-                            <td>{{ $c->inscripcion->alumno->usuario->nombre }} {{ $c->inscripcion->alumno->usuario->apellido }}</td>
-                        @endunless
+                        <td>{{ $c->inscripcion->alumno->usuario->nombre }} {{ $c->inscripcion->alumno->usuario->apellido }}</td>
                         <td>{{ $c->inscripcion->curso->nombre_curso }}</td>
                         <td>{{ $c->fecha_emision }}</td>
                         <td class="acciones">

@@ -23,7 +23,7 @@
         <p><strong>Estado:</strong> <span class="badge badge--{{ $curso->estado === 'ACTIVO' ? 'activo' : ($curso->estado === 'CANCELADO' ? 'error' : 'inactivo') }}">{{ $curso->estado }}</span></p>
     </div>
 
-    @if (in_array(auth()->user()->rol, ['ADMINISTRADOR', 'DIRECTOR', 'MAESTRO']))
+    @if (in_array(auth()->user()->rol, ['ADMINISTRADOR', 'DIRECTOR']))
         <div class="card">
             <h2 class="card__titulo">Alumnos inscritos ({{ $curso->inscripciones->count() }})</h2>
             <div class="tabla-wrap">

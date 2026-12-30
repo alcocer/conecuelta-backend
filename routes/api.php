@@ -4,6 +4,10 @@
  * Rutas de la API JSON (prefijo /api, autenticación con tokens de Sanctum).
  *
  * - Públicas: el login y la verificación de constancias por código.
+ * - Solo inician sesión ADMINISTRADOR y DIRECTOR. Maestros y alumnos son
+ *   registros, no usuarios del sistema: el login los rechaza con el mismo
+ *   mensaje que unas credenciales incorrectas y 'activo' revoca cualquier
+ *   token suyo (403).
  * - Las demás exigen un token válido ('auth:sanctum') y un usuario que siga
  *   activo ('activo'), y se limitan por rol con 'role:...'.
  * - Los apiResource llevan ->names('api.*') para no chocar con los nombres de
@@ -11,7 +15,8 @@
  * - Permisos por área (Fase 4), igual que en routes/web.php: 'area:<clave>'
  *   limita al ADMINISTRADOR que no es el general a sus áreas marcadas; en
  *   maestros, cursos, tutores, alumnos, inscripciones, pagos, asistencia y
- *   constancias el ADMINISTRADOR solo consulta. Administradores: solo el
+ *   constancias el ADMINISTRADOR solo consulta, salvo pasar lista, que hace
+ *   con el área Asistencia igual que el DIRECTOR. Administradores: solo el
  *   administrador general ('admin.general').
  * - Personas (administradores, directores, maestros, alumnos y tutores):
  *   DELETE ya no borra, da de baja (pide motivo_baja) y responde 200 con el
@@ -75,12 +80,11 @@ Route::middleware(['auth:sanctum', 'activo'])->group(function () {
     });
 
     // ---------------------------------------------------------------
-    // Cursos: ADMINISTRADOR (con el área)/DIRECTOR/MAESTRO/ALUMNO pueden
-    // listar/ver (ya viene filtrado por rol en el controlador); solo
-    // DIRECTOR administra.
+    // Cursos: ADMINISTRADOR (con el área)/DIRECTOR pueden listar/ver (ya
+    // viene filtrado por rol en el controlador); solo DIRECTOR administra.
     // ---------------------------------------------------------------
     Route::middleware('area:cursos')->group(function () {
-        Route::middleware('role:ADMINISTRADOR,DIRECTOR,MAESTRO,ALUMNO')->group(function () {
+        Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
             Route::get('/cursos', [CursoController::class, 'index']);
             Route::get('/cursos/{curso}', [CursoController::class, 'show']);
             // Carta compromiso del curso (archivo privado; solo quien ve el curso).
@@ -101,7 +105,7 @@ Route::middleware(['auth:sanctum', 'activo'])->group(function () {
     // DIRECTOR la reactiva con POST /inscripciones/{id}/reactivar.
     // ---------------------------------------------------------------
     Route::middleware(['oculto:inscripciones', 'area:inscripciones'])->group(function () {
-        Route::middleware('role:ADMINISTRADOR,DIRECTOR,MAESTRO,ALUMNO')->group(function () {
+        Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
             Route::get('/inscripciones', [InscripcionController::class, 'index']);
             Route::get('/inscripciones/{inscripcion}', [InscripcionController::class, 'show']);
         });
@@ -116,11 +120,11 @@ Route::middleware(['auth:sanctum', 'activo'])->group(function () {
     });
 
     // ---------------------------------------------------------------
-    // Pagos: ver filtrado por rol (el ALUMNO ve los suyos); solo DIRECTOR
-    // registra, edita o elimina pagos.
+    // Pagos: ver filtrado por rol (el DIRECTOR, los de su casa); solo
+    // DIRECTOR registra, edita o elimina pagos.
     // ---------------------------------------------------------------
     Route::middleware(['oculto:pagos', 'area:pagos'])->group(function () {
-        Route::middleware('role:ADMINISTRADOR,DIRECTOR,MAESTRO,ALUMNO')->group(function () {
+        Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
             Route::get('/pagos', [PagoController::class, 'index']);
             Route::get('/pagos/{pago}', [PagoController::class, 'show']);
         });
@@ -132,14 +136,13 @@ Route::middleware(['auth:sanctum', 'activo'])->group(function () {
     });
 
     // ---------------------------------------------------------------
-    // Asistencias: el ADMINISTRADOR (con el área) solo consulta;
-    // DIRECTOR/MAESTRO pasan lista (el MAESTRO solo en sus propios cursos,
-    // validado en el controlador).
+    // Asistencias: el DIRECTOR (solo cursos de su casa, validado en el
+    // controlador) y el ADMINISTRADOR con el área consultan y pasan lista
+    // (capturan la hoja que el maestro llena a mano).
     // ---------------------------------------------------------------
     Route::middleware(['oculto:asistencia', 'area:asistencia'])->group(function () {
-        Route::middleware('role:ADMINISTRADOR,DIRECTOR,MAESTRO')
-            ->get('/asistencias', [AsistenciaController::class, 'index']);
-        Route::middleware('role:DIRECTOR,MAESTRO')->group(function () {
+        Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
+            Route::get('/asistencias', [AsistenciaController::class, 'index']);
             Route::post('/asistencias', [AsistenciaController::class, 'store']);
             Route::post('/asistencias/masiva', [AsistenciaController::class, 'storeMasiva']);
             Route::match(['put', 'patch'], '/asistencias/{asistencia}', [AsistenciaController::class, 'update']);
@@ -148,11 +151,11 @@ Route::middleware(['auth:sanctum', 'activo'])->group(function () {
     });
 
     // ---------------------------------------------------------------
-    // Constancias: ADMINISTRADOR (con el área)/DIRECTOR/MAESTRO/ALUMNO ven
-    // filtrado por rol; solo DIRECTOR emite o elimina (documento oficial).
+    // Constancias: ADMINISTRADOR (con el área)/DIRECTOR ven filtrado por
+    // rol; solo DIRECTOR emite o elimina (documento oficial).
     // ---------------------------------------------------------------
     Route::middleware(['oculto:constancias', 'area:constancias'])->group(function () {
-        Route::middleware('role:ADMINISTRADOR,DIRECTOR,MAESTRO,ALUMNO')->group(function () {
+        Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
             Route::get('/constancias', [ConstanciaController::class, 'index']);
             Route::get('/constancias/{constancia}', [ConstanciaController::class, 'show']);
         });
@@ -186,13 +189,13 @@ Route::middleware(['auth:sanctum', 'activo'])->group(function () {
     });
 
     // ---------------------------------------------------------------
-    // Alumnos: ADMINISTRADOR (con el área)/DIRECTOR/MAESTRO pueden ver (el
-    // ADMINISTRADOR todos, el DIRECTOR los de su casa, el MAESTRO solo los
-    // inscritos en sus cursos); solo DIRECTOR los registra (en su casa) o
-    // edita. Un ALUMNO consulta sus propios datos vía /api/me, no aquí.
+    // Alumnos: ADMINISTRADOR (con el área)/DIRECTOR pueden ver (el
+    // ADMINISTRADOR todos, el DIRECTOR los de su casa); solo DIRECTOR los
+    // registra (en su casa) o edita. Los alumnos no tienen usuario ni
+    // contraseña.
     // ---------------------------------------------------------------
     Route::middleware('area:alumnos')->group(function () {
-        Route::middleware('role:ADMINISTRADOR,DIRECTOR,MAESTRO')->group(function () {
+        Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
             Route::get('/alumnos', [AlumnoController::class, 'index']);
             Route::get('/alumnos/{alumno}', [AlumnoController::class, 'show']);
             Route::get('/alumnos/{id}/historial', [PersonaEstadoController::class, 'historial'])->defaults('tipo', 'alumno')->name('api.alumnos.historial');
@@ -209,11 +212,11 @@ Route::middleware(['auth:sanctum', 'activo'])->group(function () {
 
     // ---------------------------------------------------------------
     // Maestros: solo DIRECTOR administra (acotado a su propia casa,
-    // validado en el controlador); ADMINISTRADOR (con el área)/DIRECTOR/
-    // MAESTRO/ALUMNO pueden consultarlos (para ver quién imparte cada curso).
+    // validado en el controlador); ADMINISTRADOR (con el área)/DIRECTOR
+    // pueden consultarlos. Los maestros no tienen usuario ni contraseña.
     // ---------------------------------------------------------------
     Route::middleware('area:maestros')->group(function () {
-        Route::middleware('role:ADMINISTRADOR,DIRECTOR,MAESTRO,ALUMNO')->group(function () {
+        Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
             Route::get('/maestros', [MaestroController::class, 'index']);
             Route::get('/maestros/{maestro}', [MaestroController::class, 'show']);
         });
@@ -227,13 +230,9 @@ Route::middleware(['auth:sanctum', 'activo'])->group(function () {
             Route::match(['put', 'patch'], '/maestros/{maestro}', [MaestroController::class, 'update']);
         });
         // Documentos del maestro: son sensibles (INE, comprobante de domicilio),
-        // así que ni siquiera un ALUMNO autenticado puede listarlos/descargarlos.
-        Route::middleware('role:DIRECTOR,MAESTRO')
-            ->get('/maestros/{maestro}/documentos/{campo}', [MaestroController::class, 'documento']);
-        // Restablecer contraseña: exclusivo de DIRECTOR (mismo alcance que el
-        // resto de la gestión de maestros).
+        // así que solo los descarga el DIRECTOR de su casa.
         Route::middleware('role:DIRECTOR')
-            ->post('/maestros/{maestro}/restablecer-contrasena', [MaestroController::class, 'restablecerContrasena']);
+            ->get('/maestros/{maestro}/documentos/{campo}', [MaestroController::class, 'documento']);
     });
 
     // ---------------------------------------------------------------
@@ -260,7 +259,7 @@ Route::middleware(['auth:sanctum', 'activo'])->group(function () {
             Route::get('/casas/{idCasa}', [EstadisticaController::class, 'estadisticasCasa']);
         });
 
-        Route::middleware('role:ADMINISTRADOR,DIRECTOR,MAESTRO')->group(function () {
+        Route::middleware('role:ADMINISTRADOR,DIRECTOR')->group(function () {
             Route::get('/asistencia-por-curso', [EstadisticaController::class, 'asistenciaPorCurso']);
         });
     });

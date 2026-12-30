@@ -22,8 +22,7 @@ class DashboardController extends Controller
 
     /**
      * Calcula las tarjetas de indicadores: el ADMINISTRADOR ve totales del
-     * sistema; el DIRECTOR los de su casa; el MAESTRO los de sus cursos y el
-     * ALUMNO los de sus inscripciones.
+     * sistema y el DIRECTOR los de su casa (solo ellos inician sesión).
      */
     public function index(Request $request)
     {
@@ -54,22 +53,6 @@ class DashboardController extends Controller
                         ->join('curso', 'inscripcion.id_curso', '=', 'curso.id_curso')
                         ->where('curso.id_casa_cultura', $idCasa)->sum('pago.monto'), 2
                 ).' MXN'],
-            ];
-        } elseif ($rol === 'MAESTRO') {
-            // Maestro: indicadores de los cursos que imparte.
-            $misCursos = Curso::where('id_maestro', $usuario->id_usuario);
-            $stats = [
-                ['etiqueta' => 'Mis cursos', 'valor' => (clone $misCursos)->count()],
-                ['etiqueta' => 'Cursos activos', 'valor' => (clone $misCursos)->where('estado', 'ACTIVO')->count()],
-                ['etiqueta' => 'Alumnos inscritos', 'valor' => Inscripcion::whereHas('curso', fn ($q) => $q->where('id_maestro', $usuario->id_usuario))->distinct('id_alumno')->count('id_alumno')],
-            ];
-        } elseif ($rol === 'ALUMNO') {
-            // Alumno: indicadores de sus propias inscripciones.
-            $misInscripciones = Inscripcion::where('id_alumno', $usuario->id_usuario);
-            $stats = [
-                ['etiqueta' => 'Mis inscripciones', 'valor' => (clone $misInscripciones)->count()],
-                ['etiqueta' => 'Cursos activos', 'valor' => (clone $misInscripciones)->where('estado', 'ACTIVA')->count()],
-                ['etiqueta' => 'Reconocimientos obtenidos', 'valor' => \App\Models\Constancia::whereHas('inscripcion', fn ($q) => $q->where('id_alumno', $usuario->id_usuario))->count()],
             ];
         }
 

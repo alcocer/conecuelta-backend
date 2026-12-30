@@ -117,7 +117,11 @@ abstract class RecorridoTestCase extends TestCase
     // Perfiles
     // -----------------------------------------------------------------
 
-    /** Perfiles con sesión del recorrido y la clave de su usuario en $e. */
+    /**
+     * Perfiles con sesión del recorrido y la clave de su usuario en $e.
+     * "maestro_a" no puede iniciar sesión: se usa para comprobar que una sesión
+     * o un token suyo (por ejemplo, de antes del cambio) se rechaza.
+     */
     public const PERFILES = [
         'general' => 'admin_general',
         'admin_casas' => 'admin_casas',

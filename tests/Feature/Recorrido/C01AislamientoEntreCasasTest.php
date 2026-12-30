@@ -45,7 +45,7 @@ class C01AislamientoEntreCasasTest extends RecorridoTestCase
             'pagos' => DB::table('pago')->join('inscripcion', 'inscripcion.id_inscripcion', '=', 'pago.id_inscripcion')->whereIn('inscripcion.id_curso', [$e["curso_{$o}1"], $e["curso_{$o}2"]])->count(),
             'asistencias' => DB::table('asistencia')->join('inscripcion', 'inscripcion.id_inscripcion', '=', 'asistencia.id_inscripcion')->whereIn('inscripcion.id_curso', [$e["curso_{$o}1"], $e["curso_{$o}2"]])->count(),
             'constancias' => DB::table('constancia')->where('id_constancia', $e["constancia_{$o}"])->count(),
-            'contrasena_maestro' => DB::table('usuario')->where('id_usuario', $e["maestro_{$o}1"])->value('contrasena'),
+            'usuario_maestro' => (array) DB::table('usuario')->where('id_usuario', $e["maestro_{$o}1"])->first(),
         ];
     }
 
@@ -192,9 +192,8 @@ class C01AislamientoEntreCasasTest extends RecorridoTestCase
             'eliminar alumno' => ['delete', "/alumnos/{$e["alumno_{$o}3"]}", []],
             'editar tutor' => ['put', "/tutores/{$e["tutor_{$o}1"]}", ['nombre' => 'Cambiado', 'apellido_paterno' => 'Cambiado', 'email' => 'cambiado@ejemplo.com']],
             'eliminar tutor' => ['delete', "/tutores/{$e["tutor_{$o}3"]}", []],
-            'editar maestro' => ['post', "/maestros/{$e["maestro_{$o}1"]}", ['nombre' => 'Cambiado', 'apellido_paterno' => 'Cambiado', 'id_casa_cultura' => $e["casa_$o"], 'usuario_login' => 'cambiado']],
+            'editar maestro' => ['post', "/maestros/{$e["maestro_{$o}1"]}", ['nombre' => 'Cambiado', 'apellido_paterno' => 'Cambiado', 'id_casa_cultura' => $e["casa_$o"]]],
             'eliminar maestro' => ['delete', "/maestros/{$e["maestro_{$o}2"]}", []],
-            'restablecer contraseña del maestro' => ['post', "/maestros/{$e["maestro_{$o}1"]}/restablecer-contrasena", ['contrasena' => 'Otra-Clave-2026', 'contrasena_confirmation' => 'Otra-Clave-2026']],
             'editar inscripción' => ['put', "/inscripciones/{$e["insc_{$o}2"]}", ['estado' => 'RETIRADA', 'situacion_pago' => 'BECADO']],
             'eliminar inscripción' => ['delete', "/inscripciones/{$e["insc_{$o}2"]}", []],
             'eliminar pago' => ['delete', "/pagos/{$e["pago_{$o}1"]}", []],
@@ -205,7 +204,7 @@ class C01AislamientoEntreCasasTest extends RecorridoTestCase
             'registrar pago de inscripción ajena' => ['post', '/pagos', ['id_inscripcion' => $e["insc_{$o}1"], 'fecha_pago' => '2026-12-01', 'monto' => 1, 'metodo_pago' => 'EFECTIVO']],
             'emitir reconocimiento ajeno' => ['post', '/constancias', ['id_inscripcion' => $e["insc_{$o}3"], 'fecha_emision' => '2027-06-30']],
             'tomar asistencia en curso ajeno' => ['post', '/asistencia', ['id_curso' => $e["curso_{$o}1"], 'fecha_clase' => '2027-02-02', 'inscripciones' => [$e["insc_{$o}1"]], 'presentes' => [$e["insc_{$o}1"]]]],
-            'registrar maestro en la otra casa' => ['post', '/maestros', ['nombre' => 'Intruso', 'apellido_paterno' => 'Intruso', 'correo_electronico' => 'intruso@ejemplo.com', 'usuario_login' => 'rec_intruso', 'contrasena' => self::CONTRASENA, 'telefono' => '9610000003', 'id_casa_cultura' => $e["casa_$o"]]],
+            'registrar maestro en la otra casa' => ['post', '/maestros', ['nombre' => 'Intruso', 'apellido_paterno' => 'Intruso', 'correo_electronico' => 'intruso@ejemplo.com', 'telefono' => '9610000003', 'id_casa_cultura' => $e["casa_$o"]]],
             'crear curso en la otra casa' => ['post', '/cursos', ['nombre_curso' => 'Intruso', 'id_casa_cultura' => $e["casa_$o"], 'id_maestro' => $e["maestro_{$o}1"], 'periodo' => 'ENERO-JULIO', 'fecha_inicio' => '2027-01-11', 'fecha_fin' => '2027-06-30', 'dias' => ['MARTES'], 'hora_inicio' => '10:00', 'hora_fin' => '12:00']],
             'registrar alumno con tutor ajeno' => ['post', '/alumnos', ['nombre' => 'Intruso', 'apellido_paterno' => 'Intruso', 'curp' => self::curp(27), 'id_tutor' => $e["tutor_{$o}1"], 'fecha_nacimiento' => '2012-05-10', 'tiene_enfermedad' => '0', 'tiene_alergia' => '0']],
         ];

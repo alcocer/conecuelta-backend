@@ -100,7 +100,7 @@ class F01SeguridadTest extends RecorridoTestCase
         $this->comoWeb('director_a');
         $maestro = fn (string $login, array $archivos) => array_merge([
             'nombre' => 'Archivo', 'apellido_paterno' => 'Prueba', 'correo_electronico' => "rec.{$login}@ejemplo.com",
-            'usuario_login' => $login, 'contrasena' => self::CONTRASENA, 'id_casa_cultura' => static::$e['casa_a'], 'telefono' => '9610000003',
+            'id_casa_cultura' => static::$e['casa_a'], 'telefono' => '9610000003',
         ], $archivos);
 
         $rechazos = [
@@ -118,7 +118,7 @@ class F01SeguridadTest extends RecorridoTestCase
             $this->post('/maestros', $maestro($login, ['ine_documento' => $archivo]));
             $rechazado = session('errors')?->has('ine_documento') ?? false;
             $this->anotar('archivos.jsonl', ['caso' => $que, 'rechazado' => $rechazado, 'errores' => session('errors')?->all() ?? []]);
-            if (! $rechazado || DB::table('usuario')->where('usuario_login', $login)->exists()) {
+            if (! $rechazado || DB::table('usuario')->where('correo_electronico', "rec.{$login}@ejemplo.com")->exists()) {
                 $aceptados[] = $que;
             }
         }
@@ -133,7 +133,7 @@ class F01SeguridadTest extends RecorridoTestCase
             'comprobante_domicilio' => UploadedFile::fake()->image('domicilio.jpg', 30, 30),
             'hoja_trayectoria' => UploadedFile::fake()->image('trayectoria.png', 30, 30),
         ]))->assertSessionHasNoErrors();
-        $this->assertNotNull(DB::table('maestro')->join('usuario', 'usuario.id_usuario', '=', 'maestro.id_maestro')->where('usuario_login', 'rec_archivo_bueno')->value('hoja_trayectoria'));
+        $this->assertNotNull(DB::table('maestro')->join('usuario', 'usuario.id_usuario', '=', 'maestro.id_maestro')->where('correo_electronico', 'rec.rec_archivo_bueno@ejemplo.com')->value('hoja_trayectoria'));
 
         // Logotipo de la casa de más de 5 MB.
         $this->comoWeb('general');
@@ -156,14 +156,19 @@ class F01SeguridadTest extends RecorridoTestCase
 
     public function test_contrasenas_guardadas_cifradas_y_no_expuestas(): void
     {
-        $usuarios = DB::table('usuario')->get(['usuario_login', 'rol', 'contrasena']);
+        $usuarios = DB::table('usuario')->get(['id_usuario', 'usuario_login', 'rol', 'contrasena']);
         $this->assertCount(15, $usuarios); // 3 administradores, 2 directores, 4 maestros y 6 alumnos
         foreach ($usuarios as $u) {
+            // Maestros y alumnos son solo registros: sin usuario ni contraseña.
+            if (in_array($u->rol, ['MAESTRO', 'ALUMNO'], true)) {
+                $this->assertNull($u->usuario_login, "{$u->rol} {$u->id_usuario} con usuario de acceso");
+                $this->assertNull($u->contrasena, "{$u->rol} {$u->id_usuario} con contraseña");
+
+                continue;
+            }
             $this->assertNotSame(self::CONTRASENA, $u->contrasena, "{$u->usuario_login} en texto plano");
             $this->assertTrue(Hash::isHashed($u->contrasena) || str_starts_with($u->contrasena, '$2y$'), "{$u->usuario_login} sin cifrar");
-            if ($u->rol !== 'ALUMNO') {
-                $this->assertTrue(Hash::check(self::CONTRASENA, $u->contrasena), "{$u->usuario_login}: la contraseña cifrada no corresponde");
-            }
+            $this->assertTrue(Hash::check(self::CONTRASENA, $u->contrasena), "{$u->usuario_login}: la contraseña cifrada no corresponde");
         }
 
         // La API no devuelve la contraseña.

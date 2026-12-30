@@ -147,17 +147,24 @@ class Persona
 
     /**
      * Texto que el administrador general debe escribir para confirmar la
-     * eliminación definitiva: el usuario de acceso, o el nombre completo del
-     * tutor (que no tiene usuario).
+     * eliminación definitiva: el usuario de acceso (administradores y
+     * directores), o el nombre completo de quien no tiene usuario (tutores,
+     * maestros y alumnos).
      */
     public function textoConfirmacion(): string
     {
-        return $this->esTutor() ? $this->nombre() : (string) $this->usuario()->usuario_login;
+        return $this->tieneUsuarioDeAcceso() ? (string) $this->usuario()->usuario_login : $this->nombre();
     }
 
     /** "el usuario de acceso" o "el nombre completo", para las instrucciones. */
     public function queEscribir(): string
     {
-        return $this->esTutor() ? 'el nombre completo' : 'el usuario de acceso';
+        return $this->tieneUsuarioDeAcceso() ? 'el usuario de acceso' : 'el nombre completo';
+    }
+
+    /** Si la persona tiene usuario de acceso (solo administradores y directores). */
+    private function tieneUsuarioDeAcceso(): bool
+    {
+        return filled($this->usuario()?->usuario_login);
     }
 }

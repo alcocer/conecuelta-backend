@@ -19,7 +19,6 @@ class E01ReglasDeNegocioTest extends RecorridoTestCase
     {
         return array_merge([
             'nombre' => 'Nuevo', 'apellido_paterno' => 'Maestro', 'correo_electronico' => 'rec.nuevo.maestro@ejemplo.com',
-            'usuario_login' => 'rec_nuevo_maestro', 'contrasena' => self::CONTRASENA,
             'id_casa_cultura' => static::$e['casa_a'], 'curp' => self::curp(24), 'telefono' => '9610000003',
         ], $cambios);
     }
@@ -132,10 +131,10 @@ class E01ReglasDeNegocioTest extends RecorridoTestCase
     }
 
     /** El plan pide CURP obligatorio; el código solo lo exige en alumno. */
-    private function curpObligatorio(string $rol, callable $enviar, string $login): void
+    private function curpObligatorio(string $rol, callable $enviar, string $correo): void
     {
         $r = $enviar();
-        $aceptado = ! (session('errors')?->has('curp')) && $r->getStatusCode() < 400 && DB::table('usuario')->where('usuario_login', $login)->exists();
+        $aceptado = ! (session('errors')?->has('curp')) && $r->getStatusCode() < 400 && DB::table('usuario')->where('correo_electronico', $correo)->exists();
         if ($aceptado) {
             $this->markTestIncomplete("No implementado: el CURP es opcional para {$rol} (se guardó sin CURP).");
         }
@@ -145,7 +144,7 @@ class E01ReglasDeNegocioTest extends RecorridoTestCase
     public function test_curp_obligatorio_en_maestro(): void
     {
         $this->comoWeb('director_a');
-        $this->curpObligatorio('maestro', fn () => $this->post('/maestros', $this->maestro(['curp' => ''])), 'rec_nuevo_maestro');
+        $this->curpObligatorio('maestro', fn () => $this->post('/maestros', $this->maestro(['curp' => ''])), 'rec.nuevo.maestro@ejemplo.com');
     }
 
     public function test_curp_obligatorio_en_director(): void
@@ -163,7 +162,7 @@ class E01ReglasDeNegocioTest extends RecorridoTestCase
     public function test_curp_obligatorio_en_administrador(): void
     {
         $this->comoWeb('general');
-        $this->curpObligatorio('administrador', fn () => $this->post('/administradores', $this->administrador(['curp' => ''])), 'rec_nuevo_admin');
+        $this->curpObligatorio('administrador', fn () => $this->post('/administradores', $this->administrador(['curp' => ''])), 'rec.nuevo.admin@ejemplo.com');
     }
 
     public function test_curp_obligatorio_en_tutor(): void

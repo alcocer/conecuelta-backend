@@ -193,20 +193,6 @@ class AislamientoEntreCasasTest extends TestCase
         ])->assertSessionHasErrors(['curp' => AccesoService::MENSAJE_CURP_OTRA_CASA]);
     }
 
-    public function test_web_el_maestro_solo_ve_los_alumnos_de_sus_cursos(): void
-    {
-        $casaA = $this->cursoA->casaCultura;
-        $maestroA = $this->cursoA->maestro;
-        $otroTutor = $this->crearTutor('OtroTutor', $casaA);
-        $this->crearAlumno('SinCursoDelMaestro', $casaA, $otroTutor, 'SASS000101HCSXXXS5');
-
-        $this->actingAs($maestroA->usuario)
-            ->get('/alumnos')
-            ->assertOk()->assertSee('AlumnoDeA')->assertDontSee('SinCursoDelMaestro')->assertDontSee('AlumnoDeB');
-
-        $this->get("/alumnos/{$this->alumnoB->id_alumno}")->assertForbidden();
-    }
-
     // ------------------------------------------------------------------ API
 
     public function test_api_los_listados_solo_devuelven_datos_de_la_propia_casa(): void

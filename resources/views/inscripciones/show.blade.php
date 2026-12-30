@@ -87,7 +87,7 @@
         @endif
     </div>
 
-    @if (in_array(auth()->user()->rol, ['ADMINISTRADOR', 'DIRECTOR']) || auth()->user()->rol === 'ALUMNO')
+    @if (in_array(auth()->user()->rol, ['ADMINISTRADOR', 'DIRECTOR']))
         <div class="card">
             <h2 class="card__titulo">Pagos</h2>
             <div class="tabla-wrap">

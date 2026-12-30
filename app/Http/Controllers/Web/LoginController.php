@@ -77,7 +77,9 @@ class LoginController extends Controller
             ->first();
 
         // Credenciales incorrectas: suma un intento fallido y avisa cuántos quedan.
-        if (! $usuario || ! Hash::check($credenciales['contrasena'], $usuario->contrasena)) {
+        // Maestros y alumnos no inician sesión: se les responde igual que a unas
+        // credenciales incorrectas (aunque un dato viejo conserve contraseña).
+        if (! $usuario || ! $usuario->puedeIniciarSesion() || ! Hash::check($credenciales['contrasena'], (string) $usuario->contrasena)) {
             RateLimiter::hit($claveUsuario, self::SEGUNDOS_USUARIO);
             RateLimiter::hit($claveIp, self::SEGUNDOS_IP);
 

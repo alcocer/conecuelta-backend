@@ -21,7 +21,6 @@
 
     <div class="card">
         <h2 class="card__titulo">Datos del maestro</h2>
-        <p><strong>Usuario de acceso:</strong> {{ $maestro->usuario->usuario_login }}</p>
         <p><strong>Número de empleado:</strong> {{ $maestro->numero_empleado ?: '—' }}</p>
         <p><strong>Número de contrato:</strong> {{ $maestro->numero_contrato ?: '—' }}</p>
         <p><strong>Especialidad:</strong> {{ $maestro->especialidad_artistica ?: '—' }}</p>

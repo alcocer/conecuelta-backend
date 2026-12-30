@@ -128,10 +128,6 @@ class HistorialPersonaTest extends TestCase
         Sanctum::actingAs($otroDirector);
         $this->getJson("/api/alumnos/{$this->alumno->id_alumno}/historial")->assertForbidden();
         $this->getJson("/api/maestros/{$this->maestro->id_maestro}/historial")->assertForbidden();
-
-        // El maestro no ve historiales.
-        Sanctum::actingAs($this->maestro->usuario);
-        $this->getJson("/api/maestros/{$this->maestro->id_maestro}/historial")->assertForbidden();
     }
 
     public function test_el_historial_general_filtra_por_persona_dada_de_baja_y_por_accion(): void

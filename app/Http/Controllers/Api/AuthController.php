@@ -73,7 +73,9 @@ class AuthController extends Controller
             ->first();
 
         // Credenciales incorrectas: suma un intento fallido en ambos contadores.
-        if (! $usuario || ! Hash::check($request->contrasena, $usuario->contrasena)) {
+        // Maestros y alumnos no inician sesión: reciben la misma respuesta que
+        // unas credenciales incorrectas (aunque un dato viejo conserve contraseña).
+        if (! $usuario || ! $usuario->puedeIniciarSesion() || ! Hash::check($request->contrasena, (string) $usuario->contrasena)) {
             RateLimiter::hit($claveUsuario, self::SEGUNDOS_USUARIO);
             RateLimiter::hit($claveIp, self::SEGUNDOS_IP);
 

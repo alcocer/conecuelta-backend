@@ -9,7 +9,6 @@ use App\Models\Tutor;
 use App\Models\Usuario;
 use App\Services\AccesoService;
 use App\Services\BajaPersonaService;
-use App\Services\CredencialesService;
 use App\Services\DatosPersonalesService;
 use App\Services\DireccionService;
 use App\Services\RegistroModificacionService;
@@ -21,8 +20,8 @@ use Illuminate\Support\Facades\Storage;
 
 /**
  * Panel web de alumnos: alta, edición, baja y fotografía. El DIRECTOR ve
- * los de su casa y el MAESTRO los de sus cursos. Los alumnos no inician
- * sesión: su login y contraseña se generan al azar.
+ * los de su casa. Los alumnos son solo registros: no inician sesión ni
+ * tienen usuario ni contraseña.
  */
 class AlumnoController extends Controller
 {
@@ -39,7 +38,6 @@ class AlumnoController extends Controller
      */
     public function __construct(
         private AccesoService $acceso,
-        private CredencialesService $credenciales,
         private RegistroModificacionService $modificaciones,
         private BajaPersonaService $bajas,
         private DatosPersonalesService $datosPersonales,
@@ -48,8 +46,8 @@ class AlumnoController extends Controller
 
     /**
      * Muestra la lista de alumnos acotada según el rol: el DIRECTOR ve los
-     * registrados en su casa (tengan o no inscripciones) y el MAESTRO los de
-     * sus cursos.
+     * registrados en su casa (tengan o no inscripciones) y el ADMINISTRADOR
+     * todos.
      */
     public function index(Request $request)
     {
@@ -61,7 +59,7 @@ class AlumnoController extends Controller
 
     /**
      * Muestra la ficha de un alumno con su tutor e inscripciones, si es de la casa
-     * del usuario (o, para un maestro, si está en alguno de sus cursos).
+     * del usuario.
      */
     public function show(Request $request, Alumno $alumno)
     {
@@ -88,8 +86,8 @@ class AlumnoController extends Controller
     }
 
     /**
-     * Valida y crea en una transacción el Usuario (rol ALUMNO, con credenciales
-     * aleatorias), la fila de alumno y, si se subió, su fotografía. Lo anota en la
+     * Valida y crea en una transacción el Usuario (rol ALUMNO, sin usuario
+     * ni contraseña), la fila de alumno y, si se subió, su fotografía. Lo anota en la
      * bitácora.
      */
     public function store(Request $request)
@@ -134,8 +132,8 @@ class AlumnoController extends Controller
         // y enfermedades y alergias solo con la respuesta Sí.
         $data = Alumno::conSalud(Alumno::conGrupoIndigenaOtro($data));
 
-        // Se crean juntos el usuario (con login y contraseña aleatorios, porque el
-        // alumno no inicia sesión), el perfil de alumno y su foto.
+        // Se crean juntos el usuario (sin usuario ni contraseña, porque el alumno
+        // no inicia sesión), el perfil de alumno y su foto.
         DB::transaction(function () use ($data, $request, $idCasa) {
             $nombreCompleto = trim($data['nombre'].' '.$data['apellido_paterno'].' '.($data['apellido_materno'] ?? ''));
 
@@ -148,8 +146,6 @@ class AlumnoController extends Controller
                 ...$this->direccion->datosPersona($data),
                 'telefono' => $data['telefono'] ?? null,
                 'correo_electronico' => $data['correo_electronico'] ?? null,
-                'usuario_login' => $this->credenciales->generarLoginUnico($data['nombre'], trim($data['apellido_paterno'].' '.($data['apellido_materno'] ?? ''))),
-                'contrasena' => $this->credenciales->generarContrasenaAleatoria(),
                 'rol' => 'ALUMNO',
                 'estado' => 'ACTIVO',
             ]);

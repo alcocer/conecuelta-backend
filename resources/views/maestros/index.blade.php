@@ -18,7 +18,6 @@
             <thead>
                 <tr>
                     <th>Nombre</th>
-                    <th>Usuario</th>
                     <th>Casa de cultura</th>
                     <th>Contrato</th>
                     <th>Estado</th>
@@ -29,7 +28,6 @@
                 @forelse ($maestros as $maestro)
                     <tr>
                         <td><a href="{{ route('maestros.show', $maestro) }}">{{ $maestro->usuario->nombre }} {{ $maestro->usuario->apellido }}</a></td>
-                        <td>{{ $maestro->usuario->usuario_login }}</td>
                         <td>{{ $maestro->casaCultura->nombre }}</td>
                         <td>{{ str_replace('_', ' ', $maestro->tipo_contrato) }}</td>
                         <td><x-estado-persona :estado="$maestro->usuario->estado" /></td>
@@ -42,7 +40,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6" class="vacio">No hay maestros para mostrar.</td></tr>
+                    <tr><td colspan="5" class="vacio">No hay maestros para mostrar.</td></tr>
                 @endforelse
             </tbody>
         </table>

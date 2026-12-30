@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Storage;
 
 /**
  * Panel web de cursos (talleres). El DIRECTOR gestiona los de su casa y el
- * MAESTRO consulta los que imparte.
+ * ADMINISTRADOR los consulta.
  */
 class CursoController extends Controller
 {

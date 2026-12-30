@@ -1,7 +1,8 @@
 -- =====================================================================
 -- CONECULTA - Datos de prueba
 -- Ejecutar DESPUÉS de conecuelta_db.sql y conecuelta_estadisticas.sql
--- Todos los usuarios de prueba usan la contraseña: "123456" (hasheada con bcrypt, compatible con Hash::check de Laravel)
+-- Los administradores y directores de prueba usan la contraseña: "123456" (hasheada con bcrypt, compatible con Hash::check de Laravel).
+-- Maestros y alumnos no tienen usuario ni contraseña: son solo registros y no inician sesión.
 -- =====================================================================
 
 USE conecuelta_db;
@@ -20,16 +21,16 @@ VALUES
 (3, 'Marisol', 'Gómez',     'Aguilar',     'CURP-DIR002', '1980-11-20', 'FEMENINO', 'Barrio El Cerrillo, San Cristóbal de las Casas', '9671234503', 'mgomez@conecuelta.gob.mx', 'mgomez', '$2y$12$IBslwqwR39Eu8S/MpH/S5eWv8trAd7RCuLb7hAdJF1i/JyHI3Xlei', 'DIRECTOR', 'ACTIVO'),
 
 -- Maestros
-(4, 'Carlos',  'Hernández', 'Ruiz',        'CURP-MTR001', '1990-02-15', 'MASCULINO', 'Col. Moctezuma, Tuxtla Gutiérrez', '9611234504', 'chernandez@conecuelta.gob.mx', 'chernandez', '$2y$12$IBslwqwR39Eu8S/MpH/S5eWv8trAd7RCuLb7hAdJF1i/JyHI3Xlei', 'MAESTRO', 'ACTIVO'),
-(5, 'Ana',     'Torres',    'Méndez',      'CURP-MTR002', '1988-07-22', 'FEMENINO', 'Col. Terán, Tuxtla Gutiérrez', '9611234505', 'atorres@conecuelta.gob.mx', 'atorres', '$2y$12$IBslwqwR39Eu8S/MpH/S5eWv8trAd7RCuLb7hAdJF1i/JyHI3Xlei', 'MAESTRO', 'ACTIVO'),
-(6, 'Miguel',  'López',     'Castellanos', 'CURP-MTR003', '1985-12-01', 'MASCULINO', 'Barrio de Guadalupe, San Cristóbal de las Casas', '9671234506', 'mlopez@conecuelta.gob.mx', 'mlopez', '$2y$12$IBslwqwR39Eu8S/MpH/S5eWv8trAd7RCuLb7hAdJF1i/JyHI3Xlei', 'MAESTRO', 'ACTIVO'),
+(4, 'Carlos',  'Hernández', 'Ruiz',        'CURP-MTR001', '1990-02-15', 'MASCULINO', 'Col. Moctezuma, Tuxtla Gutiérrez', '9611234504', 'chernandez@conecuelta.gob.mx', NULL, NULL, 'MAESTRO', 'ACTIVO'),
+(5, 'Ana',     'Torres',    'Méndez',      'CURP-MTR002', '1988-07-22', 'FEMENINO', 'Col. Terán, Tuxtla Gutiérrez', '9611234505', 'atorres@conecuelta.gob.mx', NULL, NULL, 'MAESTRO', 'ACTIVO'),
+(6, 'Miguel',  'López',     'Castellanos', 'CURP-MTR003', '1985-12-01', 'MASCULINO', 'Barrio de Guadalupe, San Cristóbal de las Casas', '9671234506', 'mlopez@conecuelta.gob.mx', NULL, NULL, 'MAESTRO', 'ACTIVO'),
 
 -- Alumnos
-(7,  'Sofía',    'Ramírez',    'Cruz',    'CURP-ALU001', '2012-03-10', 'FEMENINO', 'Col. Patria Nueva, Tuxtla Gutiérrez', '9611234507', 'sofia.ramirez@correo.com', 'sramirez', '$2y$12$IBslwqwR39Eu8S/MpH/S5eWv8trAd7RCuLb7hAdJF1i/JyHI3Xlei', 'ALUMNO', 'ACTIVO'),
-(8,  'Diego',    'Martínez',   'Ovando',  'CURP-ALU002', '2010-06-18', 'MASCULINO', 'Col. Bienestar Social, Tuxtla Gutiérrez', '9611234508', 'diego.martinez@correo.com', 'dmartinez', '$2y$12$IBslwqwR39Eu8S/MpH/S5eWv8trAd7RCuLb7hAdJF1i/JyHI3Xlei', 'ALUMNO', 'ACTIVO'),
-(9,  'Valeria',  'Sánchez',    'Pinto',   'CURP-ALU003', '2005-01-25', 'FEMENINO', 'Col. Vista Hermosa, Tuxtla Gutiérrez', '9611234509', 'valeria.sanchez@correo.com', 'vsanchez', '$2y$12$IBslwqwR39Eu8S/MpH/S5eWv8trAd7RCuLb7hAdJF1i/JyHI3Xlei', 'ALUMNO', 'ACTIVO'),
-(10, 'Emiliano', 'Gutiérrez',  'Nanjá',   'CURP-ALU004', '2011-09-05', 'MASCULINO', 'Barrio de Santa Lucía, San Cristóbal de las Casas', '9671234510', 'emiliano.gutierrez@correo.com', 'egutierrez', '$2y$12$IBslwqwR39Eu8S/MpH/S5eWv8trAd7RCuLb7hAdJF1i/JyHI3Xlei', 'ALUMNO', 'ACTIVO'),
-(11, 'Ximena',   'Díaz',       'Luna',    'CURP-ALU005', '2013-05-30', 'FEMENINO', 'Barrio de Mexicanos, San Cristóbal de las Casas', '9671234511', 'ximena.diaz@correo.com', 'xdiaz', '$2y$12$IBslwqwR39Eu8S/MpH/S5eWv8trAd7RCuLb7hAdJF1i/JyHI3Xlei', 'ALUMNO', 'ACTIVO');
+(7,  'Sofía',    'Ramírez',    'Cruz',    'CURP-ALU001', '2012-03-10', 'FEMENINO', 'Col. Patria Nueva, Tuxtla Gutiérrez', '9611234507', 'sofia.ramirez@correo.com', NULL, NULL, 'ALUMNO', 'ACTIVO'),
+(8,  'Diego',    'Martínez',   'Ovando',  'CURP-ALU002', '2010-06-18', 'MASCULINO', 'Col. Bienestar Social, Tuxtla Gutiérrez', '9611234508', 'diego.martinez@correo.com', NULL, NULL, 'ALUMNO', 'ACTIVO'),
+(9,  'Valeria',  'Sánchez',    'Pinto',   'CURP-ALU003', '2005-01-25', 'FEMENINO', 'Col. Vista Hermosa, Tuxtla Gutiérrez', '9611234509', 'valeria.sanchez@correo.com', NULL, NULL, 'ALUMNO', 'ACTIVO'),
+(10, 'Emiliano', 'Gutiérrez',  'Nanjá',   'CURP-ALU004', '2011-09-05', 'MASCULINO', 'Barrio de Santa Lucía, San Cristóbal de las Casas', '9671234510', 'emiliano.gutierrez@correo.com', NULL, NULL, 'ALUMNO', 'ACTIVO'),
+(11, 'Ximena',   'Díaz',       'Luna',    'CURP-ALU005', '2013-05-30', 'FEMENINO', 'Barrio de Mexicanos, San Cristóbal de las Casas', '9671234511', 'ximena.diaz@correo.com', NULL, NULL, 'ALUMNO', 'ACTIVO');
 
 -- =====================================================================
 -- 2. CASAS DE CULTURA (sin id_director todavía, se actualiza después)

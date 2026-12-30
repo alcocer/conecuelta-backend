@@ -18,8 +18,9 @@ use Illuminate\Support\Facades\DB;
  * - DIRECTOR: solo los recursos de su propia casa de cultura. Una casa nunca
  *   ve datos de otra (tutores, alumnos, cursos, inscripciones, pagos,
  *   asistencias, reconocimientos ni maestros).
- * - MAESTRO: solo sus propios cursos (y lo que cuelga de ellos).
- * - ALUMNO: solo su propia información y los cursos de su casa.
+ *
+ * Maestros y alumnos son solo registros: no inician sesión, así que no tienen
+ * alcance propio (cualquier otro rol no ve nada).
  */
 class AccesoService
 {
@@ -44,22 +45,6 @@ class AccesoService
     }
 
     /**
-     * Indica si el usuario tiene rol MAESTRO.
-     */
-    public function esMaestro(Usuario $usuario): bool
-    {
-        return $usuario->rol === 'MAESTRO';
-    }
-
-    /**
-     * Indica si el usuario tiene rol ALUMNO.
-     */
-    public function esAlumno(Usuario $usuario): bool
-    {
-        return $usuario->rol === 'ALUMNO';
-    }
-
-    /**
      * Id de la casa de cultura que dirige el usuario, o null si no es director o no tiene casa.
      */
     public function casaDelDirector(Usuario $usuario): ?int
@@ -70,20 +55,12 @@ class AccesoService
     }
 
     /**
-     * Casa de cultura a la que pertenece el usuario según su rol: la que dirige
-     * (DIRECTOR), donde trabaja (MAESTRO) o donde está registrado (ALUMNO).
+     * Casa de cultura a la que pertenece el usuario: la que dirige (DIRECTOR).
      * Null para ADMINISTRADOR o si no tiene casa.
      */
     public function casaDelUsuario(Usuario $usuario): ?int
     {
-        $id = match ($usuario->rol) {
-            'DIRECTOR' => $usuario->director?->id_casa_cultura,
-            'MAESTRO' => $usuario->maestro?->id_casa_cultura,
-            'ALUMNO' => $usuario->alumno?->id_casa_cultura,
-            default => null,
-        };
-
-        return $id === null ? null : (int) $id;
+        return $this->esDirector($usuario) ? $this->casaDelDirector($usuario) : null;
     }
 
     /**
@@ -126,8 +103,8 @@ class AccesoService
     }
 
     /**
-     * Permiso de consulta sobre una casa: ADMINISTRADOR todas; cualquier otro rol
-     * solo la casa a la que pertenece.
+     * Permiso de consulta sobre una casa: ADMINISTRADOR todas; DIRECTOR solo la
+     * suya.
      */
     public function puedeVerCasa(Usuario $usuario, int $idCasaCultura): bool
     {
@@ -203,8 +180,7 @@ class AccesoService
     // ---------------------------------------------------------------------
 
     /**
-     * ADMINISTRADOR ve todos; DIRECTOR los registrados en su casa; MAESTRO solo
-     * los inscritos en sus propios cursos.
+     * ADMINISTRADOR ve todos; DIRECTOR los registrados en su casa.
      */
     public function filtrarAlumnosPorRol(Builder $query, Usuario $usuario): Builder
     {
@@ -216,16 +192,12 @@ class AccesoService
             return $this->soloDeLaCasa($query, $this->casaDelDirector($usuario), 'alumno.id_casa_cultura');
         }
 
-        if ($this->esMaestro($usuario)) {
-            return $query->whereHas('inscripciones.curso', fn ($q) => $q->where('id_maestro', $usuario->id_usuario));
-        }
-
         return $query->whereRaw('1 = 0');
     }
 
     /**
      * Puede ver la ficha del alumno: ADMINISTRADOR siempre; DIRECTOR si el alumno
-     * es de su casa; MAESTRO si está inscrito en alguno de sus cursos.
+     * es de su casa.
      */
     public function puedeVerAlumno(Usuario $usuario, Alumno $alumno): bool
     {
@@ -235,12 +207,6 @@ class AccesoService
 
         if ($this->esDirector($usuario)) {
             return $this->mismaCasa($this->casaDelDirector($usuario), $alumno->id_casa_cultura);
-        }
-
-        if ($this->esMaestro($usuario)) {
-            return $alumno->inscripciones()
-                ->whereHas('curso', fn ($q) => $q->where('id_maestro', $usuario->id_usuario))
-                ->exists();
         }
 
         return false;
@@ -276,17 +242,12 @@ class AccesoService
     // ---------------------------------------------------------------------
 
     /**
-     * ADMINISTRADOR ve todos; DIRECTOR los de su casa; MAESTRO solo a sí mismo;
-     * ALUMNO los de su casa (para saber quién imparte cada curso).
+     * ADMINISTRADOR ve todos; DIRECTOR los de su casa.
      */
     public function filtrarMaestrosPorRol(Builder $query, Usuario $usuario): Builder
     {
         if ($this->esAdministrador($usuario)) {
             return $query;
-        }
-
-        if ($this->esMaestro($usuario)) {
-            return $query->where('maestro.id_maestro', $usuario->id_usuario);
         }
 
         return $this->soloDeLaCasa($query, $this->casaDelUsuario($usuario), 'maestro.id_casa_cultura');
@@ -301,10 +262,6 @@ class AccesoService
             return true;
         }
 
-        if ($this->esMaestro($usuario)) {
-            return (int) $maestro->id_maestro === (int) $usuario->id_usuario;
-        }
-
         return $this->mismaCasa($this->casaDelUsuario($usuario), $maestro->id_casa_cultura);
     }
 
@@ -313,8 +270,7 @@ class AccesoService
     // ---------------------------------------------------------------------
 
     /**
-     * ADMINISTRADOR accede a todo; DIRECTOR a los cursos de su casa; MAESTRO a
-     * los que imparte; ALUMNO puede consultar los cursos de su casa.
+     * ADMINISTRADOR accede a todo; DIRECTOR a los cursos de su casa.
      */
     public function puedeAccederCurso(Usuario $usuario, Curso $curso): bool
     {
@@ -326,13 +282,7 @@ class AccesoService
             return $this->mismaCasa($this->casaDelDirector($usuario), $curso->id_casa_cultura);
         }
 
-        if ($this->esMaestro($usuario)) {
-            return (int) $curso->id_maestro === (int) $usuario->id_usuario;
-        }
-
-        // Un ALUMNO puede ver (solo lectura) el catálogo de cursos de su casa.
-        return $this->esAlumno($usuario)
-            && $this->mismaCasa($this->casaDelUsuario($usuario), $curso->id_casa_cultura);
+        return false;
     }
 
     /**
@@ -345,12 +295,8 @@ class AccesoService
             return $query;
         }
 
-        if ($this->esDirector($usuario) || $this->esAlumno($usuario)) {
-            return $this->soloDeLaCasa($query, $this->casaDelUsuario($usuario), 'curso.id_casa_cultura');
-        }
-
-        if ($this->esMaestro($usuario)) {
-            return $query->where('curso.id_maestro', $usuario->id_usuario);
+        if ($this->esDirector($usuario)) {
+            return $this->soloDeLaCasa($query, $this->casaDelDirector($usuario), 'curso.id_casa_cultura');
         }
 
         return $query->whereRaw('1 = 0');
@@ -361,17 +307,12 @@ class AccesoService
     // ---------------------------------------------------------------------
 
     /**
-     * ADMINISTRADOR accede a todas; ALUMNO solo a las suyas; DIRECTOR a las de
-     * cursos de su casa; MAESTRO a las de sus cursos.
+     * ADMINISTRADOR accede a todas; DIRECTOR a las de cursos de su casa.
      */
     public function puedeAccederInscripcion(Usuario $usuario, Inscripcion $inscripcion): bool
     {
         if ($this->esAdministrador($usuario)) {
             return true;
-        }
-
-        if ($this->esAlumno($usuario)) {
-            return (int) $inscripcion->id_alumno === (int) $usuario->id_usuario;
         }
 
         $curso = $inscripcion->curso ?? Curso::find($inscripcion->id_curso);
@@ -382,10 +323,6 @@ class AccesoService
 
         if ($this->esDirector($usuario)) {
             return $this->mismaCasa($this->casaDelDirector($usuario), $curso->id_casa_cultura);
-        }
-
-        if ($this->esMaestro($usuario)) {
-            return (int) $curso->id_maestro === (int) $usuario->id_usuario;
         }
 
         return false;
@@ -401,18 +338,10 @@ class AccesoService
             return $query;
         }
 
-        if ($this->esAlumno($usuario)) {
-            return $query->where('id_alumno', $usuario->id_usuario);
-        }
-
         if ($this->esDirector($usuario)) {
             $idCasa = $this->casaDelDirector($usuario);
 
             return $query->whereHas('curso', fn ($q) => $this->soloDeLaCasa($q, $idCasa));
-        }
-
-        if ($this->esMaestro($usuario)) {
-            return $query->whereHas('curso', fn ($q) => $q->where('id_maestro', $usuario->id_usuario));
         }
 
         return $query->whereRaw('1 = 0');

@@ -176,19 +176,21 @@ class BajaPersonasTest extends TestCase
 
     public function test_la_persona_dada_de_baja_no_puede_entrar_y_pierde_sus_tokens(): void
     {
-        $this->maestro->usuario->createToken('app');
-        $this->assertSame(1, $this->maestro->usuario->tokens()->count());
+        // Solo administradores y directores inician sesión: se prueba con un director.
+        $directorBaja = $this->crearDirector('directorbaja', $this->crearCasa('Casa de la baja'))->usuario;
+        $directorBaja->createToken('app');
+        $this->assertSame(1, $directorBaja->tokens()->count());
 
-        Sanctum::actingAs($this->director->usuario);
-        $this->deleteJson("/api/maestros/{$this->maestro->id_maestro}", ['motivo_baja' => 'Terminó su contrato'])->assertOk();
+        Sanctum::actingAs($this->general);
+        $this->deleteJson("/api/directores/{$directorBaja->id_usuario}", ['motivo_baja' => 'Terminó su cargo'])->assertOk();
 
-        $this->assertSame(0, $this->maestro->usuario->tokens()->count());
+        $this->assertSame(0, $directorBaja->tokens()->count());
 
         $this->app['auth']->forgetGuards();
-        $this->from('/login')->post('/login', ['login' => 'maestrobaja', 'contrasena' => 'Correcta-2026'])
+        $this->from('/login')->post('/login', ['login' => 'directorbaja', 'contrasena' => 'Correcta-2026'])
             ->assertSessionHasErrors('login');
         $this->assertGuest();
-        $this->postJson('/api/login', ['login' => 'maestrobaja', 'contrasena' => 'Correcta-2026'])->assertStatus(403);
+        $this->postJson('/api/login', ['login' => 'directorbaja', 'contrasena' => 'Correcta-2026'])->assertStatus(403);
     }
 
     // ------------------------------------------- Reglas que se conservan

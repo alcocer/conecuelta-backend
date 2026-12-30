@@ -7,7 +7,6 @@ use App\Models\Alumno;
 use App\Models\Usuario;
 use App\Services\AccesoService;
 use App\Services\BajaPersonaService;
-use App\Services\CredencialesService;
 use App\Services\DatosPersonalesService;
 use App\Services\DireccionService;
 use App\Support\FiltroEstado;
@@ -17,8 +16,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * API JSON de alumnos. Cada alumno pertenece a una casa de cultura: el
- * DIRECTOR ve solo los de su casa y el MAESTRO los de sus cursos.
- * Los alumnos no inician sesión: su login y contraseña se generan al azar.
+ * DIRECTOR ve solo los de su casa. Los alumnos son solo registros: no
+ * inician sesión ni tienen usuario ni contraseña.
  */
 class AlumnoController extends Controller
 {
@@ -27,7 +26,6 @@ class AlumnoController extends Controller
      */
     public function __construct(
         private AccesoService $acceso,
-        private CredencialesService $credenciales,
         private DatosPersonalesService $datosPersonales,
         private DireccionService $direccion,
         private BajaPersonaService $bajas,
@@ -75,8 +73,8 @@ class AlumnoController extends Controller
     }
 
     /**
-     * Valida los datos y crea en una transacción el Usuario (rol ALUMNO, con login
-     * y contraseña aleatorios) y la fila de alumno con el mismo id. Responde 201.
+     * Valida los datos y crea en una transacción el Usuario (rol ALUMNO, sin usuario
+     * ni contraseña) y la fila de alumno con el mismo id. Responde 201.
      */
     public function store(Request $request)
     {
@@ -129,8 +127,6 @@ class AlumnoController extends Controller
                 ...$this->direccion->datosPersona($data),
                 'telefono' => $data['telefono'] ?? null,
                 'correo_electronico' => $data['correo_electronico'] ?? null,
-                'usuario_login' => $this->credenciales->generarLoginUnico($data['nombre'], trim($data['apellido_paterno'].' '.($data['apellido_materno'] ?? ''))),
-                'contrasena' => $this->credenciales->generarContrasenaAleatoria(),
                 'rol' => 'ALUMNO',
                 'estado' => 'ACTIVO',
             ]);

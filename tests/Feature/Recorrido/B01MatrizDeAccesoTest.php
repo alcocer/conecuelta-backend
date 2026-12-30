@@ -11,6 +11,11 @@ namespace Tests\Feature\Recorrido;
  * - bloq: 403 o 404.
  * - login: redirige a /login (web) o 401 (API).
  *
+ * Maestros y alumnos no inician sesión: la columna "maestro_a" simula una
+ * sesión o un token suyo que haya quedado de antes, y todo debe responder 403.
+ * Pasar lista lo hacen el DIRECTOR (su casa) y el ADMINISTRADOR con el área
+ * Asistencia.
+ *
  * Cada celda se anota en sigrec-recorrido/matriz-*.jsonl para el reporte; la
  * prueba falla al final si alguna celda no coincide.
  */
@@ -24,18 +29,18 @@ class B01MatrizDeAccesoTest extends RecorridoTestCase
         $e = static::$e;
 
         return [
-            'Inicio (dashboard)' => ['/dashboard', 'ok ok ok ok ok ok login'],
-            'Casas de cultura' => ['/casas-cultura', 'ok ok ok ok ok ok login'],
+            'Inicio (dashboard)' => ['/dashboard', 'ok ok ok ok ok bloq login'],
+            'Casas de cultura' => ['/casas-cultura', 'ok ok ok ok ok bloq login'],
             'Directores' => ['/directores', 'ok bloq ok bloq bloq bloq login'],
             'Administradores' => ['/administradores', 'ok bloq bloq bloq bloq bloq login'],
-            'Maestros' => ['/maestros', 'ok bloq ok ok ok ok login'],
-            'Cursos' => ['/cursos', 'ok bloq ok ok ok ok login'],
+            'Maestros' => ['/maestros', 'ok bloq ok ok ok bloq login'],
+            'Cursos' => ['/cursos', 'ok bloq ok ok ok bloq login'],
             'Tutores' => ['/tutores', 'ok bloq ok ok ok bloq login'],
-            'Alumnos' => ['/alumnos', 'ok bloq ok ok ok ok login'],
-            'Inscripciones' => ['/inscripciones', 'ok bloq ok ok ok ok login'],
-            'Pagos' => ['/pagos', 'ok bloq bloq ok ok ok login'],
-            'Asistencia' => ['/asistencia', 'ok bloq ok ok ok ok login'],
-            'Reconocimientos' => ['/constancias', 'ok bloq ok ok ok ok login'],
+            'Alumnos' => ['/alumnos', 'ok bloq ok ok ok bloq login'],
+            'Inscripciones' => ['/inscripciones', 'ok bloq ok ok ok bloq login'],
+            'Pagos' => ['/pagos', 'ok bloq bloq ok ok bloq login'],
+            'Asistencia' => ['/asistencia', 'ok bloq ok ok ok bloq login'],
+            'Reconocimientos' => ['/constancias', 'ok bloq ok ok ok bloq login'],
             'Estadísticas' => ['/estadisticas', 'ok ok ok ok ok bloq login'],
             'Historial de cambios' => ['/modificaciones', 'ok bloq ok bloq bloq bloq login'],
             // URL directa a registros concretos.
@@ -44,12 +49,12 @@ class B01MatrizDeAccesoTest extends RecorridoTestCase
             'URL: ficha de tutor de la Casa B' => ["/tutores/{$e['tutor_b1']}", 'ok bloq ok bloq ok bloq login'],
             'URL: ficha de maestro de la Casa B' => ["/maestros/{$e['maestro_b1']}", 'ok bloq ok bloq ok bloq login'],
             'URL: ficha de curso de la Casa B' => ["/cursos/{$e['curso_b1']}", 'ok bloq ok bloq ok bloq login'],
-            'URL: inscripción de la Casa A' => ["/inscripciones/{$e['insc_a1']}", 'ok bloq ok ok bloq ok login'],
+            'URL: inscripción de la Casa A' => ["/inscripciones/{$e['insc_a1']}", 'ok bloq ok ok bloq bloq login'],
             'URL: comprobante PDF de la Casa A' => ["/inscripciones/{$e['insc_a1']}/comprobante", 'ok bloq ok ok bloq bloq login'],
-            'URL: lista de asistencia PDF (curso A1)' => ["/asistencia/pdf?id_curso={$e['curso_a1']}", 'ok bloq ok ok bloq ok login'],
-            'URL: tomar asistencia (curso A1)' => ["/asistencia/tomar?id_curso={$e['curso_a1']}", 'bloq bloq bloq ok bloq ok login'],
+            'URL: lista de asistencia PDF (curso A1)' => ["/asistencia/pdf?id_curso={$e['curso_a1']}", 'ok bloq ok ok bloq bloq login'],
+            'URL: tomar asistencia (curso A1)' => ["/asistencia/tomar?id_curso={$e['curso_a1']}", 'ok bloq ok ok bloq bloq login'],
             'URL: reconocimiento de la Casa B' => ["/constancias/{$e['constancia_b']}", 'ok bloq ok bloq ok bloq login'],
-            'URL: INE del maestro A1' => ["/maestros/{$e['maestro_a1']}/documentos/ine_documento", 'bloq bloq bloq ok bloq ok login'],
+            'URL: INE del maestro A1' => ["/maestros/{$e['maestro_a1']}/documentos/ine_documento", 'bloq bloq bloq ok bloq bloq login'],
             'URL: editar la Casa B' => ["/casas-cultura/{$e['casa_b']}/editar", 'ok ok ok bloq ok bloq login'],
             'URL: nuevo curso (solo director)' => ['/cursos-nuevo', 'bloq bloq bloq ok ok bloq login'],
             'URL: nuevo pago (solo director)' => ['/pagos-nuevo', 'bloq bloq bloq ok ok bloq login'],
@@ -61,17 +66,17 @@ class B01MatrizDeAccesoTest extends RecorridoTestCase
         $e = static::$e;
 
         return [
-            'Casas de cultura' => ['/api/casas-cultura', 'ok ok ok ok ok ok login'],
+            'Casas de cultura' => ['/api/casas-cultura', 'ok ok ok ok ok bloq login'],
             'Directores' => ['/api/directores', 'ok bloq ok bloq bloq bloq login'],
             'Administradores' => ['/api/administradores', 'ok bloq bloq bloq bloq bloq login'],
-            'Maestros' => ['/api/maestros', 'ok bloq ok ok ok ok login'],
-            'Cursos' => ['/api/cursos', 'ok bloq ok ok ok ok login'],
+            'Maestros' => ['/api/maestros', 'ok bloq ok ok ok bloq login'],
+            'Cursos' => ['/api/cursos', 'ok bloq ok ok ok bloq login'],
             'Tutores' => ['/api/tutores', 'ok bloq ok ok ok bloq login'],
-            'Alumnos' => ['/api/alumnos', 'ok bloq ok ok ok ok login'],
-            'Inscripciones' => ['/api/inscripciones', 'ok bloq ok ok ok ok login'],
-            'Pagos' => ['/api/pagos', 'ok bloq bloq ok ok ok login'],
-            'Asistencia' => ['/api/asistencias', 'ok bloq ok ok ok ok login'],
-            'Reconocimientos' => ['/api/constancias', 'ok bloq ok ok ok ok login'],
+            'Alumnos' => ['/api/alumnos', 'ok bloq ok ok ok bloq login'],
+            'Inscripciones' => ['/api/inscripciones', 'ok bloq ok ok ok bloq login'],
+            'Pagos' => ['/api/pagos', 'ok bloq bloq ok ok bloq login'],
+            'Asistencia' => ['/api/asistencias', 'ok bloq ok ok ok bloq login'],
+            'Reconocimientos' => ['/api/constancias', 'ok bloq ok ok ok bloq login'],
             'Estadísticas (recaudación)' => ['/api/estadisticas/recaudacion-por-casa', 'ok ok ok ok ok bloq login'],
             'Estadísticas generales (solo admin)' => ['/api/estadisticas/generales', 'ok ok ok bloq bloq bloq login'],
             'URL: alumno de la Casa B' => ["/api/alumnos/{$e['alumno_b1']}", 'ok bloq ok bloq ok bloq login'],

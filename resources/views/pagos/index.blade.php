@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('titulo', auth()->user()->rol === 'ALUMNO' ? 'Mis pagos' : 'Pagos')
+@section('titulo', 'Pagos')
 
 @section('contenido')
     <div class="barra-acciones no-imprimir">
@@ -15,7 +15,7 @@
 
     <div class="solo-imprimir encabezado-impresion">
         <img src="{{ asset('images/logo-coneculta.png') }}" alt="CONECULTA">
-        <h1>{{ auth()->user()->rol === 'ALUMNO' ? 'Mis pagos' : 'Pagos' }}</h1>
+        <h1>Pagos</h1>
         <p>{{ $pagos->count() }} pago(s) — total ${{ number_format($pagos->sum('monto'), 2) }} MXN</p>
         <p>Generado el {{ now()->format('d/m/Y H:i') }}</p>
     </div>
@@ -24,9 +24,7 @@
         <table>
             <thead>
                 <tr>
-                    @unless (auth()->user()->rol === 'ALUMNO')
-                        <th>Alumno</th>
-                    @endunless
+                    <th>Alumno</th>
                     <th>Curso</th>
                     <th>Fecha</th>
                     <th>Método</th>
@@ -38,9 +36,7 @@
             <tbody>
                 @forelse ($pagos as $p)
                     <tr>
-                        @unless (auth()->user()->rol === 'ALUMNO')
-                            <td>{{ $p->inscripcion->alumno->usuario->nombre }} {{ $p->inscripcion->alumno->usuario->apellido }}</td>
-                        @endunless
+                        <td>{{ $p->inscripcion->alumno->usuario->nombre }} {{ $p->inscripcion->alumno->usuario->apellido }}</td>
                         <td><a href="{{ route('inscripciones.show', $p->inscripcion) }}">{{ $p->inscripcion->curso->nombre_curso }}</a></td>
                         <td>{{ $p->fecha_pago }}</td>
                         <td>{{ $p->metodo_pago }}</td>

@@ -18,6 +18,13 @@ class Usuario extends Authenticatable
     use HasApiTokens;
     use TieneMunicipio;
 
+    /**
+     * Roles que inician sesión. Maestros y alumnos son solo registros: se
+     * capturan en el sistema, pero no tienen usuario ni contraseña y nunca
+     * entran (ni al panel web ni a la API).
+     */
+    public const ROLES_CON_ACCESO = ['ADMINISTRADOR', 'DIRECTOR'];
+
     protected $table = 'usuario';
     protected $primaryKey = 'id_usuario';
     public $timestamps = false;
@@ -144,6 +151,14 @@ class Usuario extends Authenticatable
             'ALUMNO' => $this->alumno,
             default => null,
         };
+    }
+
+    /**
+     * Indica si el rol del usuario puede iniciar sesión.
+     */
+    public function puedeIniciarSesion(): bool
+    {
+        return in_array($this->rol, self::ROLES_CON_ACCESO, true);
     }
 
     /**

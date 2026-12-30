@@ -63,23 +63,8 @@
                 </div>
             </div>
 
-            @unless ($maestro->exists)
+            @if ($maestro->exists)
                 <div class="form-fila">
-                    <div class="form-grupo">
-                        <label for="usuario_login">Usuario de acceso</label>
-                        <input type="text" id="usuario_login" name="usuario_login" value="{{ old('usuario_login') }}" required>
-                    </div>
-                    <div class="form-grupo">
-                        <label for="contrasena">Contraseña</label>
-                        <input type="password" id="contrasena" name="contrasena" required>
-                    </div>
-                </div>
-            @else
-                <div class="form-fila">
-                    <div class="form-grupo">
-                        <label for="usuario_login">Usuario de acceso</label>
-                        <input type="text" id="usuario_login" name="usuario_login" value="{{ old('usuario_login', $maestro->usuario->usuario_login) }}" required>
-                    </div>
                     <div class="form-grupo">
                         <label for="estado">Estado</label>
                         <select id="estado" name="estado">
@@ -89,7 +74,7 @@
                         <x-motivo-baja :estado-actual="$maestro->usuario->estado" />
                     </div>
                 </div>
-            @endunless
+            @endif
 
             <h3>Datos profesionales</h3>
             <div class="form-fila">
@@ -186,26 +171,4 @@
             <a href="{{ route('maestros.index') }}" class="btn btn--secundario">Cancelar</a>
         </form>
     </div>
-
-    @if ($maestro->exists && auth()->user()->rol === 'DIRECTOR')
-        <div class="card">
-            <h2 class="card__titulo">Restablecer contraseña</h2>
-            <p class="texto-suave">Define una contraseña nueva para este usuario. No podrá ver la contraseña actual, solo reemplazarla.</p>
-            <form class="form" method="POST" action="{{ route('maestros.restablecer', $maestro) }}"
-                  onsubmit="return confirm('¿Restablecer la contraseña de {{ $maestro->usuario->nombre }}?');">
-                @csrf
-                <div class="form-fila">
-                    <div class="form-grupo">
-                        <label for="contrasena">Nueva contraseña</label>
-                        <input type="password" id="contrasena" name="contrasena" minlength="6" required>
-                    </div>
-                    <div class="form-grupo">
-                        <label for="contrasena_confirmation">Confirmar contraseña</label>
-                        <input type="password" id="contrasena_confirmation" name="contrasena_confirmation" minlength="6" required>
-                    </div>
-                </div>
-                <button type="submit" class="btn btn--secundario">Restablecer contraseña</button>
-            </form>
-        </div>
-    @endif
 @endsection

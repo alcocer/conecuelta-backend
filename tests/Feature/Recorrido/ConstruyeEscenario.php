@@ -29,7 +29,9 @@ use RuntimeException;
  * - Administrador general + 2 administradores creados por él: uno solo con
  *   "Casas de cultura" y "Estadísticas", otro con todo menos "Pagos".
  * - Casa A y Casa B, un director en cada una.
- * - 2 maestros por casa con documentos (PDF y JPG generados aquí).
+ * - 2 maestros por casa con documentos (PDF y JPG generados aquí). Son solo
+ *   registros: no tienen usuario ni contraseña (el segundo dato de cada
+ *   maestro en CASAS solo arma su correo).
  * - 2 cursos por casa con fecha de inicio y costo distintos.
  * - 3 tutores y 3 alumnos por casa.
  * - Inscripciones (pago completo, becado y descuento), pagos, asistencia y
@@ -176,12 +178,11 @@ trait ConstruyeEscenario
             $this->enviar('post', '/maestros', [
                 'nombre' => $nombre, 'apellido_paterno' => $c['token'], 'apellido_materno' => 'Prueba',
                 'curp' => self::curp($n++), 'correo_electronico' => "rec.{$login}@ejemplo.com",
-                'usuario_login' => $login, 'contrasena' => self::CONTRASENA,
                 'id_casa_cultura' => $idCasa, 'especialidad_artistica' => 'Artes', 'horas_asignadas' => 10, 'telefono' => '9610000003',
                 'ine_documento' => self::pdfDePrueba("ine-{$login}.pdf"),
                 'comprobante_domicilio' => UploadedFile::fake()->image("domicilio-{$login}.jpg", 40, 40),
             ]);
-            static::$e['maestro_'.$k.($i + 1)] = Usuario::where('usuario_login', $login)->value('id_usuario');
+            static::$e['maestro_'.$k.($i + 1)] = Usuario::where('correo_electronico', "rec.{$login}@ejemplo.com")->value('id_usuario');
         }
 
         // Cursos con fecha de inicio y costo distintos.
@@ -236,8 +237,8 @@ trait ConstruyeEscenario
             }
         }
 
-        // Asistencia: la toma el maestro del primer curso.
-        $this->comoWeb('maestro_'.$k.'1');
+        // Asistencia del primer curso: la captura el director (de la hoja que
+        // el maestro llena a mano).
         $this->enviar('post', '/asistencia', [
             'id_curso' => static::$e["curso_{$k}1"], 'fecha_clase' => $c['cursos'][0][1],
             'inscripciones' => [static::$e["insc_{$k}1"], static::$e["insc_{$k}2"]],

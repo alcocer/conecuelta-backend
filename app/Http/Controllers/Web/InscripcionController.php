@@ -43,8 +43,7 @@ class InscripcionController extends Controller
 
     /**
      * El comprobante de inscripción es más restringido que el resto de la
-     * pantalla: solo ADMINISTRADOR y el DIRECTOR de la casa donde se inscribió
-     * (ni el MAESTRO del curso ni el propio alumno pueden verlo).
+     * pantalla: solo ADMINISTRADOR y el DIRECTOR de la casa donde se inscribió.
      */
     private function puedeVerComprobante(Usuario $usuario, Inscripcion $inscripcion): bool
     {
@@ -167,8 +166,8 @@ class InscripcionController extends Controller
         $alumno = Alumno::with('usuario')->findOrFail($data['id_alumno']);
         $curso = Curso::findOrFail($data['id_curso']);
 
-        // Solo puede inscribir quien administra el curso (nunca un alumno).
-        if (! $this->acceso->puedeAccederCurso($request->user(), $curso) || $request->user()->rol === 'ALUMNO') {
+        // Solo puede inscribir quien administra el curso.
+        if (! $this->acceso->puedeAccederCurso($request->user(), $curso)) {
             abort(403, 'No puede inscribir alumnos en un curso que no administra.');
         }
 

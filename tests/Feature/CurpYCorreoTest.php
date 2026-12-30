@@ -86,9 +86,7 @@ class CurpYCorreoTest extends TestCase
         return array_merge([
             'nombre' => 'Nuevo',
             'apellido_paterno' => 'Maestro',
-            'usuario_login' => 'nuevo.maestro',
             'correo_electronico' => 'nuevo.maestro@prueba.test',
-            'contrasena' => 'Correcta-2026',
             'telefono' => '9610000000',
             'id_casa_cultura' => $this->casa->id_casa_cultura,
         ], $cambios);

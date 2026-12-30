@@ -74,12 +74,12 @@ class EliminacionDefinitivaTest extends TestCase
     {
         $this->darDeBaja($this->alumno->usuario);
         $url = route('personas.eliminar', ['alumno', $this->alumno->id_alumno]);
-        $datos = ['motivo_eliminacion' => 'Duplicado', 'confirmacion' => 'alumnouno-alumno'];
+        $datos = ['motivo_eliminacion' => 'Duplicado', 'confirmacion' => 'AlumnoUno Prueba'];
 
         // El general ve el botón en la ficha y la pantalla de confirmación.
         $this->actingAs($this->general)->get("/alumnos/{$this->alumno->id_alumno}")->assertOk()->assertSee('Eliminar definitivamente');
         $this->actingAs($this->general)->get(route('personas.eliminar.confirmar', ['alumno', $this->alumno->id_alumno]))
-            ->assertOk()->assertSee('Esta acción no se puede deshacer.')->assertSee('alumnouno-alumno');
+            ->assertOk()->assertSee('Esta acción no se puede deshacer.')->assertSee('escribe el nombre completo')->assertSee('AlumnoUno Prueba');
 
         // Nadie más: ni lo ve ni lo puede usar (web y API).
         foreach ([$this->adminConAreas, $this->director->usuario] as $otro) {
@@ -107,11 +107,11 @@ class EliminacionDefinitivaTest extends TestCase
             ->assertOk()->assertSee('Primero da de baja a esta persona');
 
         $this->actingAs($this->general)->from('/maestros')
-            ->delete(route('personas.eliminar', ['maestro', $this->maestro->id_maestro]), ['motivo_eliminacion' => 'X', 'confirmacion' => 'maestro'])
+            ->delete(route('personas.eliminar', ['maestro', $this->maestro->id_maestro]), ['motivo_eliminacion' => 'X', 'confirmacion' => 'Prueba Maestro'])
             ->assertSessionHas('error', EliminacionDefinitivaService::MENSAJE_ACTIVA);
 
         Sanctum::actingAs($this->general);
-        $this->deleteJson("/api/maestros/{$this->maestro->id_maestro}?definitivo=1", ['motivo_eliminacion' => 'X', 'confirmacion' => 'maestro'])
+        $this->deleteJson("/api/maestros/{$this->maestro->id_maestro}?definitivo=1", ['motivo_eliminacion' => 'X', 'confirmacion' => 'Prueba Maestro'])
             ->assertStatus(422)->assertJson(['message' => EliminacionDefinitivaService::MENSAJE_ACTIVA]);
 
         $this->assertDatabaseHas('maestro', ['id_maestro' => $this->maestro->id_maestro]);
@@ -122,7 +122,7 @@ class EliminacionDefinitivaTest extends TestCase
         $this->darDeBaja($this->alumno->usuario);
         $url = route('personas.eliminar', ['alumno', $this->alumno->id_alumno]);
 
-        $this->actingAs($this->general)->from('/alumnos')->delete($url, ['confirmacion' => 'alumnouno-alumno'])
+        $this->actingAs($this->general)->from('/alumnos')->delete($url, ['confirmacion' => 'AlumnoUno Prueba'])
             ->assertSessionHasErrors('motivo_eliminacion');
         $this->actingAs($this->general)->from('/alumnos')->delete($url, ['motivo_eliminacion' => 'Duplicado'])
             ->assertSessionHasErrors('confirmacion');
@@ -143,7 +143,7 @@ class EliminacionDefinitivaTest extends TestCase
         $this->darDeBaja($this->tutor);
         Sanctum::actingAs($this->general);
 
-        $this->deleteJson("/api/maestros/{$this->maestro->id_maestro}?definitivo=1", ['motivo_eliminacion' => 'X', 'confirmacion' => 'maestro'])
+        $this->deleteJson("/api/maestros/{$this->maestro->id_maestro}?definitivo=1", ['motivo_eliminacion' => 'X', 'confirmacion' => 'Prueba Maestro'])
             ->assertStatus(422)->assertJsonFragment(['message' => 'Este maestro tiene 1 curso(s) asignado(s). Reasigna sus cursos a otro maestro y vuelve a intentarlo.']);
 
         $this->deleteJson("/api/tutores/{$this->tutor->id_tutor}?definitivo=1", ['motivo_eliminacion' => 'X', 'confirmacion' => 'TutorUno Prueba'])
@@ -175,7 +175,7 @@ class EliminacionDefinitivaTest extends TestCase
             ->assertOk()->assertSee('Pagos: 1 por $1,500.00')->assertSee('Inscripciones: 1');
 
         $this->actingAs($this->general)
-            ->delete(route('personas.eliminar', ['alumno', $this->alumno->id_alumno]), ['motivo_eliminacion' => 'Registro duplicado', 'confirmacion' => ' ALUMNOUNO-ALUMNO '])
+            ->delete(route('personas.eliminar', ['alumno', $this->alumno->id_alumno]), ['motivo_eliminacion' => 'Registro duplicado', 'confirmacion' => ' ALUMNOUNO PRUEBA '])
             ->assertRedirect(route('alumnos.index'))->assertSessionHas('exito');
 
         $this->assertDatabaseMissing('alumno', ['id_alumno' => $this->alumno->id_alumno]);
@@ -241,7 +241,7 @@ class EliminacionDefinitivaTest extends TestCase
         $this->darDeBaja($this->maestro->usuario);
 
         Sanctum::actingAs($this->general);
-        $this->deleteJson("/api/maestros/{$this->maestro->id_maestro}?definitivo=1", ['motivo_eliminacion' => 'Prueba', 'confirmacion' => 'maestro'])
+        $this->deleteJson("/api/maestros/{$this->maestro->id_maestro}?definitivo=1", ['motivo_eliminacion' => 'Prueba', 'confirmacion' => 'Prueba Maestro'])
             ->assertOk();
 
         $this->assertDatabaseMissing('maestro', ['id_maestro' => $this->maestro->id_maestro]);

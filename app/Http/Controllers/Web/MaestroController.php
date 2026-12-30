@@ -20,7 +20,8 @@ use Illuminate\Support\Facades\Storage;
 
 /**
  * Panel web de maestros: datos, fotografía y documentos (INE, comprobantes,
- * etc.) en el disco privado. El DIRECTOR gestiona los de su casa.
+ * etc.) en el disco privado. El DIRECTOR gestiona los de su casa. Los
+ * maestros son solo registros: no tienen usuario ni contraseña.
  */
 class MaestroController extends Controller
 {
@@ -45,8 +46,8 @@ class MaestroController extends Controller
     ) {}
 
     /**
-     * Muestra los maestros: el DIRECTOR y el ALUMNO ven los de su casa y el MAESTRO
-     * solo su propio registro.
+     * Muestra los maestros: el DIRECTOR ve los de su casa y el ADMINISTRADOR
+     * todos.
      */
     public function index(Request $request)
     {
@@ -101,8 +102,6 @@ class MaestroController extends Controller
             ...$this->direccion->reglas(),
             'telefono' => $this->datosPersonales->reglaTelefonoObligatorio(),
             'correo_electronico' => $this->datosPersonales->reglasCorreoUsuario(),
-            'usuario_login' => 'required|string|max:50|unique:usuario,usuario_login',
-            'contrasena' => 'required|string|min:6',
             'id_casa_cultura' => 'required|exists:casa_cultura,id_casa_cultura',
             'numero_empleado' => 'nullable|string|max:50',
             'numero_contrato' => 'nullable|string|max:50',
@@ -133,8 +132,6 @@ class MaestroController extends Controller
                 ...$this->direccion->datosPersona($data),
                 'telefono' => $data['telefono'] ?? null,
                 'correo_electronico' => $data['correo_electronico'] ?? null,
-                'usuario_login' => $data['usuario_login'],
-                'contrasena' => $data['contrasena'],
                 'rol' => 'MAESTRO',
                 'estado' => 'ACTIVO',
             ]);
@@ -208,7 +205,6 @@ class MaestroController extends Controller
             ...$this->direccion->reglas(),
             'telefono' => $this->datosPersonales->reglaTelefonoObligatorio(),
             'correo_electronico' => $this->datosPersonales->reglasCorreoUsuario($maestro->usuario),
-            'usuario_login' => 'required|string|max:50|unique:usuario,usuario_login,'.$maestro->id_maestro.',id_usuario',
             'estado' => 'nullable|in:ACTIVO,INACTIVO',
             'id_casa_cultura' => 'sometimes|exists:casa_cultura,id_casa_cultura',
             'numero_empleado' => 'nullable|string|max:50',
@@ -242,7 +238,7 @@ class MaestroController extends Controller
         // Se actualizan en una transacción la tabla usuario y la tabla maestro.
         DB::transaction(function () use ($data, $rutas, $maestro, $request, $estadoAnterior) {
             $maestro->usuario->update(array_intersect_key($data, array_flip([
-                'nombre', 'apellido_paterno', 'apellido_materno', 'calle', 'numero', 'colonia', 'cve_mun', 'cp', 'referencia', 'telefono', 'correo_electronico', 'usuario_login', 'estado',
+                'nombre', 'apellido_paterno', 'apellido_materno', 'calle', 'numero', 'colonia', 'cve_mun', 'cp', 'referencia', 'telefono', 'correo_electronico', 'estado',
             ])));
 
             $maestro->update(array_merge(
@@ -258,27 +254,6 @@ class MaestroController extends Controller
         });
 
         return redirect()->route('maestros.index')->with('exito', 'Maestro actualizado.');
-    }
-
-    /**
-     * Asigna una nueva contraseña al maestro y lo anota en la bitácora.
-     */
-    public function restablecerContrasena(Request $request, Maestro $maestro)
-    {
-        // Un director solo puede restablecer la contraseña de maestros de su casa.
-        if (! $this->acceso->puedeAccederCasa($request->user(), $maestro->id_casa_cultura)) {
-            abort(403, 'No tiene permisos sobre este maestro.');
-        }
-
-        $data = $request->validate([
-            'contrasena' => 'required|string|min:6|confirmed',
-        ]);
-
-        $maestro->usuario->update(['contrasena' => $data['contrasena']]);
-
-        $this->modificaciones->registrar($request->user(), 'ACTUALIZAR', 'Maestro', "Restableció la contraseña del maestro {$maestro->usuario->nombre} {$maestro->usuario->apellido}.", $maestro->id_maestro);
-
-        return back()->with('exito', 'Contraseña de '.$maestro->usuario->nombre.' restablecida correctamente.');
     }
 
     /**
@@ -321,7 +296,7 @@ class MaestroController extends Controller
 
     /**
      * Sirve uno de los documentos del maestro (DocumentoMaestroService::camposDescargables()).
-     * Solo para ADMINISTRADOR, el DIRECTOR de su casa o el propio maestro.
+     * Solo para el DIRECTOR de su casa.
      */
     public function documento(Request $request, Maestro $maestro, string $campo)
     {
@@ -330,10 +305,7 @@ class MaestroController extends Controller
             abort(404);
         }
 
-        $usuario = $request->user();
-        $esElMismoMaestro = $usuario->rol === 'MAESTRO' && $usuario->id_usuario === $maestro->id_maestro;
-
-        if (! $esElMismoMaestro && ! $this->acceso->puedeAccederCasa($usuario, $maestro->id_casa_cultura)) {
+        if (! $this->acceso->puedeAccederCasa($request->user(), $maestro->id_casa_cultura)) {
             abort(403, 'No tiene permisos sobre este documento.');
         }
 

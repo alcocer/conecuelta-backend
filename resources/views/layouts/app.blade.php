@@ -16,7 +16,8 @@
         $permisos = app(\App\Services\PermisoAreaService::class);
         $puede = fn (string $area) => $permisos->tieneArea(auth()->user(), $area);
         $esGeneral = $permisos->esGeneral(auth()->user());
-        // Secciones del director que el administrador solo consulta: ruta => [área, texto].
+        // Secciones del director que el administrador solo consulta (en Asistencia
+        // también pasa lista): ruta => [área, texto].
         $consultaAdmin = [
             'cursos.index' => ['cursos', 'Cursos'],
             'maestros.index' => ['maestros', 'Maestros'],
@@ -88,29 +89,6 @@
                     @endunless
                     @unless (in_array('asistencia', $seccionesOcultas))
                         <a href="{{ route('asistencia.index') }}" class="{{ request()->routeIs('asistencia.*') ? 'activo' : '' }}">Asistencia</a>
-                    @endunless
-                @endif
-
-                @if ($rol === 'MAESTRO')
-                    <div class="grupo-titulo">Mis cursos</div>
-                    <a href="{{ route('cursos.index') }}" class="{{ request()->routeIs('cursos.*') ? 'activo' : '' }}">Mis cursos</a>
-                    @unless (in_array('asistencia', $seccionesOcultas))
-                        <a href="{{ route('asistencia.index') }}" class="{{ request()->routeIs('asistencia.*') ? 'activo' : '' }}">Tomar asistencia</a>
-                    @endunless
-                    <a href="{{ route('alumnos.index') }}" class="{{ request()->routeIs('alumnos.*') ? 'activo' : '' }}">Mis alumnos</a>
-                @endif
-
-                @if ($rol === 'ALUMNO')
-                    <div class="grupo-titulo">Mi actividad</div>
-                    <a href="{{ route('cursos.index') }}" class="{{ request()->routeIs('cursos.*') ? 'activo' : '' }}">Catálogo de cursos</a>
-                    @unless (in_array('inscripciones', $seccionesOcultas))
-                        <a href="{{ route('inscripciones.index') }}" class="{{ request()->routeIs('inscripciones.*') ? 'activo' : '' }}">Mis inscripciones</a>
-                    @endunless
-                    @unless (in_array('pagos', $seccionesOcultas))
-                        <a href="{{ route('pagos.index') }}" class="{{ request()->routeIs('pagos.*') ? 'activo' : '' }}">Mis pagos</a>
-                    @endunless
-                    @unless (in_array('constancias', $seccionesOcultas))
-                        <a href="{{ route('constancias.index') }}" class="{{ request()->routeIs('constancias.*') ? 'activo' : '' }}">Mis reconocimientos</a>
                     @endunless
                 @endif
 

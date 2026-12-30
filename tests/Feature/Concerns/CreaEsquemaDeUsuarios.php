@@ -43,8 +43,8 @@ trait CreaEsquemaDeUsuarios
             $table->string('referencia')->nullable();
             $table->string('telefono', 20)->nullable();
             $table->string('correo_electronico', 150)->nullable()->unique();
-            $table->string('usuario_login', 50)->unique();
-            $table->string('contrasena');
+            $table->string('usuario_login', 50)->nullable()->unique();
+            $table->string('contrasena')->nullable();
             $table->string('rol');
             $table->string('foto')->nullable();
             $table->string('estado')->default('ACTIVO');
@@ -251,9 +251,14 @@ trait CreaEsquemaDeUsuarios
         });
     }
 
+    /**
+     * Maestro de prueba: como en el sistema, sin usuario ni contraseña (no
+     * inicia sesión). $login solo sirve para armar su nombre y su correo.
+     */
     protected function crearMaestro(string $login, CasaCultura $casa): Maestro
     {
         $usuario = $this->crearUsuario($login, 'Correcta-2026', 'MAESTRO');
+        $usuario->forceFill(['usuario_login' => null, 'contrasena' => null])->save();
 
         return Maestro::create(['id_maestro' => $usuario->id_usuario, 'id_casa_cultura' => $casa->id_casa_cultura]);
     }
@@ -274,8 +279,7 @@ trait CreaEsquemaDeUsuarios
         $usuario->forceFill([
             'nombre' => $nombre,
             'apellido_paterno' => 'Prueba',
-            'usuario_login' => strtolower($nombre).'-alumno',
-            'contrasena' => 'Correcta-2026',
+            // Los alumnos no tienen usuario ni contraseña: no inician sesión.
             'rol' => 'ALUMNO',
         ])->save();
 

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('titulo', auth()->user()->rol === 'ALUMNO' ? 'Mis inscripciones' : 'Inscripciones')
+@section('titulo', 'Inscripciones')
 
 @section('contenido')
     <div class="barra-acciones">
@@ -25,9 +25,7 @@
         <table>
             <thead>
                 <tr>
-                    @unless (auth()->user()->rol === 'ALUMNO')
-                        <th>Alumno</th>
-                    @endunless
+                    <th>Alumno</th>
                     <th>Curso</th>
                     <th>Casa de cultura</th>
                     <th>Fecha</th>
@@ -41,9 +39,7 @@
             <tbody>
                 @forelse ($inscripciones as $i)
                     <tr>
-                        @unless (auth()->user()->rol === 'ALUMNO')
-                            <td>{{ $i->alumno->usuario->nombre }} {{ $i->alumno->usuario->apellido }}</td>
-                        @endunless
+                        <td>{{ $i->alumno->usuario->nombre }} {{ $i->alumno->usuario->apellido }}</td>
                         <td>{{ $i->curso->nombre_curso }}</td>
                         <td>{{ $i->curso->casaCultura->nombre ?? '—' }}</td>
                         <td>{{ $i->fecha_inscripcion }}</td>

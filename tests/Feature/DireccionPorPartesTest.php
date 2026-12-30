@@ -107,11 +107,11 @@ class DireccionPorPartesTest extends TestCase
 
         // Maestro.
         $this->actingAs($this->director)->post('/maestros', self::DIRECCION + [
-            'nombre' => 'Nuevo', 'apellido_paterno' => 'Maestro', 'usuario_login' => 'nuevo.maestro',
-            'correo_electronico' => 'nuevo.maestro@prueba.test', 'contrasena' => 'Correcta-2026', 'telefono' => '9610000000',
+            'nombre' => 'Nuevo', 'apellido_paterno' => 'Maestro',
+            'correo_electronico' => 'nuevo.maestro@prueba.test', 'telefono' => '9610000000',
             'id_casa_cultura' => $this->casa->id_casa_cultura,
         ])->assertSessionHasNoErrors();
-        $maestro = Usuario::where('usuario_login', 'nuevo.maestro')->first();
+        $maestro = Usuario::where('correo_electronico', 'nuevo.maestro@prueba.test')->first();
         $this->assertSame(self::DIRECCION, $this->direccionDe($maestro));
         $this->actingAs($this->director)->get("/maestros/{$maestro->id_usuario}")
             ->assertOk()->assertSee(self::ARMADA)->assertSee('Frente al parque');

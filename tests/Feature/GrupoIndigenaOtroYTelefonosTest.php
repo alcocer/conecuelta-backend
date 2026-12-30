@@ -144,7 +144,7 @@ class GrupoIndigenaOtroYTelefonosTest extends TestCase
         $admin = $comunes + ['nombre' => 'Admin', 'usuario_login' => 'nuevo.admin', 'correo_electronico' => 'nuevo.admin@prueba.test'];
         $director = $comunes + ['nombre' => 'Director', 'usuario_login' => 'nuevo.director', 'correo_electronico' => 'nuevo.director@prueba.test',
             'id_casa_cultura' => $this->crearCasa('Casa libre')->id_casa_cultura];
-        $maestro = ['nombre' => 'Maestro', 'apellido_paterno' => 'Nuevo', 'usuario_login' => 'nuevo.maestro', 'contrasena' => 'Correcta-2026',
+        $maestro = ['nombre' => 'Maestro', 'apellido_paterno' => 'Nuevo',
             'correo_electronico' => 'nuevo.maestro@prueba.test', 'id_casa_cultura' => $this->casa->id_casa_cultura];
 
         // El campo está marcado como obligatorio.
@@ -164,7 +164,7 @@ class GrupoIndigenaOtroYTelefonosTest extends TestCase
         Sanctum::actingAs($this->director);
         $this->postJson('/api/maestros', $maestro)->assertStatus(422)->assertJsonValidationErrors('telefono');
 
-        $this->assertSame(0, Usuario::whereIn('usuario_login', ['nuevo.admin', 'nuevo.director', 'nuevo.maestro'])->count());
+        $this->assertSame(0, Usuario::whereIn('correo_electronico', ['nuevo.admin@prueba.test', 'nuevo.director@prueba.test', 'nuevo.maestro@prueba.test'])->count());
 
         // Con teléfono sí.
         $this->postJson('/api/maestros', $maestro + ['telefono' => '9611234567'])->assertCreated();
@@ -176,7 +176,7 @@ class GrupoIndigenaOtroYTelefonosTest extends TestCase
         $maestro->usuario->forceFill(['telefono' => null])->save();
 
         $this->actingAs($this->director)->get("/maestros/{$maestro->id_maestro}")->assertOk();
-        $this->actingAs($this->director)->get('/maestros')->assertOk()->assertSee('maestro.viejo');
+        $this->actingAs($this->director)->get('/maestros')->assertOk()->assertSee('Prueba Maestro.viejo');
 
         // La API, aunque acepta cambios parciales, se lo pide.
         Sanctum::actingAs($this->director);
