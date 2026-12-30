@@ -102,7 +102,9 @@ class LoginController extends Controller
         RateLimiter::clear($claveUsuario);
 
         // Inicia la sesión y genera un id de sesión nuevo (evita la fijación de sesión).
-        Auth::login($usuario, $request->boolean('recordar'));
+        // Sin "recordar sesión" (la tabla usuario no tiene remember_token): la
+        // sesión vence tras SESSION_LIFETIME minutos sin actividad.
+        Auth::login($usuario);
         $request->session()->regenerate();
 
         return redirect()->intended(route('dashboard'));

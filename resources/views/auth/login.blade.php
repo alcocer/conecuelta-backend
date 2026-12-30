@@ -32,9 +32,6 @@
                     <label for="contrasena">Contraseña</label>
                     <input type="password" id="contrasena" name="contrasena" required>
                 </div>
-                <div class="form-grupo">
-                    <label><input type="checkbox" name="recordar" value="1" style="width:auto;display:inline-block;vertical-align:middle;margin-right:6px;"> Recordarme</label>
-                </div>
                 <button type="submit" class="btn">Ingresar</button>
             </form>
         </div>

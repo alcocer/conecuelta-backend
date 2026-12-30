@@ -89,4 +89,18 @@ class LoginWebLimiteIntentosTest extends TestCase
         $this->intentar('usuario.a', self::CONTRASENA)->assertSessionHasErrors('login');
         $this->assertStringStartsWith('Demasiados intentos', session('errors')->first('login'));
     }
+
+    /**
+     * Ya no hay casilla "Recordarme": la tabla usuario no tiene remember_token
+     * y, si llega "recordar" (formulario viejo), se ignora en vez de dar error 500.
+     */
+    public function test_sin_casilla_recordarme_y_si_llega_recordar_se_ignora(): void
+    {
+        $this->get('/login')->assertOk()->assertDontSee('Recordarme')->assertDontSee('name="recordar"', false);
+
+        $this->post('/login', ['login' => 'usuario.a', 'contrasena' => self::CONTRASENA, 'recordar' => '1'])
+            ->assertRedirect(route('dashboard'));
+        $this->assertAuthenticated();
+        $this->assertEmpty(collect($this->app['cookie']->getQueuedCookies())->filter(fn ($c) => str_starts_with($c->getName(), 'remember_web_')));
+    }
 }
