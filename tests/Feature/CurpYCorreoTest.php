@@ -101,7 +101,7 @@ class CurpYCorreoTest extends TestCase
             'apellido_paterno' => 'Alumna',
             'curp' => self::CURP_VALIDO,
             'id_tutor' => $this->tutor->id_tutor,
-            'tiene_enfermedad' => '0',
+            'fecha_nacimiento' => '2012-05-10', 'tiene_enfermedad' => '0',
             'tiene_alergia' => '0',
         ], $cambios);
     }

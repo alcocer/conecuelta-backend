@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 /**
  * Inscripción de un alumno a un curso (tabla inscripcion): folio, estado,
@@ -24,8 +25,24 @@ class Inscripcion extends Model
         'monto_pagado',
         'costo_acordado',
         'estado',
+        'fecha_retiro',
         'situacion_pago',
     ];
+
+    /**
+     * Edad cumplida del alumno en la fecha de inscripción (no la de hoy), o
+     * null si no tiene fecha de nacimiento.
+     */
+    public static function edadAl(mixed $fechaNacimiento, mixed $fechaInscripcion): ?int
+    {
+        if ($fechaNacimiento === null || $fechaNacimiento === '') {
+            return null;
+        }
+
+        $edad = Carbon::parse($fechaNacimiento)->startOfDay()->diff(Carbon::parse($fechaInscripcion)->startOfDay());
+
+        return $edad->invert ? null : $edad->y;
+    }
 
     /**
      * Alumno inscrito.

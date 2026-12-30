@@ -73,25 +73,22 @@ class CursoController extends Controller
      */
     public function store(Request $request)
     {
+        // Sin estado, el curso nuevo queda ACTIVO: necesita fechas, días y horario.
+        Curso::completarCalendario($request);
+
         // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
             'nombre_curso' => 'required|string|max:150',
             'disciplina_artistica' => 'nullable|string|max:100',
             'id_casa_cultura' => 'required|exists:casa_cultura,id_casa_cultura',
             'id_maestro' => 'required|exists:maestro,id_maestro',
-            'fecha_inicio' => 'nullable|date',
-            'fecha_fin' => 'nullable|date|after_or_equal:fecha_inicio',
-            'dias' => 'nullable|array',
-            'dias.*' => 'distinct|in:'.implode(',', array_keys(Curso::DIAS)),
-            'hora_inicio' => 'nullable',
-            'hora_fin' => 'nullable',
             'periodo' => 'required|in:ENERO-JULIO,JULIO-AGOSTO,AGOSTO-DICIEMBRE',
             'cupo_maximo' => 'nullable|integer|min:1',
             'costo_inscripcion' => 'nullable|numeric|min:0',
-            'estado' => 'nullable|in:ACTIVO,FINALIZADO,CANCELADO',
+            ...Curso::reglasCalendario(),
             // Carta compromiso (archivo opcional); la guarda CartaCompromisoCursoService.
             ...$this->cartas->reglas(),
-        ]);
+        ], Curso::MENSAJES_CALENDARIO);
         $data = Arr::except($data, CartaCompromisoCursoService::CAMPO);
 
         // Un director solo puede crear cursos en su casa.
@@ -137,25 +134,25 @@ class CursoController extends Controller
             return response()->json(['message' => 'No tiene permisos sobre este curso.'], 403);
         }
 
+        // Los días solo cambian si se envían. Las fechas, los días y las horas
+        // que no se envían se completan con los guardados, para revisar el
+        // curso como quedará (un curso ACTIVO necesita todos).
+        $enviaDias = $request->exists('dias');
+        Curso::completarCalendario($request, $curso, parcial: true);
+
         // Valida los datos recibidos; si algo falla, Laravel responde con los errores.
         $data = $request->validate([
             'nombre_curso' => 'sometimes|required|string|max:150',
             'disciplina_artistica' => 'nullable|string|max:100',
             'id_casa_cultura' => 'sometimes|required|exists:casa_cultura,id_casa_cultura',
             'id_maestro' => 'sometimes|required|exists:maestro,id_maestro',
-            'fecha_inicio' => 'nullable|date',
-            'fecha_fin' => 'nullable|date|after_or_equal:fecha_inicio',
-            'dias' => 'nullable|array',
-            'dias.*' => 'distinct|in:'.implode(',', array_keys(Curso::DIAS)),
-            'hora_inicio' => 'nullable',
-            'hora_fin' => 'nullable',
             'periodo' => 'sometimes|required|in:ENERO-JULIO,JULIO-AGOSTO,AGOSTO-DICIEMBRE',
             'cupo_maximo' => 'nullable|integer|min:1',
             'costo_inscripcion' => 'nullable|numeric|min:0',
-            'estado' => 'nullable|in:ACTIVO,FINALIZADO,CANCELADO',
+            ...Curso::reglasCalendario(),
             // Carta compromiso (archivo opcional); la guarda CartaCompromisoCursoService.
             ...$this->cartas->reglas(),
-        ]);
+        ], Curso::MENSAJES_CALENDARIO);
         $data = Arr::except($data, CartaCompromisoCursoService::CAMPO);
 
         // Si se cambia de casa, la nueva también tiene que ser del usuario.
@@ -176,8 +173,6 @@ class CursoController extends Controller
             return response()->json(['message' => 'El maestro seleccionado está dado de baja.'], 422);
         }
 
-        // Los días solo cambian si se envían; si no, se revisan los que ya tiene.
-        $enviaDias = array_key_exists('dias', $data);
         $dias = $enviaDias ? ($data['dias'] ?? []) : $curso->dias;
         unset($data['dias']);
 

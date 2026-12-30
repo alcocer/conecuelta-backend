@@ -166,7 +166,7 @@ class AislamientoEntreCasasTest extends TestCase
 
         $this->post('/alumnos', [
             'nombre' => 'Nueva', 'apellido_paterno' => 'Alumna', 'curp' => 'NANN000101MCSXXXN4', 'id_tutor' => $this->tutorA->id_tutor,
-            'tiene_enfermedad' => '0', 'tiene_alergia' => '0', 
+            'fecha_nacimiento' => '2012-05-10', 'tiene_enfermedad' => '0', 'tiene_alergia' => '0', 
         ])->assertRedirect('/alumnos');
         $this->assertSame($this->alumnoA->id_casa_cultura, Alumno::where('curp', 'NANN000101MCSXXXN4')->value('id_casa_cultura'));
     }
@@ -272,7 +272,7 @@ class AislamientoEntreCasasTest extends TestCase
         $this->postJson('/api/alumnos', [
             'nombre' => 'Nueva', 'apellido_paterno' => 'Alumna', 'curp' => 'NANN000101MCSXXXN4',
             'id_tutor' => $this->tutorA->id_tutor, 'id_casa_cultura' => $this->cursoB->id_casa_cultura,
-            'tiene_enfermedad' => false, 'tiene_alergia' => false,
+            'fecha_nacimiento' => '2012-05-10', 'tiene_enfermedad' => false, 'tiene_alergia' => false,
         ])->assertCreated()->assertJsonPath('id_casa_cultura', $this->alumnoA->id_casa_cultura);
     }
 }

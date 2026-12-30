@@ -217,7 +217,9 @@ Route::middleware(['auth', 'activo'])->group(function () {
 
     // -------------------------------------------------------------
     // Inscripciones. Al inscribir, el DIRECTOR puede registrar también el
-    // pago ("Registrar pago"), si la sección Pagos está visible.
+    // pago ("Registrar pago"), si la sección Pagos está visible. Si el alumno
+    // se había retirado del curso, el DIRECTOR reactiva su inscripción
+    // (POST .../reactivar) en lugar de crear otra.
     // -------------------------------------------------------------
     Route::middleware(['oculto:inscripciones', 'area:inscripciones'])->group(function () {
         Route::middleware('role:ADMINISTRADOR,DIRECTOR,MAESTRO,ALUMNO')->group(function () {
@@ -229,6 +231,7 @@ Route::middleware(['auth', 'activo'])->group(function () {
         Route::middleware('role:DIRECTOR')->group(function () {
             Route::get('/inscripciones-nueva', [InscripcionController::class, 'create'])->name('inscripciones.create');
             Route::post('/inscripciones', [InscripcionController::class, 'store'])->name('inscripciones.store');
+            Route::post('/inscripciones/{inscripcion}/reactivar', [InscripcionController::class, 'reactivar'])->name('inscripciones.reactivar');
             Route::put('/inscripciones/{inscripcion}', [InscripcionController::class, 'update'])->name('inscripciones.update');
             Route::delete('/inscripciones/{inscripcion}', [InscripcionController::class, 'destroy'])->name('inscripciones.destroy');
         });

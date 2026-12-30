@@ -73,7 +73,7 @@ class D01MaestroTest extends RecorridoTestCase
 
         $this->assertBloqueado($this->put("/cursos/{$e['curso_a1']}", ['nombre_curso' => 'Cambiado', 'id_casa_cultura' => $e['casa_a'], 'id_maestro' => $e['maestro_a1'], 'periodo' => 'ENERO-JULIO', 'costo_inscripcion' => 1]), 'editar su curso');
         $this->assertBloqueado($this->post('/inscripciones', ['id_alumno' => $e['alumno_a3'], 'id_curso' => $e['curso_a1'], 'situacion_pago' => 'PAGO_COMPLETO']), 'inscribir');
-        $this->assertBloqueado($this->post('/pagos', ['id_inscripcion' => $e['insc_a1'], 'fecha_pago' => '2027-01-20', 'monto' => 500, 'metodo_pago' => 'EFECTIVO']), 'registrar pago');
+        $this->assertBloqueado($this->post('/pagos', ['id_inscripcion' => $e['insc_a1'], 'fecha_pago' => '2026-12-20', 'monto' => 500, 'metodo_pago' => 'EFECTIVO']), 'registrar pago');
         $this->assertBloqueado($this->get('/tutores'), 'ver tutores');
         $this->assertBloqueado($this->get('/estadisticas'), 'ver estadísticas');
     }

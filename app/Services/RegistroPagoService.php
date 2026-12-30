@@ -22,6 +22,8 @@ class RegistroPagoService
 
     public const MENSAJE_SIN_PERMISO = 'No tiene permiso para registrar pagos.';
 
+    public const MENSAJE_FECHA_FUTURA = 'La fecha de pago no puede ser futura.';
+
     public function __construct(
         private CobroInscripcionService $cobro,
         private RegistroModificacionService $modificaciones,
@@ -32,12 +34,14 @@ class RegistroPagoService
      * Reglas de validación de los campos del pago. $prefijo es "pago." cuando
      * los campos vienen dentro de la inscripción. $conMonto: el módulo de
      * Pagos recibe el monto; en la API de inscripciones se toma del costo
-     * acordado. $conRecibo: la API acepta un número de recibo propio.
+     * acordado. $conRecibo: la API acepta un número de recibo propio. La
+     * fecha de pago no puede ser posterior a hoy (hora de México, la zona
+     * de config/app.php); sus mensajes están en mensajes().
      */
     public function reglas(string $prefijo = '', bool $conMonto = true, bool $conRecibo = false): array
     {
         $reglas = [
-            $prefijo.'fecha_pago' => 'required|date',
+            $prefijo.'fecha_pago' => 'required|date|before_or_equal:today',
             $prefijo.'metodo_pago' => 'required|in:'.implode(',', self::METODOS),
         ];
 
@@ -50,6 +54,12 @@ class RegistroPagoService
         }
 
         return $reglas;
+    }
+
+    /** Mensajes de las reglas del pago, con el mismo $prefijo de reglas(). */
+    public function mensajes(string $prefijo = ''): array
+    {
+        return [$prefijo.'fecha_pago.before_or_equal' => self::MENSAJE_FECHA_FUTURA];
     }
 
     /**

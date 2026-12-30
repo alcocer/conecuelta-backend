@@ -408,6 +408,7 @@ CREATE TABLE inscripcion (
     monto_pagado             DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     costo_acordado           DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT 'lo que se paga en una sola exhibición: el costo del curso, o menos con beca o descuento',
     estado                   ENUM('ACTIVA','RETIRADA','COMPLETADA') NOT NULL DEFAULT 'ACTIVA',
+    fecha_retiro             DATE NULL COMMENT 'cuándo pasó a RETIRADA; vacía si nunca se retiró o se reactivó',
     situacion_pago           ENUM('PAGO_COMPLETO','BECADO','DESCUENTO') NOT NULL DEFAULT 'PAGO_COMPLETO',
     CONSTRAINT fk_inscripcion_alumno FOREIGN KEY (id_alumno)
         REFERENCES alumno(id_alumno) ON DELETE RESTRICT ON UPDATE CASCADE,

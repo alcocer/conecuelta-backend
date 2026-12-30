@@ -56,12 +56,14 @@
                 </div>
             </div>
 
-            @unless ($alumno->exists)
-                <div class="form-fila">
-                    <div class="form-grupo">
-                        <label for="fecha_nacimiento">Fecha de nacimiento</label>
-                        <input type="date" id="fecha_nacimiento" name="fecha_nacimiento" value="{{ old('fecha_nacimiento') }}">
-                    </div>
+            {{-- Obligatoria al dar de alta y al editar: no futura ni de hace más de 100 años. --}}
+            <div class="form-fila">
+                <div class="form-grupo">
+                    <label for="fecha_nacimiento">Fecha de nacimiento</label>
+                    <input type="date" id="fecha_nacimiento" name="fecha_nacimiento" value="{{ old('fecha_nacimiento', optional($alumno->usuario?->fecha_nacimiento)->format('Y-m-d')) }}" required>
+                    @error('fecha_nacimiento')<div class="ayuda" style="color:#b91c1c;">{{ $message }}</div>@enderror
+                </div>
+                @unless ($alumno->exists)
                     <div class="form-grupo">
                         <label for="genero">Género</label>
                         <select id="genero" name="genero">
@@ -72,8 +74,8 @@
                             <option value="PREFIERO NO DECIRLO" @selected(old('genero') === 'PREFIERO NO DECIRLO')>Prefiero no decirlo</option>
                         </select>
                     </div>
-                </div>
-            @endunless
+                @endunless
+            </div>
 
             @include('partials.direccion', ['origen' => $alumno->usuario])
 

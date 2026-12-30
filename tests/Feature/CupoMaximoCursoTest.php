@@ -50,7 +50,8 @@ class CupoMaximoCursoTest extends TestCase
         $this->maestro = $this->crearMaestro('maestroa', $this->casa);
         $this->tutor = $this->crearTutor('Tutor', $this->casa);
         $this->curso = $this->crearCurso('Pintura', $this->casa, $this->maestro);
-        $this->curso->update(['cupo_maximo' => 20]);
+        $this->curso->update(['cupo_maximo' => 20, 'fecha_inicio' => '2027-01-11', 'fecha_fin' => '2027-06-30', 'hora_inicio' => '16:00', 'hora_fin' => '18:00']);
+        $this->curso->guardarDias(['LUNES']);
     }
 
     private function nuevoAlumno(): Alumno
@@ -167,6 +168,7 @@ class CupoMaximoCursoTest extends TestCase
         $datos = [
             'nombre_curso' => 'Pintura', 'id_casa_cultura' => $this->casa->id_casa_cultura, 'id_maestro' => $this->maestro->id_maestro,
             'periodo' => 'ENERO-JULIO', 'costo_inscripcion' => 500, 'estado' => 'ACTIVO',
+            'fecha_inicio' => '2027-01-11', 'fecha_fin' => '2027-06-30', 'dias' => ['LUNES'], 'hora_inicio' => '16:00', 'hora_fin' => '18:00',
         ];
         $this->actingAs($this->director)->from("/cursos/{$this->curso->id_curso}/editar")
             ->put("/cursos/{$this->curso->id_curso}", $datos + ['cupo_maximo' => 10])

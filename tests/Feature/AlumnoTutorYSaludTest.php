@@ -55,7 +55,7 @@ class AlumnoTutorYSaludTest extends TestCase
         return array_merge([
             'nombre' => 'Sofia', 'apellido_paterno' => 'Ramirez', 'curp' => self::CURP,
             'id_tutor' => $this->tutor->id_tutor, 'parentesco_tutor' => 'MADRE',
-            'tiene_enfermedad' => '0', 'tiene_alergia' => '0',
+            'fecha_nacimiento' => '2012-05-10', 'tiene_enfermedad' => '0', 'tiene_alergia' => '0',
         ], $cambios);
     }
 
@@ -91,7 +91,7 @@ class AlumnoTutorYSaludTest extends TestCase
         Sanctum::actingAs($this->director);
         $this->postJson('/api/alumnos', $this->datosAlumno([
             'curp' => 'GOMC800101HCSRRR09', 'parentesco_tutor' => 'PADRE', 'nombre_padre_madre_tutor' => 'Otra Persona',
-            'tiene_enfermedad' => false, 'tiene_alergia' => false,
+            'fecha_nacimiento' => '2012-05-10', 'tiene_enfermedad' => false, 'tiene_alergia' => false,
         ]))->assertCreated()
             ->assertJsonMissingPath('nombre_padre_madre_tutor')
             ->assertJsonPath('tutor.nombre_completo', 'María López Pérez')
@@ -188,7 +188,7 @@ class AlumnoTutorYSaludTest extends TestCase
         Sanctum::actingAs($this->director);
         $this->putJson("/api/alumnos/{$alumno->id_alumno}", ['curp' => self::CURP, 'escolaridad' => 'Primaria'])
             ->assertStatus(422)->assertJsonValidationErrors('tiene_alergia')->assertJsonMissingValidationErrors('tiene_enfermedad');
-        $this->putJson("/api/alumnos/{$alumno->id_alumno}", ['curp' => self::CURP, 'tiene_alergia' => true, 'alergias' => 'Nueces'])->assertOk();
+        $this->putJson("/api/alumnos/{$alumno->id_alumno}", ['curp' => self::CURP, 'fecha_nacimiento' => '2012-05-10', 'tiene_alergia' => true, 'alergias' => 'Nueces'])->assertOk();
         $this->assertSame('Nueces', $alumno->fresh()->alergias);
     }
 

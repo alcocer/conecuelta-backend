@@ -103,19 +103,20 @@ class G01PdfYEstadisticasTest extends RecorridoTestCase
     public function test_procedimientos_de_recaudacion_por_fechas_y_mensual(): void
     {
         $this->comoApi('general');
-        $rango = collect($this->getJson('/api/estadisticas/recaudacion-por-rango-fechas?fecha_inicio=2027-01-01&fecha_fin=2027-12-31')->assertOk()->json())->keyBy('id_casa_cultura');
+        $rango = collect($this->getJson('/api/estadisticas/recaudacion-por-rango-fechas?fecha_inicio=2026-12-01&fecha_fin=2026-12-31')->assertOk()->json())->keyBy('id_casa_cultura');
         foreach (['a', 'b'] as $k) {
             $this->assertEquals(self::RECAUDACION[$k], (float) $rango[static::$e["casa_{$k}"]]['total_recaudado'], "sp_recaudacion_por_rango_fechas casa {$k}");
         }
         // Un rango sin pagos no suma nada.
-        $vacio = collect($this->getJson('/api/estadisticas/recaudacion-por-rango-fechas?fecha_inicio=2026-01-01&fecha_fin=2026-12-31')->assertOk()->json());
+        $vacio = collect($this->getJson('/api/estadisticas/recaudacion-por-rango-fechas?fecha_inicio=2026-01-01&fecha_fin=2026-11-30')->assertOk()->json());
         $this->assertEquals(0, $vacio->sum(fn ($f) => (float) $f['total_recaudado']));
 
-        $mensual = collect($this->getJson('/api/estadisticas/recaudacion-mensual?anio=2027')->assertOk()->json());
-        $this->assertEquals(1300, $mensual->sum(fn ($f) => (float) $f['total_recaudado']), 'sp_recaudacion_mensual 2027');
+        // Los pagos del escenario son de diciembre de 2026 (una fecha de pago no puede ser futura).
+        $mensual = collect($this->getJson('/api/estadisticas/recaudacion-mensual?anio=2026')->assertOk()->json());
+        $this->assertEquals(1300, $mensual->sum(fn ($f) => (float) $f['total_recaudado']), 'sp_recaudacion_mensual 2026');
 
         $this->comoApi('director_b');
-        $soloB = collect($this->getJson('/api/estadisticas/recaudacion-mensual?anio=2027')->assertOk()->json());
+        $soloB = collect($this->getJson('/api/estadisticas/recaudacion-mensual?anio=2026')->assertOk()->json());
         $this->assertEquals(self::RECAUDACION['b'], $soloB->sum(fn ($f) => (float) $f['total_recaudado']));
     }
 

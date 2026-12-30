@@ -51,6 +51,7 @@ class CartaCompromisoCursoTest extends TestCase
         return array_merge([
             'nombre_curso' => 'Pintura', 'id_casa_cultura' => $this->casa->id_casa_cultura,
             'id_maestro' => $this->maestro->id_maestro, 'periodo' => 'ENERO-JULIO', 'estado' => 'ACTIVO',
+            'fecha_inicio' => '2027-01-11', 'fecha_fin' => '2027-06-30', 'dias' => ['LUNES'], 'hora_inicio' => '16:00', 'hora_fin' => '18:00',
         ], $cambios);
     }
 

@@ -189,7 +189,7 @@ trait ConstruyeEscenario
             $this->enviar('post', '/cursos', [
                 'nombre_curso' => $nombre, 'disciplina_artistica' => 'Artes '.$c['token'],
                 'id_casa_cultura' => $idCasa, 'id_maestro' => static::$e['maestro_'.$k.($maestro + 1)],
-                'fecha_inicio' => $inicio, 'fecha_fin' => '2027-06-30', 'dias' => ['LUNES'],
+                'fecha_inicio' => $inicio, 'fecha_fin' => '2027-06-30', 'dias' => [$i === 0 ? 'LUNES' : 'MIERCOLES'], 'hora_inicio' => '16:00', 'hora_fin' => '18:00',
                 'periodo' => 'ENERO-JULIO', 'cupo_maximo' => 20, 'costo_inscripcion' => $costo, 'estado' => 'ACTIVO',
             ]);
             static::$e['curso_'.$k.($i + 1)] = Curso::where('nombre_curso', $nombre)->value('id_curso');
@@ -229,7 +229,7 @@ trait ConstruyeEscenario
 
             if ($pago !== null) {
                 $this->enviar('post', '/pagos', [
-                    'id_inscripcion' => $inscripcion->id_inscripcion, 'fecha_pago' => '2027-01-20',
+                    'id_inscripcion' => $inscripcion->id_inscripcion, 'fecha_pago' => '2026-12-20',
                     'monto' => $pago, 'metodo_pago' => 'EFECTIVO',
                 ]);
                 static::$e['pago_'.$k.($i + 1)] = Pago::where('id_inscripcion', $inscripcion->id_inscripcion)->value('id_pago');

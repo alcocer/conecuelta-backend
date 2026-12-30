@@ -29,6 +29,7 @@
                 <div class="form-grupo">
                     <label for="fecha_pago">Fecha de pago</label>
                     <input type="date" id="fecha_pago" name="fecha_pago" value="{{ old('fecha_pago', now()->toDateString()) }}" required>
+                    @error('fecha_pago') <div class="error">{{ $message }}</div> @enderror
                 </div>
                 <div class="form-grupo">
                     <label for="monto">Monto (MXN)</label>

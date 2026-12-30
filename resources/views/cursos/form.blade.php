@@ -41,10 +41,12 @@
                 <div class="form-grupo">
                     <label for="fecha_inicio">Fecha de inicio</label>
                     <input type="date" id="fecha_inicio" name="fecha_inicio" value="{{ old('fecha_inicio', optional($curso->fecha_inicio)->format('Y-m-d')) }}">
+                    @error('fecha_inicio') <div class="error">{{ $message }}</div> @enderror
                 </div>
                 <div class="form-grupo">
                     <label for="fecha_fin">Fecha de fin</label>
                     <input type="date" id="fecha_fin" name="fecha_fin" value="{{ old('fecha_fin', optional($curso->fecha_fin)->format('Y-m-d')) }}">
+                    @error('fecha_fin') <div class="error">{{ $message }}</div> @enderror
                 </div>
                 <div class="form-grupo">
                     <label for="periodo">Período</label>
@@ -68,16 +70,21 @@
                         </label>
                     @endforeach
                 </div>
+                @error('dias') <div class="error">{{ $message }}</div> @enderror
+                @error('dias.*') <div class="error">{{ $message }}</div> @enderror
             </div>
 
+            {{-- Horas en formato de 24 horas (HH:MM); un curso activo necesita fechas, días y horario. --}}
             <div class="form-fila">
                 <div class="form-grupo">
                     <label for="hora_inicio">Hora inicio</label>
-                    <input type="time" id="hora_inicio" name="hora_inicio" value="{{ old('hora_inicio', $curso->hora_inicio) }}">
+                    <input type="time" id="hora_inicio" name="hora_inicio" value="{{ old('hora_inicio', \App\Models\Curso::horaCorta($curso->hora_inicio)) }}">
+                    @error('hora_inicio') <div class="error">{{ $message }}</div> @enderror
                 </div>
                 <div class="form-grupo">
                     <label for="hora_fin">Hora fin</label>
-                    <input type="time" id="hora_fin" name="hora_fin" value="{{ old('hora_fin', $curso->hora_fin) }}">
+                    <input type="time" id="hora_fin" name="hora_fin" value="{{ old('hora_fin', \App\Models\Curso::horaCorta($curso->hora_fin)) }}">
+                    @error('hora_fin') <div class="error">{{ $message }}</div> @enderror
                 </div>
             </div>
 
@@ -97,6 +104,7 @@
                             <option value="{{ $e }}" @selected(old('estado', $curso->estado ?? 'ACTIVO') === $e)>{{ $e }}</option>
                         @endforeach
                     </select>
+                    @error('estado') <div class="error">{{ $message }}</div> @enderror
                 </div>
             </div>
 

@@ -120,7 +120,7 @@ class DireccionPorPartesTest extends TestCase
         $tutor = $this->crearTutor('TutorDeA', $this->casa);
         $this->actingAs($this->director)->post('/alumnos', self::DIRECCION + [
             'nombre' => 'Nueva', 'apellido_paterno' => 'Alumna', 'curp' => 'GOMC800101HCSRRR09', 'id_tutor' => $tutor->id_tutor,
-            'tiene_enfermedad' => '0', 'tiene_alergia' => '0', 
+            'fecha_nacimiento' => '2012-05-10', 'tiene_enfermedad' => '0', 'tiene_alergia' => '0', 
         ])->assertSessionHasNoErrors();
         $alumno = Usuario::where('rol', 'ALUMNO')->first();
         $this->assertSame(self::DIRECCION, $this->direccionDe($alumno));

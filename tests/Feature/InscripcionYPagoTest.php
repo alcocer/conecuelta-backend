@@ -66,7 +66,7 @@ class InscripcionYPagoTest extends TestCase
     {
         return [
             'id_inscripcion' => $inscripcion->id_inscripcion,
-            'fecha_pago' => '2027-01-02',
+            'fecha_pago' => '2026-12-02',
             'monto' => $monto,
             'metodo_pago' => 'EFECTIVO',
         ];

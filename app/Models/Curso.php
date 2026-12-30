@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 /**
  * Curso o taller que imparte un maestro en una casa de cultura (tabla curso).
@@ -40,6 +42,81 @@ class Curso extends Model
         'SABADO' => 'Sábado',
         'DOMINGO' => 'Domingo',
     ];
+
+    /**
+     * Mensajes de las reglas de calendario: un curso ACTIVO necesita fechas,
+     * días y horario (así siempre se pueden revisar los choques de horario),
+     * y la hora de fin va después de la de inicio, en formato de 24 horas.
+     */
+    public const MENSAJES_CALENDARIO = [
+        'fecha_inicio.required_if' => 'Un curso activo necesita su fecha de inicio.',
+        'fecha_fin.required_if' => 'Un curso activo necesita su fecha de fin.',
+        'dias.required_if' => 'Elige al menos un día de clase.',
+        'hora_inicio.required_if' => 'Un curso activo necesita su hora de inicio.',
+        'hora_fin.required_if' => 'Un curso activo necesita su hora de fin.',
+        'hora_inicio.date_format' => 'Escribe la hora de inicio en formato de 24 horas (HH:MM).',
+        'hora_fin.date_format' => 'Escribe la hora de fin en formato de 24 horas (HH:MM).',
+        'hora_fin.after' => 'La hora de fin debe ser posterior a la hora de inicio.',
+    ];
+
+    /**
+     * Reglas de estado, fechas, días y horario, iguales en web y API, en alta
+     * y en edición. Los cursos FINALIZADOS o CANCELADOS pueden quedar sin
+     * esos datos. Antes de validar, completarCalendario() pone el estado (y,
+     * en una edición parcial, los datos guardados que no se enviaron).
+     */
+    public static function reglasCalendario(): array
+    {
+        $siActivo = 'required_if:estado,ACTIVO';
+
+        return [
+            'estado' => 'required|in:ACTIVO,FINALIZADO,CANCELADO',
+            'fecha_inicio' => ['nullable', $siActivo, 'date'],
+            'fecha_fin' => ['nullable', $siActivo, 'date', 'after_or_equal:fecha_inicio'],
+            'dias' => ['nullable', $siActivo, 'array'],
+            'dias.*' => 'distinct|in:'.implode(',', array_keys(self::DIAS)),
+            'hora_inicio' => ['nullable', $siActivo, 'date_format:H:i'],
+            'hora_fin' => ['nullable', $siActivo, 'date_format:H:i', 'after:hora_inicio'],
+        ];
+    }
+
+    /**
+     * Prepara la petición para reglasCalendario(): sin estado, un curso nuevo
+     * queda ACTIVO y uno guardado conserva el suyo. Con $parcial (edición en
+     * la API, que solo manda lo que cambia) se completan con lo guardado las
+     * fechas, los días y las horas que no se enviaron, para revisar el curso
+     * como quedará.
+     */
+    public static function completarCalendario(Request $request, ?self $actual = null, bool $parcial = false): void
+    {
+        if (! $request->filled('estado')) {
+            $request->merge(['estado' => $actual?->estado ?? 'ACTIVO']);
+        }
+
+        if (! $parcial || $actual === null) {
+            return;
+        }
+
+        $guardados = [
+            'fecha_inicio' => $actual->fecha_inicio ? Carbon::parse($actual->fecha_inicio)->toDateString() : null,
+            'fecha_fin' => $actual->fecha_fin ? Carbon::parse($actual->fecha_fin)->toDateString() : null,
+            'dias' => $actual->dias,
+            'hora_inicio' => self::horaCorta($actual->hora_inicio),
+            'hora_fin' => self::horaCorta($actual->hora_fin),
+        ];
+
+        foreach ($guardados as $campo => $valor) {
+            if (! $request->exists($campo)) {
+                $request->merge([$campo => $valor]);
+            }
+        }
+    }
+
+    /** Hora guardada (16:00:00) como HH:MM, la forma en que se recibe y se muestra. */
+    public static function horaCorta(mixed $hora): ?string
+    {
+        return ($hora === null || $hora === '') ? null : substr((string) $hora, 0, 5);
+    }
 
     /**
      * La ruta interna de la carta compromiso no se devuelve en la API; solo

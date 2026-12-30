@@ -33,7 +33,7 @@ class E02InscripcionConPagoTest extends RecorridoTestCase
         // Andrés (becado en Pintura) se inscribe a Danza ($300): un monto distinto no guarda nada.
         $datos = [
             'id_alumno' => $e['alumno_a2'], 'id_curso' => $e['curso_a2'], 'situacion_pago' => 'PAGO_COMPLETO',
-            'registrar_pago' => '1', 'pago' => ['fecha_pago' => '2027-02-01', 'monto' => '250', 'metodo_pago' => 'EFECTIVO'],
+            'registrar_pago' => '1', 'pago' => ['fecha_pago' => '2026-12-01', 'monto' => '250', 'metodo_pago' => 'EFECTIVO'],
         ];
         $this->from('/inscripciones-nueva')->post('/inscripciones', $datos)->assertSessionHasErrors('pago.monto');
         $this->assertSame(0, $this->inscripciones('alumno_a2', 'curso_a2'));
@@ -64,7 +64,7 @@ class E02InscripcionConPagoTest extends RecorridoTestCase
         $this->comoApi('director_b');
         $this->postJson('/api/inscripciones', [
             'id_alumno' => $e['alumno_b2'], 'id_curso' => $e['curso_b2'],
-            'pago' => ['fecha_pago' => '2027-03-01', 'metodo_pago' => 'TRANSFERENCIA'],
+            'pago' => ['fecha_pago' => '2026-12-03', 'metodo_pago' => 'TRANSFERENCIA'],
         ])->assertCreated()->assertJsonCount(1, 'pagos')->assertJsonPath('pagos.0.metodo_pago', 'TRANSFERENCIA');
         $this->assertEquals($recaudadoAntes + 250, $this->recaudado('casa_b'));
 
@@ -74,7 +74,7 @@ class E02InscripcionConPagoTest extends RecorridoTestCase
         $antes = DB::table('pago')->count();
         $this->assertBloqueado($this->post('/inscripciones', [
             'id_alumno' => $e['alumno_a2'], 'id_curso' => $e['curso_a2'], 'situacion_pago' => 'PAGO_COMPLETO',
-            'registrar_pago' => '1', 'pago' => ['fecha_pago' => '2027-02-01', 'monto' => '300', 'metodo_pago' => 'EFECTIVO'],
+            'registrar_pago' => '1', 'pago' => ['fecha_pago' => '2026-12-01', 'monto' => '300', 'metodo_pago' => 'EFECTIVO'],
         ]), 'inscribir con pago');
         $this->assertSame($antes, DB::table('pago')->count());
         $this->assertSame(0, $this->inscripciones('alumno_a2', 'curso_a2'));

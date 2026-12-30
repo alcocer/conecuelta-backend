@@ -147,7 +147,7 @@ class InscripcionConPagoTest extends TestCase
 
         $r = $this->postJson('/api/inscripciones', $this->datosInscripcion([
             'situacion_pago' => 'DESCUENTO', 'costo_acordado' => 350,
-            'pago' => ['fecha_pago' => '2027-01-02', 'metodo_pago' => 'EFECTIVO', 'numero_recibo' => 'REC-PROPIO-1'],
+            'pago' => ['fecha_pago' => '2026-12-02', 'metodo_pago' => 'EFECTIVO', 'numero_recibo' => 'REC-PROPIO-1'],
         ]))->assertCreated();
 
         // El monto es el costo acordado, no hace falta enviarlo.
@@ -189,25 +189,25 @@ class InscripcionConPagoTest extends TestCase
 
         // El formulario regresa con lo capturado y el apartado abierto.
         $this->actingAs($this->director)->from('/inscripciones-nueva')
-            ->post('/inscripciones', $this->datosConPago(['monto' => '400', 'metodo_pago' => 'DEPOSITO', 'fecha_pago' => '2027-03-04']))
+            ->post('/inscripciones', $this->datosConPago(['monto' => '400', 'metodo_pago' => 'DEPOSITO', 'fecha_pago' => '2026-12-04']))
             ->assertSessionHasErrors(['pago.monto' => 'El pago debe ser exactamente el costo acordado de la inscripción ($500.00), en una sola exhibición.']);
         $this->actingAs($this->director)->get('/inscripciones-nueva')
             ->assertSee('name="registrar_pago" value="1"', false)
             ->assertSee('<div id="apartado_pago" >', false)
-            ->assertSee('name="pago[fecha_pago]" value="2027-03-04"', false)
+            ->assertSee('name="pago[fecha_pago]" value="2026-12-04"', false)
             ->assertSee('<option value="DEPOSITO" selected', false);
 
         // API.
         Sanctum::actingAs($this->director);
         $this->postJson('/api/inscripciones', $this->datosInscripcion(['pago' => ['metodo_pago' => 'EFECTIVO']]))
             ->assertStatus(422)->assertJsonValidationErrors('pago.fecha_pago');
-        $this->postJson('/api/inscripciones', $this->datosInscripcion(['pago' => ['fecha_pago' => '2027-01-02']]))
+        $this->postJson('/api/inscripciones', $this->datosInscripcion(['pago' => ['fecha_pago' => '2026-12-02']]))
             ->assertStatus(422)->assertJsonValidationErrors('pago.metodo_pago');
-        $this->postJson('/api/inscripciones', $this->datosInscripcion(['pago' => ['fecha_pago' => '2027-01-02', 'metodo_pago' => 'EFECTIVO', 'monto' => 500]]))
+        $this->postJson('/api/inscripciones', $this->datosInscripcion(['pago' => ['fecha_pago' => '2026-12-02', 'metodo_pago' => 'EFECTIVO', 'monto' => 500]]))
             ->assertStatus(422)->assertJsonValidationErrors('pago.monto');
         // Número de recibo repetido: también se rechaza la inscripción.
         $this->crearPago($this->crearInscripcion($this->crearAlumno('Previo', $this->casa, $this->crearTutor('T3', $this->casa), 'LOPM900215MCSPRR01'), $this->curso, 'F-PREVIO'), 500, 'REC-USADO');
-        $this->postJson('/api/inscripciones', $this->datosInscripcion(['pago' => ['fecha_pago' => '2027-01-02', 'metodo_pago' => 'EFECTIVO', 'numero_recibo' => 'REC-USADO']]))
+        $this->postJson('/api/inscripciones', $this->datosInscripcion(['pago' => ['fecha_pago' => '2026-12-02', 'metodo_pago' => 'EFECTIVO', 'numero_recibo' => 'REC-USADO']]))
             ->assertStatus(422)->assertJsonValidationErrors('pago.numero_recibo');
         $this->assertSame(0, Inscripcion::where('id_alumno', $this->alumno->id_alumno)->count());
         $this->assertSame(1, Pago::count());
@@ -234,7 +234,7 @@ class InscripcionConPagoTest extends TestCase
         $this->nadaGuardado();
 
         Sanctum::actingAs($this->director);
-        $this->postJson('/api/inscripciones', $this->datosInscripcion(['situacion_pago' => 'BECADO', 'costo_acordado' => 0, 'pago' => ['fecha_pago' => '2027-01-02', 'metodo_pago' => 'EFECTIVO']]))
+        $this->postJson('/api/inscripciones', $this->datosInscripcion(['situacion_pago' => 'BECADO', 'costo_acordado' => 0, 'pago' => ['fecha_pago' => '2026-12-02', 'metodo_pago' => 'EFECTIVO']]))
             ->assertStatus(422)->assertJsonPath('errors.pago.0', RegistroPagoService::MENSAJE_BECA_COMPLETA);
         $this->nadaGuardado();
     }
@@ -249,7 +249,7 @@ class InscripcionConPagoTest extends TestCase
         $this->actingAs($admin)->get('/inscripciones-nueva')->assertForbidden();
         $this->actingAs($admin)->post('/inscripciones', $this->datosConPago())->assertForbidden();
         Sanctum::actingAs($admin);
-        $this->postJson('/api/inscripciones', $this->datosInscripcion(['pago' => ['fecha_pago' => '2027-01-02', 'metodo_pago' => 'EFECTIVO']]))->assertForbidden();
+        $this->postJson('/api/inscripciones', $this->datosInscripcion(['pago' => ['fecha_pago' => '2026-12-02', 'metodo_pago' => 'EFECTIVO']]))->assertForbidden();
         $this->assertFalse(app(RegistroPagoService::class)->puedeRegistrar($admin));
         $this->nadaGuardado();
     }
@@ -262,7 +262,7 @@ class InscripcionConPagoTest extends TestCase
             ->assertDontSee('id="boton_pago"', false)->assertDontSee('name="pago[fecha_pago]"', false);
         $this->actingAs($this->director)->post('/inscripciones', $this->datosConPago())->assertForbidden();
         Sanctum::actingAs($this->director);
-        $this->postJson('/api/inscripciones', $this->datosInscripcion(['pago' => ['fecha_pago' => '2027-01-02', 'metodo_pago' => 'EFECTIVO']]))
+        $this->postJson('/api/inscripciones', $this->datosInscripcion(['pago' => ['fecha_pago' => '2026-12-02', 'metodo_pago' => 'EFECTIVO']]))
             ->assertForbidden()->assertJsonPath('message', RegistroPagoService::MENSAJE_SIN_PERMISO);
         $this->nadaGuardado();
     }
@@ -274,7 +274,7 @@ class InscripcionConPagoTest extends TestCase
         $inscripcion = $this->crearInscripcion($this->alumno, $this->curso, 'F-1');
 
         $this->actingAs($this->director)->get('/pagos-nuevo')->assertOk()->assertSee('F-1');
-        $datos = ['id_inscripcion' => $inscripcion->id_inscripcion, 'fecha_pago' => '2027-01-02', 'monto' => 499, 'metodo_pago' => 'EFECTIVO'];
+        $datos = ['id_inscripcion' => $inscripcion->id_inscripcion, 'fecha_pago' => '2026-12-02', 'monto' => 499, 'metodo_pago' => 'EFECTIVO'];
         $this->actingAs($this->director)->post('/pagos', $datos)->assertSessionHasErrors('monto');
         $this->actingAs($this->director)->post('/pagos', ['metodo_pago' => 'EFECTIVO'] + $datos)->assertSessionHasErrors('monto');
         $this->actingAs($this->director)->post('/pagos', ['monto' => 500, 'metodo_pago' => ''] + $datos)->assertSessionHasErrors('metodo_pago');
@@ -292,11 +292,11 @@ class InscripcionConPagoTest extends TestCase
         // API: con número de recibo propio.
         $otra = $this->crearInscripcion($this->crearAlumno('Otro', $this->casa, $this->crearTutor('Tutor2', $this->casa), 'LOPM900215MCSPRR01'), $this->curso, 'F-2');
         Sanctum::actingAs($this->director);
-        $this->postJson('/api/pagos', ['id_inscripcion' => $otra->id_inscripcion, 'fecha_pago' => '2027-01-02', 'monto' => 400, 'metodo_pago' => 'EFECTIVO'])
+        $this->postJson('/api/pagos', ['id_inscripcion' => $otra->id_inscripcion, 'fecha_pago' => '2026-12-02', 'monto' => 400, 'metodo_pago' => 'EFECTIVO'])
             ->assertStatus(422)->assertJsonValidationErrors('monto');
-        $this->postJson('/api/pagos', ['id_inscripcion' => $otra->id_inscripcion, 'fecha_pago' => '2027-01-02', 'monto' => 500, 'metodo_pago' => 'DEPOSITO', 'numero_recibo' => 'REC-API-1'])
+        $this->postJson('/api/pagos', ['id_inscripcion' => $otra->id_inscripcion, 'fecha_pago' => '2026-12-02', 'monto' => 500, 'metodo_pago' => 'DEPOSITO', 'numero_recibo' => 'REC-API-1'])
             ->assertCreated()->assertJsonPath('numero_recibo', 'REC-API-1')->assertJsonPath('id_usuario_recibio', $this->director->id_usuario);
-        $this->postJson('/api/pagos', ['id_inscripcion' => $otra->id_inscripcion, 'fecha_pago' => '2027-01-02', 'monto' => 500, 'metodo_pago' => 'DEPOSITO'])
+        $this->postJson('/api/pagos', ['id_inscripcion' => $otra->id_inscripcion, 'fecha_pago' => '2026-12-02', 'monto' => 500, 'metodo_pago' => 'DEPOSITO'])
             ->assertStatus(422)->assertJsonPath('errors.id_inscripcion.0', CobroInscripcionService::MENSAJE_PAGADA);
         $this->assertEquals(500, $otra->fresh()->monto_pagado);
     }

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\SincronizaNombreConUsuario;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
 /**
@@ -32,6 +33,26 @@ class Director extends Model
         'numero_empleado',
         'area',
     ];
+
+    public const MENSAJES_CARGO = [
+        'fecha_fin_cargo.after_or_equal' => 'La fecha de fin de cargo no puede ser anterior a la de inicio.',
+    ];
+
+    /**
+     * Regla de fecha_fin_cargo al editar (web y API): igual o posterior al
+     * inicio del cargo. El inicio no se edita, así que se compara con el
+     * guardado (se pone en la petición para la regla after_or_equal).
+     */
+    public static function reglaFinDeCargo(Request $request, self $director): array
+    {
+        if ($director->fecha_inicio_cargo === null) {
+            return ['nullable', 'date'];
+        }
+
+        $request->merge(['fecha_inicio_cargo' => Carbon::parse($director->fecha_inicio_cargo)->toDateString()]);
+
+        return ['nullable', 'date', 'after_or_equal:fecha_inicio_cargo'];
+    }
 
     /**
      * Usuario al que pertenece este perfil (mismo id).

@@ -96,7 +96,9 @@ Route::middleware(['auth:sanctum', 'activo'])->group(function () {
     // ---------------------------------------------------------------
     // Inscripciones: listar/ver filtrado por rol; solo DIRECTOR inscribe,
     // modifica o elimina. Al inscribir puede enviar también el "pago" (si la
-    // sección Pagos está visible).
+    // sección Pagos está visible). Si el alumno se había retirado del curso,
+    // POST /inscripciones responde 409 con el id_inscripcion retirado, y el
+    // DIRECTOR la reactiva con POST /inscripciones/{id}/reactivar.
     // ---------------------------------------------------------------
     Route::middleware(['oculto:inscripciones', 'area:inscripciones'])->group(function () {
         Route::middleware('role:ADMINISTRADOR,DIRECTOR,MAESTRO,ALUMNO')->group(function () {
@@ -107,6 +109,7 @@ Route::middleware(['auth:sanctum', 'activo'])->group(function () {
             ->get('/inscripciones/{inscripcion}/comprobante', [InscripcionController::class, 'comprobante']);
         Route::middleware('role:DIRECTOR')->group(function () {
             Route::post('/inscripciones', [InscripcionController::class, 'store']);
+            Route::post('/inscripciones/{inscripcion}/reactivar', [InscripcionController::class, 'reactivar']);
             Route::match(['put', 'patch'], '/inscripciones/{inscripcion}', [InscripcionController::class, 'update']);
             Route::delete('/inscripciones/{inscripcion}', [InscripcionController::class, 'destroy']);
         });

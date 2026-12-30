@@ -171,11 +171,11 @@ class DirectorController extends Controller
             'usuario_login' => 'required|string|max:50|unique:usuario,usuario_login,'.$director->id_director.',id_usuario',
             'estado' => 'nullable|in:ACTIVO,INACTIVO',
             'id_casa_cultura' => 'sometimes|exists:casa_cultura,id_casa_cultura',
-            'fecha_fin_cargo' => 'nullable|date',
+            'fecha_fin_cargo' => Director::reglaFinDeCargo($request, $director),
             'numero_nombramiento' => 'nullable|string|max:50',
             ...$this->datosLaborales->reglas('director', 'id_director', $director),
             ...$this->bajas->reglasMotivo($estadoAnterior, $request->input('estado')),
-        ], $this->datosPersonales->mensajes() + $this->datosLaborales->mensajes() + $this->bajas->mensajes());
+        ], $this->datosPersonales->mensajes() + $this->datosLaborales->mensajes() + $this->bajas->mensajes() + Director::MENSAJES_CARGO);
 
         // El CURP de administradores y directores se guarda en usuario.documento_identidad.
         $data = $this->datosPersonales->curpComoDocumento($data);

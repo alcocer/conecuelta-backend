@@ -148,7 +148,7 @@ class CursoController extends Controller
             abort(403, 'No tiene permisos sobre este curso.');
         }
 
-        $data = $this->validarDatos($request);
+        $data = $this->validarDatos($request, $curso);
 
         if (! $this->acceso->puedeAccederCasa($request->user(), $data['id_casa_cultura'])) {
             abort(403, 'No puede mover el curso a una casa de cultura que no dirige.');
@@ -208,28 +208,26 @@ class CursoController extends Controller
     }
 
     /**
-     * Reglas de validación comunes a alta y edición (el nombre del curso solo admite letras).
+     * Reglas de validación comunes a alta y edición (el nombre del curso solo
+     * admite letras). Un curso ACTIVO necesita fechas, días y horario, y la
+     * hora de fin va después de la de inicio (ver Curso::reglasCalendario).
      */
-    private function validarDatos(Request $request): array
+    private function validarDatos(Request $request, ?Curso $curso = null): array
     {
+        Curso::completarCalendario($request, $curso);
+
         // La carta compromiso se valida aquí y la guarda CartaCompromisoCursoService.
         return Arr::except($request->validate([
             'nombre_curso' => ['required', 'string', 'max:150', self::REGEX_SOLO_LETRAS],
             'disciplina_artistica' => 'nullable|string|max:100',
             'id_casa_cultura' => 'required|exists:casa_cultura,id_casa_cultura',
             'id_maestro' => 'required|exists:maestro,id_maestro',
-            'fecha_inicio' => 'nullable|date',
-            'fecha_fin' => 'nullable|date|after_or_equal:fecha_inicio',
-            'dias' => 'nullable|array',
-            'dias.*' => 'distinct|in:'.implode(',', array_keys(Curso::DIAS)),
-            'hora_inicio' => 'nullable',
-            'hora_fin' => 'nullable',
             'periodo' => 'required|in:ENERO-JULIO,JULIO-AGOSTO,AGOSTO-DICIEMBRE',
             'cupo_maximo' => 'nullable|integer|min:1',
             'costo_inscripcion' => 'nullable|numeric|min:0',
-            'estado' => 'nullable|in:ACTIVO,FINALIZADO,CANCELADO',
+            ...Curso::reglasCalendario(),
             ...$this->cartas->reglas(),
-        ], self::MENSAJES_SOLO_LETRAS), CartaCompromisoCursoService::CAMPO);
+        ], self::MENSAJES_SOLO_LETRAS + Curso::MENSAJES_CALENDARIO), CartaCompromisoCursoService::CAMPO);
     }
 
     /**

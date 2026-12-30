@@ -71,7 +71,7 @@ class PagoController extends Controller
         $data = $request->validate([
             'id_inscripcion' => 'required|exists:inscripcion,id_inscripcion',
             ...$this->pagos->reglas(conRecibo: true),
-        ]);
+        ], $this->pagos->mensajes());
 
         $inscripcion = Inscripcion::with('curso')->findOrFail($data['id_inscripcion']);
 
@@ -100,10 +100,10 @@ class PagoController extends Controller
         }
 
         $data = $request->validate([
-            'fecha_pago' => 'nullable|date',
+            'fecha_pago' => 'nullable|date|before_or_equal:today',
             'monto' => 'nullable|numeric|min:0.01',
             'metodo_pago' => 'nullable|in:EFECTIVO,TRANSFERENCIA,DEPOSITO',
-        ]);
+        ], $this->pagos->mensajes());
 
         if (isset($data['monto'])) {
             $this->cobro->validarMonto($pago->inscripcion, $data['monto']);

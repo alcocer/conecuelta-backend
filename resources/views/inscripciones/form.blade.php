@@ -3,6 +3,18 @@
 @section('titulo', 'Nueva inscripción')
 
 @section('contenido')
+    {{-- El alumno ya se había retirado de ese curso: en lugar de inscribirlo otra vez se reactiva su inscripción. --}}
+    @if (session('inscripcion_retirada'))
+        <div class="alerta alerta--error" role="alert">
+            <p>{{ session('inscripcion_retirada')['mensaje'] }}</p>
+            @error('estado') <p><strong>{{ $message }}</strong></p> @enderror
+            <form method="POST" action="{{ route('inscripciones.reactivar', session('inscripcion_retirada')['id']) }}" style="margin-top:0.5rem;">
+                @csrf
+                <button type="submit" class="btn">Reactivar inscripción</button>
+            </form>
+        </div>
+    @endif
+
     <div class="card">
         <form class="form" method="POST" action="{{ route('inscripciones.store') }}">
             @csrf
@@ -72,6 +84,7 @@
                         <div class="form-grupo">
                             <label for="pago_fecha_pago">Fecha de pago</label>
                             <input type="date" id="pago_fecha_pago" name="pago[fecha_pago]" value="{{ old('pago.fecha_pago', now()->toDateString()) }}" required>
+                            @error('pago.fecha_pago') <div class="error">{{ $message }}</div> @enderror
                         </div>
                         <div class="form-grupo">
                             <label for="pago_monto">Monto (MXN)</label>

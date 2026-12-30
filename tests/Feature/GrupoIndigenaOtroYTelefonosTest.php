@@ -46,7 +46,7 @@ class GrupoIndigenaOtroYTelefonosTest extends TestCase
     {
         return array_merge([
             'nombre' => 'Sofia', 'apellido_paterno' => 'Ramirez', 'curp' => 'RACS120310MCSMRF01',
-            'id_tutor' => $this->tutor->id_tutor, 'tiene_enfermedad' => '0', 'tiene_alergia' => '0',
+            'id_tutor' => $this->tutor->id_tutor, 'fecha_nacimiento' => '2012-05-10', 'tiene_enfermedad' => '0', 'tiene_alergia' => '0',
         ], $cambios);
     }
 

@@ -11,6 +11,8 @@ use App\Services\AccesoService;
 use App\Services\CobroInscripcionService;
 use App\Services\CupoCursoService;
 use App\Services\HorarioAlumnoService;
+use App\Services\ReactivacionInscripcionService;
+use App\Services\RegistroModificacionService;
 use App\Services\RegistroPagoService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\QueryException;
@@ -33,6 +35,8 @@ class InscripcionController extends Controller
         private CupoCursoService $cupo,
         private RegistroPagoService $pagos,
         private HorarioAlumnoService $horario,
+        private ReactivacionInscripcionService $reactivacion,
+        private RegistroModificacionService $modificaciones,
     ) {}
 
     /**
@@ -124,7 +128,7 @@ class InscripcionController extends Controller
             ] : []),
         ], [
             'pago.monto.prohibited' => 'No envíe el monto: el pago es por el costo acordado de la inscripción.',
-        ]);
+        ] + $this->pagos->mensajes('pago.'));
         $datosPago = $conPago ? $data['pago'] : null;
         unset($data['pago']);
 
@@ -139,6 +143,18 @@ class InscripcionController extends Controller
         // El alumno tiene que ser de la misma casa que el curso (y de la casa del director).
         if (! $this->acceso->puedeInscribir($request->user(), $alumno, $curso)) {
             return response()->json(['message' => 'No puede inscribir a un alumno de otra casa de cultura.'], 403);
+        }
+
+        // Si ya se había retirado de este curso responde 409 con la inscripción
+        // retirada, que se reactiva con POST /api/inscripciones/{id}/reactivar.
+        // Activa o completada, sigue el 409 de siempre.
+        if ($existente = $this->reactivacion->existenteDe($alumno->id_alumno, $curso->id_curso)) {
+            return $existente->estado === 'RETIRADA'
+                ? response()->json([
+                    'message' => ReactivacionInscripcionService::mensajeRetirada($existente),
+                    'id_inscripcion' => $existente->id_inscripcion,
+                ], 409)
+                : response()->json(['message' => ReactivacionInscripcionService::MENSAJE_YA_INSCRITO], 409);
         }
 
         // Valores por defecto si no se enviaron.
@@ -156,10 +172,8 @@ class InscripcionController extends Controller
             $this->pagos->exigirCosto($data['costo_acordado']);
         }
 
-        // Se guarda la edad que tenía el alumno al momento de inscribirse.
-        if ($alumno->usuario && $alumno->usuario->fecha_nacimiento) {
-            $data['edad_al_inscribirse'] = $alumno->usuario->fecha_nacimiento->age;
-        }
+        // Se guarda la edad que tenía el alumno en la fecha de inscripción.
+        $data['edad_al_inscribirse'] = Inscripcion::edadAl($alumno->usuario?->fecha_nacimiento, $data['fecha_inscripcion']);
 
         // El folio definitivo usa el id de la inscripción, así que primero se guarda
         // con un folio temporal y luego se reemplaza. El error 1062 (duplicado)
@@ -189,7 +203,7 @@ class InscripcionController extends Controller
         } catch (QueryException $e) {
             if ($e->errorInfo[1] == 1062) {
                 return response()->json([
-                    'message' => 'Este alumno ya está inscrito en este curso.',
+                    'message' => ReactivacionInscripcionService::MENSAJE_YA_INSCRITO,
                 ], 409);
             }
             throw $e;
@@ -201,6 +215,23 @@ class InscripcionController extends Controller
         }
 
         return response()->json($inscripcion->load(['alumno.usuario', 'curso']), 201);
+    }
+
+    /**
+     * Vuelve a poner ACTIVA una inscripción RETIRADA, con las reglas de una
+     * inscripción nueva (curso activo, cupo y choque de horario; si no, 422 en
+     * "estado"). Conserva su pago, si lo tenía, y lo anota en la bitácora.
+     */
+    public function reactivar(Request $request, Inscripcion $inscripcion)
+    {
+        if (! $this->acceso->puedeAccederInscripcion($request->user(), $inscripcion)) {
+            return response()->json(['message' => 'No tiene permisos sobre esta inscripción.'], 403);
+        }
+
+        $inscripcion = $this->reactivacion->reactivar($inscripcion)->load(['alumno.usuario', 'curso', 'pagos']);
+        $this->modificaciones->registrar($request->user(), 'ACTUALIZAR', 'Inscripcion', "Reactivó la inscripción del alumno {$inscripcion->alumno->usuario->nombre} {$inscripcion->alumno->usuario->apellido} en el curso {$inscripcion->curso->nombre_curso} (folio {$inscripcion->numero_folio}).");
+
+        return $inscripcion;
     }
 
     /**
@@ -221,11 +252,17 @@ class InscripcionController extends Controller
 
         $data = $this->cobro->datosAlEditar($inscripcion, $data);
 
+        // Al retirarla se guarda la fecha de retiro, y al reactivarla se vacía.
+        $data = ReactivacionInscripcionService::conFechaDeRetiro($inscripcion, $data);
+
         // Reactivar una inscripción (pasarla a ACTIVA) ocupa un lugar: se
         // revisa el cupo con la fila del curso bloqueada, y que no choque con
-        // el horario de las otras inscripciones activas del alumno.
+        // el horario de las otras inscripciones activas del alumno. Una
+        // RETIRADA, además, solo vuelve si el curso sigue activo.
         DB::transaction(function () use ($inscripcion, $data) {
-            if (($data['estado'] ?? null) === 'ACTIVA' && $inscripcion->estado !== 'ACTIVA') {
+            if (($data['estado'] ?? null) === 'ACTIVA' && $inscripcion->estado === 'RETIRADA') {
+                $this->reactivacion->exigirReglas($inscripcion);
+            } elseif (($data['estado'] ?? null) === 'ACTIVA' && $inscripcion->estado !== 'ACTIVA') {
                 $this->cupo->exigirLugar((int) $inscripcion->id_curso, 'estado');
                 $this->horario->exigirSinChoque($inscripcion->curso, (int) $inscripcion->id_alumno, 'estado', $inscripcion->id_inscripcion);
             }

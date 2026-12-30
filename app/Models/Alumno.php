@@ -116,6 +116,27 @@ class Alumno extends Model
     // (ver $hidden y CAMPOS_SALUD).
     // ------------------------------------------------------------------
 
+    /** Todas las fallas de la fecha de nacimiento llevan el mismo mensaje. */
+    public const MENSAJES_NACIMIENTO = [
+        'fecha_nacimiento.required' => 'Escribe una fecha de nacimiento válida.',
+        'fecha_nacimiento.date' => 'Escribe una fecha de nacimiento válida.',
+        'fecha_nacimiento.before_or_equal' => 'Escribe una fecha de nacimiento válida.',
+        'fecha_nacimiento.after_or_equal' => 'Escribe una fecha de nacimiento válida.',
+    ];
+
+    /**
+     * Fecha de nacimiento obligatoria, al dar de alta y al editar: no futura
+     * ni de hace más de 100 años. En la edición parcial de la API ($parcial)
+     * puede no enviarse si el alumno ya la tiene; a los alumnos viejos sin
+     * fecha se les pide al editarlos.
+     */
+    public static function reglaFechaNacimiento(?self $actual = null, bool $parcial = false): array
+    {
+        $reglas = ['required', 'date', 'before_or_equal:today', 'after_or_equal:'.today()->subYears(100)->toDateString()];
+
+        return ($parcial && $actual?->usuario?->fecha_nacimiento !== null) ? ['sometimes', ...$reglas] : $reglas;
+    }
+
     /** Campos de salud, ocultos por defecto en la API. */
     public const CAMPOS_SALUD = ['tiene_enfermedad', 'enfermedades', 'tiene_alergia', 'alergias'];
 

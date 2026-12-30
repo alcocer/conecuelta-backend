@@ -110,7 +110,7 @@ class AlumnoController extends Controller
             'apellido_materno' => ['nullable', 'string', 'max:100', self::REGEX_SOLO_LETRAS],
             // Único en todo el sistema (también contra alumnos de otras casas).
             'curp' => $this->datosPersonales->reglasCurp(true, null, [$this->acceso->reglaCurpUnico('alumno', 'id_alumno', $idCasa)]),
-            'fecha_nacimiento' => 'nullable|date',
+            'fecha_nacimiento' => Alumno::reglaFechaNacimiento(),
             'genero' => 'nullable|in:MASCULINO,FEMENINO,OTRO,PREFIERO NO DECIRLO',
             ...$this->direccion->reglas(),
             'telefono' => 'nullable|digits:10',
@@ -128,7 +128,7 @@ class AlumnoController extends Controller
             'id_tutor' => ['required', 'integer', $this->acceso->reglaTutorDeLaCasa($idCasa)],
             'tipo_tutor' => 'nullable|in:FAMILIAR,CONOCIDO',
             'foto' => 'nullable|image|max:5120',
-        ], self::MENSAJES_SOLO_LETRAS + Alumno::MENSAJES_GRUPO_OTRO + Alumno::MENSAJES_SALUD);
+        ], self::MENSAJES_SOLO_LETRAS + Alumno::MENSAJES_GRUPO_OTRO + Alumno::MENSAJES_SALUD + Alumno::MENSAJES_NACIMIENTO);
 
         // "Especificar" solo se guarda con el grupo OTRO (primera letra en mayúscula),
         // y enfermedades y alergias solo con la respuesta Sí.
@@ -231,6 +231,7 @@ class AlumnoController extends Controller
             'telefono' => 'nullable|digits:10',
             'correo_electronico' => 'nullable|email|max:150|unique:usuario,correo_electronico,'.$alumno->id_alumno.',id_usuario',
             'curp' => $this->datosPersonales->reglasCurp(true, $alumno->id_alumno, [$this->acceso->reglaCurpUnico('alumno', 'id_alumno', $idCasa, $alumno->id_alumno)]),
+            'fecha_nacimiento' => Alumno::reglaFechaNacimiento($alumno),
             'estado' => 'nullable|in:ACTIVO,INACTIVO',
             'escolaridad' => 'nullable|string|max:100',
             'ocupacion' => 'nullable|string|max:100',
@@ -244,7 +245,7 @@ class AlumnoController extends Controller
             'id_tutor' => ['required', 'integer', $this->acceso->reglaTutorDeLaCasa($idCasa, $alumno->id_tutor)],
             'tipo_tutor' => 'nullable|in:FAMILIAR,CONOCIDO',
             ...$this->bajas->reglasMotivo($estadoAnterior, $request->input('estado')),
-        ], self::MENSAJES_SOLO_LETRAS + $this->bajas->mensajes() + Alumno::MENSAJES_GRUPO_OTRO + Alumno::MENSAJES_SALUD);
+        ], self::MENSAJES_SOLO_LETRAS + $this->bajas->mensajes() + Alumno::MENSAJES_GRUPO_OTRO + Alumno::MENSAJES_SALUD + Alumno::MENSAJES_NACIMIENTO);
 
         // "Especificar" solo se guarda con el grupo OTRO (primera letra en mayúscula),
         // y enfermedades y alergias solo con la respuesta Sí.
@@ -260,7 +261,7 @@ class AlumnoController extends Controller
         // Se actualizan en una transacción la tabla usuario y la tabla alumno.
         DB::transaction(function () use ($data, $alumno, $request, $estadoAnterior) {
             $alumno->usuario->update(array_intersect_key($data, array_flip([
-                'nombre', 'apellido_paterno', 'apellido_materno', 'calle', 'numero', 'colonia', 'cve_mun', 'cp', 'referencia', 'telefono', 'correo_electronico', 'estado',
+                'nombre', 'apellido_paterno', 'apellido_materno', 'fecha_nacimiento', 'calle', 'numero', 'colonia', 'cve_mun', 'cp', 'referencia', 'telefono', 'correo_electronico', 'estado',
             ])));
 
             $alumno->update(array_intersect_key($data, array_flip([

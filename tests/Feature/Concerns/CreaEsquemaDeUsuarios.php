@@ -216,6 +216,7 @@ trait CreaEsquemaDeUsuarios
             $table->decimal('monto_pagado', 10, 2)->default(0);
             $table->decimal('costo_acordado', 10, 2)->default(0);
             $table->string('estado')->default('ACTIVA');
+            $table->date('fecha_retiro')->nullable();
             $table->string('situacion_pago')->default('PAGO_COMPLETO');
             $table->unique(['id_alumno', 'id_curso']);
         });

@@ -78,7 +78,7 @@ class PagoController extends Controller
         $data = $request->validate([
             'id_inscripcion' => 'required|exists:inscripcion,id_inscripcion',
             ...$this->pagos->reglas(),
-        ]);
+        ], $this->pagos->mensajes());
 
         $inscripcion = Inscripcion::with('curso')->findOrFail($data['id_inscripcion']);
 

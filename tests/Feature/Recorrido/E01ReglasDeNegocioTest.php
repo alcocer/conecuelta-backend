@@ -28,7 +28,7 @@ class E01ReglasDeNegocioTest extends RecorridoTestCase
     {
         return array_merge([
             'nombre' => 'Nuevo', 'apellido_paterno' => 'Alumno', 'curp' => self::curp(25, 'M'),
-            'id_tutor' => static::$e['tutor_a1'], 'tiene_enfermedad' => '0', 'tiene_alergia' => '0',
+            'id_tutor' => static::$e['tutor_a1'], 'fecha_nacimiento' => '2012-05-10', 'tiene_enfermedad' => '0', 'tiene_alergia' => '0',
         ], $cambios);
     }
 
@@ -244,7 +244,7 @@ class E01ReglasDeNegocioTest extends RecorridoTestCase
         $this->comoWeb('director_a');
         $this->post('/inscripciones', ['id_alumno' => $e['alumno_a3'], 'id_curso' => $e['curso_a1'], 'situacion_pago' => 'PAGO_COMPLETO'])->assertSessionHasNoErrors();
         $id = DB::table('inscripcion')->where(['id_alumno' => $e['alumno_a3'], 'id_curso' => $e['curso_a1']])->value('id_inscripcion');
-        $pago = fn ($monto) => ['id_inscripcion' => $id, 'fecha_pago' => '2027-01-21', 'monto' => $monto, 'metodo_pago' => 'EFECTIVO'];
+        $pago = fn ($monto) => ['id_inscripcion' => $id, 'fecha_pago' => '2026-12-21', 'monto' => $monto, 'metodo_pago' => 'EFECTIVO'];
 
         $this->post('/pagos', $pago(499.99))->assertSessionHasErrors('monto');
         $this->post('/pagos', $pago(500.01))->assertSessionHasErrors('monto');
@@ -261,7 +261,7 @@ class E01ReglasDeNegocioTest extends RecorridoTestCase
         $this->assertSame(1, DB::table('pago')->where('id_inscripcion', $id)->count());
 
         // Becado completo: cuenta como pagado y no admite pagos.
-        $this->postJson('/api/pagos', ['id_inscripcion' => $e['insc_a2'], 'fecha_pago' => '2027-01-21', 'monto' => 1, 'metodo_pago' => 'EFECTIVO'])
+        $this->postJson('/api/pagos', ['id_inscripcion' => $e['insc_a2'], 'fecha_pago' => '2026-12-21', 'monto' => 1, 'metodo_pago' => 'EFECTIVO'])
             ->assertStatus(422)->assertJsonPath('errors.id_inscripcion.0', CobroInscripcionService::MENSAJE_PAGADA);
         // La API tampoco deja cambiar el monto de un pago ya registrado.
         $this->putJson('/api/pagos/'.$e['pago_a1'], ['monto' => 100])->assertStatus(422);

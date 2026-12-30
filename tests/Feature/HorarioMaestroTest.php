@@ -91,9 +91,13 @@ class HorarioMaestroTest extends TestCase
         $html = view('inscripciones.comprobante', ['inscripcion' => $inscripcion->fresh(['alumno.usuario', 'curso.casaCultura', 'curso.maestro.usuario', 'pagos'])])->render();
         $this->assertStringContainsString('Martes, Viernes', $html);
 
-        // Al editar sin marcar ninguno quedan sin días; un día inválido se rechaza.
-        $this->actingAs($this->director)->put("/cursos/{$danza->id_curso}", Arr::except($this->datosCurso(), 'dias'))->assertSessionHasNoErrors();
+        // Un curso activo no puede quedar sin días; uno finalizado sí. Un día inválido se rechaza.
+        $this->actingAs($this->director)->put("/cursos/{$danza->id_curso}", Arr::except($this->datosCurso(), 'dias'))
+            ->assertSessionHasErrors(['dias' => 'Elige al menos un día de clase.']);
+        $this->assertSame(['MARTES', 'VIERNES'], $danza->fresh()->dias);
+        $this->actingAs($this->director)->put("/cursos/{$danza->id_curso}", Arr::except($this->datosCurso(['estado' => 'FINALIZADO']), 'dias'))->assertSessionHasNoErrors();
         $this->assertSame([], $danza->fresh()->dias);
+        $danza->update(['estado' => 'ACTIVO']);
         $this->actingAs($this->director)->put("/cursos/{$danza->id_curso}", $this->datosCurso(['dias' => ['FERIADO']]))->assertSessionHasErrors('dias.0');
 
         // API: "dias" entra y sale como lista; el texto anterior no se devuelve.
@@ -120,8 +124,10 @@ class HorarioMaestroTest extends TestCase
 
         Sanctum::actingAs($this->director);
         $this->postJson('/api/cursos', $this->datosCurso())->assertStatus(422)->assertJsonPath('errors.id_maestro.0', self::CHOQUE);
-        // Sin fechas (abiertas) también se enciman.
-        $this->postJson('/api/cursos', $this->datosCurso(['fecha_inicio' => null, 'fecha_fin' => null]))->assertStatus(422)->assertJsonPath('errors.id_maestro.0', self::CHOQUE);
+        // Sin fechas ya no se puede saltar la revisión: un curso activo las necesita.
+        $this->postJson('/api/cursos', $this->datosCurso(['fecha_inicio' => null, 'fecha_fin' => null]))->assertStatus(422)
+            ->assertJsonPath('errors.fecha_inicio.0', 'Un curso activo necesita su fecha de inicio.')
+            ->assertJsonPath('errors.fecha_fin.0', 'Un curso activo necesita su fecha de fin.');
         $this->assertSame(0, $this->cursosDanza());
     }
 
