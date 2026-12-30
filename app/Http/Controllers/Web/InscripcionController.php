@@ -10,6 +10,7 @@ use App\Models\Usuario;
 use App\Services\AccesoService;
 use App\Services\CobroInscripcionService;
 use App\Services\CupoCursoService;
+use App\Services\HorarioAlumnoService;
 use App\Services\RegistroModificacionService;
 use App\Services\RegistroPagoService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -34,6 +35,7 @@ class InscripcionController extends Controller
         private CobroInscripcionService $cobro,
         private CupoCursoService $cupo,
         private RegistroPagoService $pagos,
+        private HorarioAlumnoService $horario,
     ) {}
 
     /**
@@ -121,10 +123,13 @@ class InscripcionController extends Controller
         // Solo los alumnos activos de la casa del usuario.
         $alumnos = $this->acceso->filtrarAlumnosPorRol(Alumno::with('usuario'), $usuario)
             ->whereHas('usuario', fn ($q) => $q->where('estado', 'ACTIVO'))->get();
+        // Cursos que chocan con el horario de cada alumno: se marcan como no
+        // disponibles al elegir al alumno.
+        $choques = $this->horario->cursosQueChocan($cursos, $alumnos);
         // El botón "Registrar pago" solo lo ve quien puede registrar pagos.
         $puedeRegistrarPago = $this->pagos->puedeRegistrar($usuario);
 
-        return view('inscripciones.form', compact('cursos', 'alumnos', 'puedeRegistrarPago'));
+        return view('inscripciones.form', compact('cursos', 'alumnos', 'choques', 'puedeRegistrarPago'));
     }
 
     /**
@@ -193,9 +198,11 @@ class InscripcionController extends Controller
         // indica que el alumno ya estaba inscrito en ese curso.
         $pago = null;
         try {
-            $inscripcion = DB::transaction(function () use ($data, $datosPago, $request, &$pago) {
+            $inscripcion = DB::transaction(function () use ($data, $curso, $datosPago, $request, &$pago) {
                 // Cupo máximo, con la fila del curso bloqueada.
                 $this->cupo->exigirLugar((int) $data['id_curso']);
+                // Sin choques con el horario de sus otras inscripciones activas.
+                $this->horario->exigirSinChoque($curso, (int) $data['id_alumno']);
 
                 $inscripcion = Inscripcion::create($data + ['numero_folio' => 'TEMP-'.Str::random(12)]);
                 $inscripcion->numero_folio = sprintf('FOLIO-%s-%04d', date('Y'), $inscripcion->id_inscripcion);
@@ -249,10 +256,12 @@ class InscripcionController extends Controller
         $data = $this->cobro->datosAlEditar($inscripcion, $data);
 
         // Reactivar una inscripción (pasarla a ACTIVA) ocupa un lugar: se
-        // revisa el cupo con la fila del curso bloqueada.
+        // revisa el cupo con la fila del curso bloqueada, y que no choque con
+        // el horario de las otras inscripciones activas del alumno.
         DB::transaction(function () use ($inscripcion, $data) {
             if (($data['estado'] ?? null) === 'ACTIVA' && $inscripcion->estado !== 'ACTIVA') {
                 $this->cupo->exigirLugar((int) $inscripcion->id_curso, 'estado');
+                $this->horario->exigirSinChoque($inscripcion->curso, (int) $inscripcion->id_alumno, 'estado', $inscripcion->id_inscripcion);
             }
 
             $inscripcion->update($data);

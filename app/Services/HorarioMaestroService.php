@@ -4,7 +4,7 @@ namespace App\Services;
 
 use App\Models\Curso;
 use App\Models\Maestro;
-use Illuminate\Support\Carbon;
+use App\Services\Concerns\ComparaHorarios;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -14,11 +14,7 @@ use Illuminate\Validation\ValidationException;
  */
 class HorarioMaestroService
 {
-    /** Formas en plural de los días, para el mensaje ("los sábados"). */
-    private const PLURAL = [
-        'LUNES' => 'lunes', 'MARTES' => 'martes', 'MIERCOLES' => 'miércoles', 'JUEVES' => 'jueves',
-        'VIERNES' => 'viernes', 'SABADO' => 'sábados', 'DOMINGO' => 'domingos',
-    ];
+    use ComparaHorarios;
 
     /**
      * Rechaza el curso (con su estado, maestro, fechas y horas ya como
@@ -63,49 +59,5 @@ class HorarioMaestroService
                 ]);
             }
         }
-    }
-
-    /**
-     * Las fechas de los dos cursos se enciman. Una fecha que falta se toma
-     * como abierta (sin inicio o sin fin).
-     */
-    private function fechasSeEnciman(array $curso, Curso $otro): bool
-    {
-        $inicio = $this->fecha($curso['fecha_inicio'] ?? null);
-        $fin = $this->fecha($curso['fecha_fin'] ?? null);
-        $otroInicio = $this->fecha($otro->fecha_inicio);
-        $otroFin = $this->fecha($otro->fecha_fin);
-
-        return ($inicio === null || $otroFin === null || $inicio <= $otroFin)
-            && ($fin === null || $otroInicio === null || $fin >= $otroInicio);
-    }
-
-    /** "lunes, miércoles y viernes". */
-    private function diasEnTexto(array $dias): string
-    {
-        $nombres = array_map(fn ($dia) => self::PLURAL[$dia], $dias);
-        $ultimo = array_pop($nombres);
-
-        return $nombres === [] ? $ultimo : implode(', ', $nombres).' y '.$ultimo;
-    }
-
-    /** Hora como HH:MM:SS para compararla, o null si no hay o no es válida. */
-    private function hora(mixed $valor): ?string
-    {
-        if ($valor === null || $valor === '') {
-            return null;
-        }
-
-        try {
-            return Carbon::parse((string) $valor)->format('H:i:s');
-        } catch (\Throwable) {
-            return null;
-        }
-    }
-
-    /** Fecha como AAAA-MM-DD, o null si no hay. */
-    private function fecha(mixed $valor): ?string
-    {
-        return ($valor === null || $valor === '') ? null : Carbon::parse($valor)->toDateString();
     }
 }

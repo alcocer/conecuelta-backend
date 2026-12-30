@@ -30,6 +30,7 @@
                         </option>
                     @endforeach
                 </select>
+                <p class="ayuda" id="ayuda_choques" hidden>Los cursos que chocan con el horario del alumno aparecen como no disponibles.</p>
             </div>
 
             <div class="form-grupo">
@@ -135,6 +136,33 @@
 
             curso.addEventListener('change', () => aplicarCurso(true));
             situacion.addEventListener('change', aplicarSituacion);
+
+            // Al elegir al alumno, los cursos que chocan con el horario de sus
+            // otras inscripciones activas quedan como no disponibles (y si el
+            // elegido choca, se quita). El servidor vuelve a revisarlo.
+            const alumno = document.getElementById('id_alumno');
+            const ayudaChoques = document.getElementById('ayuda_choques');
+            const choques = @json((object) ($choques ?? []));
+            Array.from(curso.options).forEach(o => { o.dataset.texto = o.textContent.trim(); });
+
+            function aplicarAlumno() {
+                const delAlumno = choques[alumno.value] || {};
+                let alguno = false;
+                Array.from(curso.options).forEach(o => {
+                    if (!o.value) return;
+                    const choque = delAlumno[o.value];
+                    o.disabled = Boolean(choque);
+                    o.textContent = choque ? o.dataset.texto + ' — No disponible: choca con ' + choque : o.dataset.texto;
+                    alguno = alguno || Boolean(choque);
+                });
+                ayudaChoques.hidden = !alguno;
+                if (opcion() && opcion().disabled) {
+                    curso.value = '';
+                }
+            }
+
+            alumno.addEventListener('change', aplicarAlumno);
+            aplicarAlumno();
             aplicarCurso(false);
 
             // Apartado "Registrar pago": el monto es siempre el costo acordado

@@ -10,6 +10,7 @@ use App\Models\Usuario;
 use App\Services\AccesoService;
 use App\Services\CobroInscripcionService;
 use App\Services\CupoCursoService;
+use App\Services\HorarioAlumnoService;
 use App\Services\RegistroPagoService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\QueryException;
@@ -31,6 +32,7 @@ class InscripcionController extends Controller
         private CobroInscripcionService $cobro,
         private CupoCursoService $cupo,
         private RegistroPagoService $pagos,
+        private HorarioAlumnoService $horario,
     ) {}
 
     /**
@@ -164,9 +166,12 @@ class InscripcionController extends Controller
         // indica que el alumno ya estaba inscrito en ese curso.
         try {
             $inscripcion = DB::transaction(function () use ($data, $curso, $datosPago, $request) {
-                // Cupo máximo (solo cuentan las ACTIVAS), con la fila del curso bloqueada.
+                // Cupo máximo (solo cuentan las ACTIVAS), con la fila del curso
+                // bloqueada, y sin choques con el horario de sus otras
+                // inscripciones activas.
                 if ($data['estado'] === 'ACTIVA') {
                     $this->cupo->exigirLugar((int) $curso->id_curso);
+                    $this->horario->exigirSinChoque($curso, (int) $data['id_alumno']);
                 }
 
                 $inscripcion = Inscripcion::create($data + ['numero_folio' => 'TEMP-'.Str::random(12)]);
@@ -217,10 +222,12 @@ class InscripcionController extends Controller
         $data = $this->cobro->datosAlEditar($inscripcion, $data);
 
         // Reactivar una inscripción (pasarla a ACTIVA) ocupa un lugar: se
-        // revisa el cupo con la fila del curso bloqueada.
+        // revisa el cupo con la fila del curso bloqueada, y que no choque con
+        // el horario de las otras inscripciones activas del alumno.
         DB::transaction(function () use ($inscripcion, $data) {
             if (($data['estado'] ?? null) === 'ACTIVA' && $inscripcion->estado !== 'ACTIVA') {
                 $this->cupo->exigirLugar((int) $inscripcion->id_curso, 'estado');
+                $this->horario->exigirSinChoque($inscripcion->curso, (int) $inscripcion->id_alumno, 'estado', $inscripcion->id_inscripcion);
             }
 
             $inscripcion->update($data);
